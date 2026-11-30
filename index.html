@@ -13,6 +13,7 @@
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
 <script src="equipment.js?v=20261130b"></script>
+<script src="forms.js?v=20261130a"></script>
 <script src="boards.js?v=20261129a"></script>
 <style>
 html,body{margin:0}
@@ -330,6 +331,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
     <button class="btn undo" id="undoBtn" hidden>Undo</button>
     <button class="btn" id="attBtn" hidden>Attendance</button>
     <button class="btn" id="eqCoachBtn" hidden>Equipment</button>
+    <button class="btn" id="fmCoachBtn" hidden>Incident report</button>
     <button class="btn" id="admBoardsBtn" hidden>Boards (view only)</button>
     <button class="btn" id="admSpendBtn" hidden>Spending</button>
     <button class="btn" id="wkBtn">Sign up to work</button>
@@ -349,6 +351,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
         <div class="mg"><div class="mgh">People</div>
           <button class="mi" role="menuitem" id="coachBtn" hidden>Coaches<small>Who can add practices, games, and events</small></button>
           <button class="mi" role="menuitem" id="eqBtn" hidden>Equipment<small>Check gear in and out, inventory, reorder forecast</small></button>
+          <button class="mi" role="menuitem" id="fmBtn" hidden>Incident reports<small>Medical incidents and behavior reports from coaches</small></button>
           <button class="mi" role="menuitem" id="attUpBtn" hidden>Attendance upload<small>Post today's absences for coaches</small></button>
         </div>
         <div class="mg"><div class="mgh">Schedule tools</div>
@@ -564,7 +567,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
     <p class="small muted">Head coaches sign in with their school Google account. They can add, edit, cancel, and delete practices for their own teams only.</p>
     <div class="form">
       <div class="two"><label><span class="lbl">Name</span><input type="text" id="c-name"></label><label><span class="lbl">School email</span><input type="text" id="c-email"></label></div>
-      <label><span class="lbl">Role</span><select id="c-role"><option value="coach">Head coach (practices for their teams)</option><option value="events">Events only (e.g. GS Secretary)</option><option value="adm:Superintendent">Superintendent (view only)</option><option value="adm:High school principal">High school principal (view only)</option><option value="adm:Elementary principal">Elementary principal (view only)</option></select></label>
+      <label><span class="lbl">Role</span><select id="c-role"><option value="coach">Head coach (practices for their teams)</option><option value="events">Events only (e.g. GS Secretary)</option><option value="nurse">School nurse (medical reports)</option><option value="adm:Superintendent">Superintendent (view only)</option><option value="adm:High school principal">High school principal (view only)</option><option value="adm:Elementary principal">Elementary principal (view only)</option></select></label>
       <div id="c-teamsWrap"><span class="lbl">Teams</span><div id="c-teams" class="row" style="flex-wrap:wrap;gap:8px 14px;margin-top:4px"></div></div>
       <p class="small muted" id="c-admNote" hidden>View only: sees games, practices, Boards, and Spending. Can't change anything, and doesn't see officials.</p>
       <label class="chk" id="c-gamesWrap"><input type="checkbox" id="c-games"> Can also add and edit games for these teams</label>
@@ -613,6 +616,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 <aside class="sheet wide" id="txSheet" hidden role="dialog" aria-labelledby="txTitle"></aside>
 <aside class="sheet wide" id="attSheet" hidden role="dialog" aria-labelledby="attTitle"></aside>
 <aside class="sheet wide" id="eqSheet" hidden role="dialog" aria-labelledby="eqTitle"></aside>
+<aside class="sheet wide" id="fmSheet" hidden role="dialog" aria-labelledby="fmTitle"></aside>
 <aside class="sheet wide" id="bdSheet" hidden role="dialog" aria-labelledby="bdTitle"></aside>
 <datalist id="workerNames"></datalist>
 <aside class="sheet wide" id="wrSheet" hidden role="dialog" aria-labelledby="wrTitle">
@@ -723,7 +727,7 @@ const REF_VIEWERS=["ad@sandoval501.org","cara.garner@sandoval501.org"];
 const POS=[["admin","Admin"],["book","Scorebook"],["clock","Main Clock"],["clock2","Clock 2"],["gate","Gate"],["conc","Concessions"],["nurse","Nurse"]];
 const POSL=Object.fromEntries(POS);
 const SIGNABLE=["admin","book","clock","clock2","gate","conc"];
-let isSchoolAdmin=false, canSeeRefs=false, me=null, su={}, unsubSu=null;
+let isNurse=false, isSchoolAdmin=false, canSeeRefs=false, me=null, su={}, unsubSu=null;
 function defaultPos(g){ const t=g.team||""; if(/music/i.test(t)||unpaidTeam(t))return []; if(/baseball|softball/i.test(t)||/^all/i.test(t)||/meet the/i.test(g.opp||""))return ["admin","conc"]; if(/^HS\b.*basketball/i.test(t))return ["admin","book","clock","clock2","gate","conc"]; return ["admin","book","clock","gate","conc"]; }
 const posFor=g=>Array.isArray(g.pos)?g.pos:defaultPos(g);
 // PeeWee: no officials or workers are paid by the district, and nobody signs up to work its games.
@@ -1074,15 +1078,16 @@ function setEditor(user){
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
-  coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true;
+  coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
   if(window.Attendance&&fdb)Attendance.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams});
   if(window.Equipment&&fdb)Equipment.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&t!=="Music").sort()});
-  loadCoach(user);
+  if(window.Forms&&fdb)Forms.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,isNurse:()=>isNurse,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",idToken:()=>fauth.currentUser.getIdToken(),games:()=>games,practices:()=>practices,teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&t!=="Music").sort()});
+  loadCoach(user).then(openReportLink);
   checkSetup(); fixNames(); render();
 }
 async function loadCoach(user){
   if(!user||!user.email||canEdit||!fdb)return;
-  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
+  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else if(x.role==="nurse"){ isNurse=true; $("who").textContent="School nurse: "+user.email; $("fmCoachBtn").textContent="Medical reports"; $("fmCoachBtn").hidden=false; } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; $("fmCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
 }
 if(!window.firebase){
   $("who").textContent="Not connected"; status("This schedule couldn't reach its database. Check the internet connection and reload.");
@@ -1316,14 +1321,14 @@ function allTeams(){ return [...new Set(teamList.concat(games.map(g=>g.team)))].
 function drawCoachTeams(sel){ $("c-teams").innerHTML=[...new Set(allTeams().concat(pracTeams,sel))].filter(t=>t&&t!=="Music").sort().map(t=>`<label class="chk"><input type="checkbox" value="${esc(t)}"${sel.includes(t)?" checked":""}> ${esc(t)}</label>`).join(""); }
 async function loadCoaches(){
   try{ const sn=await coachCol().get(); coachesList=sn.docs.map(d=>Object.assign({email:d.id},d.data())).sort((a,b)=>String(a.name).localeCompare(b.name));
-    $("coachList").innerHTML=coachesList.length?coachesList.map(c=>`<div class="srow crow"><div class="cwho"><b>${esc(c.name||"")}</b><div class="small muted">${esc(c.email)}</div></div><div class="small cteams">${c.role==="admin"?esc(c.title||"Administrator")+" (view only)":c.role==="events"?"Events only (GS Secretary)":esc((c.teams||[]).join(", "))+(c.games?" · practices and games":"")}</div><button class="btn" data-cedit="${esc(c.email)}">Edit</button><button class="btn" data-cdel="${esc(c.email)}">Remove</button></div>`).join(""):'<p class="small muted">No coaches yet.</p>';
+    $("coachList").innerHTML=coachesList.length?coachesList.map(c=>`<div class="srow crow"><div class="cwho"><b>${esc(c.name||"")}</b><div class="small muted">${esc(c.email)}</div></div><div class="small cteams">${c.role==="admin"?esc(c.title||"Administrator")+" (view only)":c.role==="events"?"Events only (GS Secretary)":c.role==="nurse"?"School nurse (medical reports, alert emails)":esc((c.teams||[]).join(", "))+(c.games?" · practices and games":"")}</div><button class="btn" data-cedit="${esc(c.email)}">Edit</button><button class="btn" data-cdel="${esc(c.email)}">Remove</button></div>`).join(""):'<p class="small muted">No coaches yet.</p>';
   }catch(_){ $("coachList").innerHTML='<p class="err">Couldn\'t load coaches.</p>'; }
 }
 $("coachList").addEventListener("click",async e=>{
-  const ed=e.target.closest("[data-cedit]"); if(ed){ const c=coachesList.find(x=>x.email===ed.dataset.cedit); $("c-name").value=c.name||""; $("c-email").value=c.email; $("c-role").value=c.role==="admin"?"adm:"+(c.title||"Superintendent"):c.role==="events"?"events":"coach"; syncRole(); $("c-games").checked=!!c.games; drawCoachTeams(c.teams||[]); return; }
+  const ed=e.target.closest("[data-cedit]"); if(ed){ const c=coachesList.find(x=>x.email===ed.dataset.cedit); $("c-name").value=c.name||""; $("c-email").value=c.email; $("c-role").value=c.role==="admin"?"adm:"+(c.title||"Superintendent"):c.role==="events"?"events":c.role==="nurse"?"nurse":"coach"; syncRole(); $("c-games").checked=!!c.games; drawCoachTeams(c.teams||[]); return; }
   const dl=e.target.closest("[data-cdel]"); if(dl){ if(!confirm("Remove "+dl.dataset.cdel+"? They will no longer be able to edit the schedule."))return; try{ await coachCol().doc(dl.dataset.cdel).delete(); toast("Removed"); loadCoaches(); }catch(_){ toast("Couldn't remove."); } }
 });
-function syncRole(){ const v=$("c-role").value, adm=v.startsWith("adm:"); $("c-teamsWrap").hidden=$("c-gamesWrap").hidden=v==="events"||adm; $("c-admNote").hidden=!adm; }
+function syncRole(){ const v=$("c-role").value, adm=v.startsWith("adm:"); $("c-teamsWrap").hidden=$("c-gamesWrap").hidden=v==="events"||v==="nurse"||adm; $("c-admNote").hidden=!adm; }
 $("c-role").onchange=syncRole;
 $("c-add").onclick=async()=>{
   const rv=$("c-role").value, adm=rv.startsWith("adm:"), role=adm?"admin":rv, email=$("c-email").value.trim().toLowerCase(), name=$("c-name").value.trim(), teams=role!=="coach"?[]:[...document.querySelectorAll("#c-teams input:checked")].map(c=>c.value);
@@ -1479,6 +1484,9 @@ $("txBtn").onclick=()=>{ if(window.Texting)Texting.open(); };
 $("bdBtn").onclick=()=>{ if(window.Boards&&canEdit)Boards.open(); };
 $("attBtn").onclick=()=>{ if(window.Attendance)Attendance.openCoach(); };
 $("eqBtn").onclick=$("eqCoachBtn").onclick=()=>{ if(window.Equipment)Equipment.open(); };
+$("fmBtn").onclick=$("fmCoachBtn").onclick=()=>{ if(window.Forms)Forms.open(); };
+// Links in incident alert emails: ?report=ID opens that report once the person is signed in.
+function openReportLink(){ const id=new URLSearchParams(location.search).get("report"); if(!id||!window.Forms||!fauth||!fauth.currentUser)return; history.replaceState(null,"",location.pathname); Forms.open(id); }
 $("attUpBtn").onclick=()=>{ if(window.Attendance)Attendance.openAD(); };
 let needGames=[];
 async function loadNeeds(){

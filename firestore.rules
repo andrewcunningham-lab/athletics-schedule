@@ -7,6 +7,7 @@ service cloud.firestore {
     function isCoachFor(team) { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && team in get(coachDoc()).data.teams; }
     function isGameCoachFor(team) { return isCoachFor(team) && get(coachDoc()).data.get('games', false) == true; }
     function isSchoolAdmin() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'admin'; }
+    function isNurse() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'nurse'; }
     function isEventEditor() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'events'; }
     match /games/{id} { allow read: if true; allow create: if isAD() || isGameCoachFor(request.resource.data.team); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart'])); allow delete: if isAD() || isGameCoachFor(resource.data.team); }
     match /meta/{id} { allow read: if true; allow write: if isAD(); }
@@ -33,6 +34,29 @@ service cloud.firestore {
     match /eqMoves/{id} {
       allow read: if isAD() || resource == null || isCoachFor(resource.data.team);
       allow create: if request.resource.data.by == request.auth.token.email && (isAD() || isCoachFor(request.resource.data.team));
+      allow update, delete: if false;
+    }
+    // Incident reports (Medical incident / Incident report). Filed by a coach for his own team, or by the AD. Locked once
+    // submitted: only the AD can change the review status, and nobody can delete. Medical reports are also visible to
+    // the school nurse (coaches entry with role 'nurse'); behavior reports only to the ADs. The filer always sees his own.
+    match /reports/{id} {
+      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (request.auth != null && resource.data.by == request.auth.token.email);
+      allow create: if request.auth != null && request.resource.data.by == request.auth.token.email
+        && request.resource.data.kind in ['medical', 'behavior'] && request.resource.data.status == 'open'
+        && (isAD() || isCoachFor(request.resource.data.team));
+      allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedByName', 'reviewedAt']);
+      allow delete: if false;
+    }
+    // Follow-ups and concussion-protocol step marks: append-only. Each copies its report's kind and filer (owner) so reads
+    // can be checked; creation verifies both against the report. Step marks are AD or nurse only.
+    match /reportNotes/{id} {
+      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (request.auth != null && resource.data.owner == request.auth.token.email);
+      allow create: if request.auth != null && request.resource.data.by == request.auth.token.email
+        && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
+        && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.kind == request.resource.data.kind
+        && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.by == request.resource.data.owner
+        && (isAD() || (request.resource.data.kind == 'medical' && isNurse())
+            || (request.resource.data.owner == request.auth.token.email && request.resource.data.type == 'note'));
       allow update, delete: if false;
     }
     // Preseason schedule confirmations (status per game). AD only; the email script writes with ad@'s own access.
