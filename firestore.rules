@@ -20,6 +20,21 @@ service cloud.firestore {
       allow create: if isCoachFor(request.resource.data.team);
       allow update: if isCoachFor(resource.data.team) && request.resource.data.team == resource.data.team;
       allow delete: if isCoachFor(resource.data.team); }
+    // Equipment (sets + an append-only handoff log). The AD manages sets. A coach can read his team's sets, and can
+    // change only status/items/pendingReturn on a set checked out to him. Log entries can be added (under your own
+    // email) but never edited or deleted, so confirmed handoffs stay as they were.
+    match /eqSets/{id} {
+      allow read: if isAD() || resource == null || isCoachFor(resource.data.team);
+      allow create, delete: if isAD();
+      allow update: if isAD() || (isCoachFor(resource.data.team) && resource.data.holder.email == request.auth.token.email
+        && request.resource.data.team == resource.data.team
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'items', 'pendingReturn', 'updatedAt']));
+    }
+    match /eqMoves/{id} {
+      allow read: if isAD() || resource == null || isCoachFor(resource.data.team);
+      allow create: if request.resource.data.by == request.auth.token.email && (isAD() || isCoachFor(request.resource.data.team));
+      allow update, delete: if false;
+    }
     // Preseason schedule confirmations (status per game). AD only; the email script writes with ad@'s own access.
     match /preConf/{id} { allow read, write: if isAD(); }
     // Boards (Trello replacement): AD edits; superintendent and principals (role 'admin') can view.
