@@ -1575,9 +1575,10 @@ function renderPs(){
   $("ps-list").innerHTML=rows.length?rows.map(({g,st,sc})=>{ const em=sc&&sc.email;
     const acts=st.k==="change"?`<button class="btn primary" data-psok="${esc(g.id)}">Approve ${esc(fmtDate(psConf[g.id].reqDate))}</button><button class="btn" data-psno="${esc(g.id)}">Decline</button>`:"";
     const send=em?`<button class="btn${st.k==="none"&&!psConf[g.id]?" primary":""}" data-pssend="${esc(g.id)}">${psConf[g.id]?"Send again":"Send"}</button>`:"";
+    const link=g.cancelled?"":`<button class="btn" data-pslink="${esc(g.id)}" title="Copy a link to paste in your own email: it shows the other AD the dates open for us">Copy date-picker link</button>`;
     return `<div class="psrow"><div><div class="g">${g.cancelled?'<span class="cx">CANCELLED</span> ':""}${esc(fmtDate(g.date))} · ${esc(g.time||"TBA")} · ${esc(g.team)} ${g.ha==="A"?"at":"vs"} ${esc(g.opp)}</div>
       <div class="s">${sc?esc(sc.name)+(em?" · "+esc(em):" · <b>no AD email on file</b> (add it under Game confirmations → Schools)"):"<b>No school on file</b> for "+esc(g.opp)+" (add it under Game confirmations → Schools)"}</div>
-      <div class="st">${esc(st.t)}</div></div><div class="acts">${acts}${send}</div></div>`; }).join(""):'<p class="small muted">No games match.</p>';
+      <div class="st">${esc(st.t)}</div></div><div class="acts">${acts}${send}${link}</div></div>`; }).join(""):'<p class="small muted">No games match.</p>';
 }
 function drawPsCfg(){
   $("ps-blist").innerHTML=(psCfg.blocked||[]).slice().sort().map(d=>`<span class="pschip">${esc(fmtDate(d))} <button class="btn" style="padding:0 6px;font-size:12px" data-psbrm="${esc(d)}" aria-label="Remove ${esc(fmtDate(d))}">✕</button></span>`).join("")||'<span class="small muted">None yet.</span>';
@@ -1605,6 +1606,19 @@ $("ps-ssave").onclick=async()=>{ const seasons={}; document.querySelectorAll("[d
   try{ await psCfgDoc().set({blocked:psCfg.blocked||[],seasons}); psCfg.seasons=seasons; toast("Season dates saved"); }catch(_){ toast("Couldn't save."); } };
 $("ps-list").addEventListener("click",async e=>{
   const s=e.target.closest("[data-pssend]"), ok=e.target.closest("[data-psok]"), no=e.target.closest("[data-psno]");
+  const lk=e.target.closest("[data-pslink]");
+  // A signed "pick a new date" link for one game, made by the email script, to paste into the AD's own reply.
+  // It opens the same date picker as the preseason email; a pick comes back here as a request to approve.
+  if(lk){ const g=psGames.find(x=>x.id===lk.dataset.pslink); lk.disabled=true; const was=lk.textContent; lk.textContent="Getting link…";
+    try{ if(!mailCfg.url)throw new Error("Add the email sender link under Game confirmations → Email setup first."); const token=await fauth.currentUser.getIdToken();
+      const r=await fetch(mailCfg.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"pslink",gameId:g.id})});
+      const j=await r.json(); if(!j.ok)throw new Error(j.error||"The email sender refused the request.");
+      if(!j.url)throw new Error("The email script is an older version that can't make these links yet. Version 16 needs to be deployed.");
+      let copied=false; try{ await navigator.clipboard.writeText(j.url); copied=true; }catch(_){}
+      if(copied)toast("Link copied. Paste it in your email: it shows the dates open for us around "+fmtDate(g.date)+".");
+      else window.prompt("Copy this link and paste it in your email:",j.url); }
+    catch(err){ toast(String(err.message||err)); }
+    lk.disabled=false; lk.textContent=was; return; }
   if(s){ const g=psGames.find(x=>x.id===s.dataset.pssend), sc=findSchool(g.opp); if(!sc||!sc.email)return; s.disabled=true; s.textContent="Sending…";
     try{ if(!mailCfg.url)throw new Error("Add the email sender link under Game confirmations → Email setup first."); const token=await fauth.currentUser.getIdToken();
       const r=await fetch(mailCfg.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"preseason",gameId:g.id,to:sc.email,school:sc.name})});
