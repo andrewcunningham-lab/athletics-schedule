@@ -1079,6 +1079,7 @@ function setEditor(user){
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
+  if(canSeeRefs&&!canEdit){ $("admBoardsBtn").hidden=false; if(window.Boards&&fdb)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } // Cara (district secretary): view-only Boards
   if(window.Attendance&&fdb)Attendance.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams});
   if(window.Equipment&&fdb)Equipment.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&t!=="Music").sort()});
   if(window.Forms&&fdb)Forms.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,isNurse:()=>isNurse,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",idToken:()=>fauth.currentUser.getIdToken(),games:()=>games,practices:()=>practices,teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&t!=="Music").sort()});
@@ -1371,7 +1372,7 @@ async function loadSpending(){
   }catch(e){ $("spBody").innerHTML='<p class="err">Couldn\'t load spending. Check your connection and try again.</p>'; }
 }
 $("spBtn").onclick=$("admSpendBtn").onclick=()=>{ spSeasons(); showSheet("spSheet"); loadSpending(); };
-$("admBoardsBtn").onclick=()=>{ if(window.Boards&&isSchoolAdmin)Boards.open(); };
+$("admBoardsBtn").onclick=()=>{ if(window.Boards&&(isSchoolAdmin||(canSeeRefs&&!canEdit)))Boards.open(); };
 $("sp-season").onchange=loadSpending; $("sp-close").onclick=closeSheet;
 
 // ---- worker emails (for day-before reminders) ----

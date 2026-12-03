@@ -61,9 +61,9 @@ service cloud.firestore {
     }
     // Preseason schedule confirmations (status per game). AD only; the email script writes with ad@'s own access.
     match /preConf/{id} { allow read, write: if isAD(); }
-    // Boards (Trello replacement): AD edits; superintendent and principals (role 'admin') can view.
-    match /boards/{id} { allow read: if isAD() || isSchoolAdmin(); allow write: if isAD(); }
-    match /boardCards/{id} { allow read: if isAD() || isSchoolAdmin(); allow write: if isAD(); }
+    // Boards (Trello replacement): AD edits; superintendent, principals (role 'admin') and Cara (district secretary) can view.
+    match /boards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
+    match /boardCards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
     // Today's attendance per team: only that team's coaches (and ADs) can read; only ADs post it.
     match /attDay/{id} { allow read: if isAD() || resource == null || isCoachFor(resource.data.team); allow write: if isAD(); }
     match /events/{id} { allow read: if true; allow write: if isAD() || isEventEditor(); }
