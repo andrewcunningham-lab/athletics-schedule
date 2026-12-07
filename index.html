@@ -117,6 +117,7 @@ td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
 .form .chk{flex-direction:row;align-items:center;gap:8px}
 .form .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .err{color:var(--scarlet);font-size:13px;font-weight:600;min-height:1em}
+.pwarn{background:#FFF6D6;border:1px solid #E3C766;border-left:4px solid #B8860B;border-radius:6px;padding:8px 10px;font-size:13px;color:var(--ink,#1a1a1a);margin:0}
 .ro dt{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:10px}
 .ro dd{margin:2px 0 0;font-size:16px}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--black);color:#fff;padding:9px 16px;border-radius:8px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
@@ -261,7 +262,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .mrow2 .arrow{color:var(--muted)}
 .mrow2.dup{opacity:.5}
 .mrow2 small{display:block;color:var(--muted)}
-.ipv .ok{color:var(--field);font-weight:700}.ipv .bad{color:var(--scarlet);font-weight:700}
+.ipv .ok{color:var(--field);font-weight:700}.ipv .bad{color:var(--scarlet);font-weight:700}.ipv .wrn{color:#8A6400;font-weight:700}
 #print{display:none}
 #print .ph{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:10px}
 #print .ph img{width:56px;height:auto}
@@ -550,6 +551,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
       </div>
     </div>
     <label class="chk" id="p-cancelWrap"><input type="checkbox" id="p-cancel"> Cancelled (stays on the schedule; the AD office is notified)</label>
+    <p class="pwarn" id="pwarn" role="alert" hidden></p>
     <p class="err" id="perr"></p>
     <div class="row">
       <button class="btn primary" type="submit" id="pSave">Save</button>
@@ -580,7 +582,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
   <div id="cp2-set" hidden>
     <div class="form">
       <label><span class="lbl">A home game blocks its venue for this many hours from its start time</span><input type="number" id="s-hours" min="1" max="6" step="0.5"></label>
-      <p class="small muted">Practices that overlap a home game at the same venue are rejected. A home game with no time (TBA) blocks its venue all day.</p>
+      <p class="small muted">Practices that overlap a home game at the same venue are rejected. A home game with no time (TBA) blocks its venue all day. Practices that overlap another practice at the same venue show a warning but can still be saved.</p>
       <div class="row"><button class="btn primary" id="s-save">Save</button></div>
     </div>
   </div>
@@ -1182,7 +1184,7 @@ $("obClose").onclick=closeSheet;
 $("obCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(location.href.split("#")[0]); toast("Link copied. Paste it into Safari or Chrome."); }catch(_){ prompt("Copy this link:",location.href.split("#")[0]); } };
 $("addPBtn").onclick=()=>openPractice(null);
 function openPractice(x,date){
-  editingP=x?x.id:null; pWasCancelled=!!(x&&x.cancelled); showSheet("pSheet"); $("perr").textContent="";
+  editingP=x?x.id:null; pWasCancelled=!!(x&&x.cancelled); showSheet("pSheet"); $("perr").textContent=""; pOvReset();
   const can=x?myTeam(x.team):canPractice();
   if(can){
     $("pForm").hidden=false; $("pRo").hidden=true; $("pTitle").textContent=x?"Edit practice":"Add practice";
@@ -1215,6 +1217,24 @@ async function findConflicts(entries){
       const hit=gm===9999?true:(ps<gm+gameHours*60&&gm<pe); if(hit)out.push(g); }); });
   return out;
 }
+// practice-vs-practice overlap: warn, never block
+function pracOverlaps(entries,existing,skipId,skipSeries){
+  const out=[];
+  entries.forEach(e=>{ if(!FAC[e.facility])return; const ps=tmin(e.start), pe=tmin(e.end);
+    existing.filter(p=>p.id!==skipId&&!(skipSeries&&p.series===skipSeries)&&!p.cancelled&&p.date===e.date&&p.facility===e.facility&&ps<tmin(p.end)&&tmin(p.start)<pe).forEach(p=>out.push(p)); });
+  return out;
+}
+async function findPracticeOverlaps(entries,skipId,skipSeries){
+  const list=entries.filter(e=>FAC[e.facility]); if(!list.length)return [];
+  const ds=list.map(e=>e.date).sort();
+  const sn=await pracCol().where("date",">=",ds[0]).where("date","<=",ds[ds.length-1]).get();
+  return pracOverlaps(list,sn.docs.map(d=>Object.assign({id:d.id},d.data())),skipId,skipSeries);
+}
+const pOvLine=p=>fmtDate(p.date)+" "+fmt12(p.start)+"–"+fmt12(p.end)+" "+p.team+" ("+p.facility+")";
+let pOvSig="";
+function pFormSig(){ return JSON.stringify([...document.querySelectorAll("#pForm input,#pForm select")].map(i=>i.type==="checkbox"?i.checked:i.value)); }
+function pOvReset(){ pOvSig=""; $("pwarn").hidden=true; $("pwarn").innerHTML=""; $("pSave").textContent="Save"; }
+["input","change"].forEach(ev=>$("pForm").addEventListener(ev,()=>{ if(pOvSig&&pFormSig()!==pOvSig)pOvReset(); }));
 $("pForm").addEventListener("submit",async e=>{
   e.preventDefault(); $("perr").textContent="";
   const base={team:$("p-team").value,start:$("p-start").value,end:$("p-end").value,facility:$("p-fac").value,other:$("p-fac").value==="Other"?$("p-other").value.trim():"",notes:$("p-notes").value.trim(),cancelled:$("p-cancel").checked};
@@ -1235,6 +1255,13 @@ $("pForm").addEventListener("submit",async e=>{
     const entries=dates.map(dt=>Object.assign({date:dt},base));
     const conf=base.cancelled?[]:await findConflicts(entries);
     if(conf.length){ $("perr").innerHTML="Not saved. "+esc(base.facility)+" is already booked at that time:<br>"+conf.slice(0,8).map(g=>esc(fmtDate(g.date)+" "+(g.label||((g.time||"TBA")+" "+g.team+" vs "+g.opp)))).join("<br>")+(conf.length>8?"<br>…and "+(conf.length-8)+" more":""); $("pSave").disabled=false; return; }
+    if(!base.cancelled&&pOvSig!==pFormSig()){
+      const oldP=editingP?(practices.find(y=>y.id===editingP)||{}):{};
+      const ov=await findPracticeOverlaps(entries,editingP,oldP.series||"");
+      if(ov.length){ pOvSig=pFormSig();
+        $("pwarn").innerHTML="<b>Heads up:</b> this overlaps "+(ov.length===1?"another practice":ov.length+" other practices")+" at the same location:<br>"+ov.slice(0,8).map(p=>esc(pOvLine(p))).join("<br>")+(ov.length>8?"<br>…and "+(ov.length-8)+" more":"")+"<br>Click <b>Save anyway</b> to save it, or change the time or location.";
+        $("pwarn").hidden=false; $("pSave").textContent="Save anyway"; $("pSave").disabled=false; return; }
+    }
     const by=(fauth.currentUser&&fauth.currentUser.email)||"";
     if(editingP){
       const ref=pracCol().doc(editingP); const old=practices.find(y=>y.id===editingP)||{};
@@ -1938,11 +1965,15 @@ async function previewPractices(rows,ix){
     const ds=items.map(x=>x.date).sort(); const ex=await pracCol().where("date",">=",ds[0]).where("date","<=",ds[ds.length-1]).get();
     const have=new Set(ex.docs.map(d=>{ const x=d.data(); return x.date+"|"+x.team+"|"+x.start; }));
     const fresh=ok.filter(x=>!have.has(x.date+"|"+x.team+"|"+x.start)), dup=ok.length-fresh.length;
+    const exP=ex.docs.map(d=>Object.assign({id:d.id},d.data())), ovw=[];
+    fresh.forEach((x,i)=>{ const hits=pracOverlaps([x],exP,null,"").concat(pracOverlaps([x],fresh.slice(0,i).map((y,j)=>Object.assign({id:"file"+j},y)),null,""));
+      if(hits.length)ovw.push(fmtDate(x.date)+" "+fmt12(x.start)+"–"+fmt12(x.end)+" "+x.team+" (overlaps "+hits.map(h=>h.team+" "+fmt12(h.start)+"–"+fmt12(h.end)).join("; ")+")"); });
     const noLoc=fresh.filter(x=>!x.facility).length;
     plan={kind:"practices",items:fresh};
     const li=a=>a.slice(0,40).map(s=>`<li>${esc(s)}</li>`).join("")+(a.length>40?`<li>…and ${a.length-40} more</li>`:"");
     $("i-preview").innerHTML=`<div class="ipv"><div><span class="ok">${fresh.length}</span> practices will be added.${noLoc?` ${noLoc} have no location yet (they show as "Location not set").`:""}</div>`+
       (dup?`<div style="margin-top:6px">${dup} are already on the schedule and will be skipped.</div>`:"")+
+      (ovw.length?`<div style="margin-top:6px"><span class="wrn">${ovw.length}</span> overlap another practice at the same venue. They WILL still be added:<ul>${li(ovw)}</ul></div>`:"")+
       (conf.length?`<div style="margin-top:6px"><span class="bad">${conf.length}</span> overlap a home game or event at the same venue and will NOT be added:<ul>${li(conf.map(([x,g])=>fmtDate(x.date)+" "+fmt12(x.start)+"–"+fmt12(x.end)+" "+x.team+" (conflicts with "+(g.label||(g.team+" vs "+g.opp+" "+(g.time||"TBA")))+")"))}</ul></div>`:"")+
       (bad.length?`<div style="margin-top:6px"><span class="bad">${bad.length}</span> rows skipped:<ul>${li(bad)}</ul></div>`:"")+`</div>`;
     $("i-newWrap").hidden=true; $("i-go").disabled=!fresh.length;
