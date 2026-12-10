@@ -72,7 +72,7 @@ function validate(r){
 
 // ---------- screens ----------
 let ctx=null, reports=[], unsub=null, notes=[], unsubN=null, openId=null, draft=null;
-const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C=n=>ctx.fdb.collection(n);
 const pad=n=>String(n).padStart(2,"0");
 const todayIso=()=>{ const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };

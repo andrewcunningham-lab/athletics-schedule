@@ -103,7 +103,7 @@ function posFor(others,beforeId){
 
 // ---------- screens ----------
 let ro=false, ctx=null, boards=[], cards=[], cur=null, unsubB=null, unsubC=null, openCard=null, filter=null;
-const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // No red-vs-green: Trello's green shows as blue and lime as teal. Every label also shows its name.
 const COLORS={red:"#c8102e",orange:"#c2410c",yellow:"#a16207",teal:"#0f766e",blue:"#1d4ed8",sky:"#0369a1",purple:"#7e22ce",pink:"#be185d",black:"#1c1917",gray:"#57534e"};
 const BGS={scarlet:"#7f1d1d",black:"#1c1917",blue:"#1e3a8a",teal:"#134e4a",purple:"#4c1d95",gray:"#44403c"};

@@ -110,7 +110,7 @@ function auditGaps(set,seen){
 
 // ---------- screens ----------
 let ctx=null, sets=[], unsub=null, coaches=[];
-const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C=n=>ctx.fdb.collection(n);
 const todayIso=()=>{ const d=new Date(),p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); };
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -227,21 +227,23 @@ function ageLine(s){
 }
 async function loadMoves(setId){ const sn=await C("eqMoves").where("setId","==",setId).get(); return sn.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>((b.at&&b.at.seconds)||0)-((a.at&&a.at.seconds)||0)); }
 const TYPE={create:"Set created",edit:"Set details changed",batch:"Batch added",checkout:"Checked out",receipt:"Receipt confirmed by coach",return:"Returned by coach",verify:"Return verified by AD",assign:"Assigned to player",unassign:"Unassigned",correction:"Correction",retire:"Retired",audit:"Summer audit"};
-function excText(e,items){ const i=(items||[]).find(x=>x.id===e.itemId); const L=i?i.label:(e.label||""); return `${esc(L)}${e.qty?" ×"+e.qty:""}: ${esc(STATUS[e.type]||e.type)}${e.responsible?" ("+esc(e.responsible)+")":""}${e.note?" · "+esc(e.note):""}`; }
+// Only our own canvas JPEGs are shown as photos; anything else in the field is ignored.
+const safePhoto=p=>typeof p==="string"&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p);
+function excText(e,items){ const i=(items||[]).find(x=>x.id===e.itemId); const L=i?i.label:(e.label||""); return `${esc(L)}${e.qty?" ×"+(+e.qty||0):""}: ${esc(STATUS[e.type]||e.type)}${e.responsible?" ("+esc(e.responsible)+")":""}${e.note?" · "+esc(e.note):""}`; }
 function receiptsHtml(moves,s){
   return moves.map(m=>`<div class="eqRcpt${m.type==="correction"?" corr":""}"><div class="h">${esc(TYPE[m.type]||m.type)}${m.type==="correction"&&m.ref?" (corrects an earlier entry)":""}</div>
     <div class="m">${m.at?esc(fmtWhen(m.at)):"just now"} · by ${esc(m.byName||m.by)}${m.toName||m.to?" → "+esc(m.toName||m.to):""}</div>
-    ${m.manifestCount!=null?`<div>Manifest: ${m.manifestCount} items${m.allBack?" · all back":""}</div>`:""}
+    ${m.manifestCount!=null?`<div>Manifest: ${+m.manifestCount||0} items${m.allBack?" · all back":""}</div>`:""}
     ${m.player?`<div>${esc(m.itemLabel||"")} → ${esc(m.player)}</div>`:""}
     ${(m.exceptions||[]).length?`<div>Exceptions: ${m.exceptions.map(e=>excText(e,s.items)).join("; ")}</div>`:""}
     ${m.note?`<div>${esc(m.note)}</div>`:""}${m.dropoff?`<div><b>Drop-off</b> (left in the office)</div>`:""}
-    ${m.photo?`<img src="${m.photo}" alt="Photo of the returned gear" style="max-width:220px;border-radius:6px;margin-top:4px">`:""}</div>`).join("")||'<p class="small muted">No history yet.</p>';
+    ${safePhoto(m.photo)?`<img src="${esc(m.photo)}" alt="Photo of the returned gear" style="max-width:220px;border-radius:6px;margin-top:4px">`:""}</div>`).join("")||'<p class="small muted">No history yet.</p>';
 }
 async function setDetail(id,tries){
   const s=sets.find(x=>x.id===id);
   if(!s){ if((tries||0)<15){ sheet('<p class="small muted">One moment…</p>'); setTimeout(()=>setDetail(id,(tries||0)+1),150); return; } ctx.isAD()?adHome():coachHome(); return; }
   const ad=ctx.isAD(), c=counts(s);
-  const lines=(s.items||[]).map(i=>i.kind==="counted"?`<div class="eqRow"><div>${esc(i.label)}</div><div class="r"><span class="eqChip">${Math.max(0,i.qty-(+i.missing||0)-(+i.retired||0))} of ${i.qty} on hand</span>${+i.missing?`<span class="eqChip k">${i.missing} missing</span>`:""}${+i.damaged?`<span class="eqChip k">${i.damaged} damaged</span>`:""}${+i.retired?`<span class="eqChip">${i.retired} retired</span>`:""}</div></div>`
+  const lines=(s.items||[]).map(i=>i.kind==="counted"?`<div class="eqRow"><div>${esc(i.label)}</div><div class="r"><span class="eqChip">${Math.max(0,(+i.qty||0)-(+i.missing||0)-(+i.retired||0))} of ${+i.qty||0} on hand</span>${+i.missing?`<span class="eqChip k">${+i.missing||0} missing</span>`:""}${+i.damaged?`<span class="eqChip k">${+i.damaged||0} damaged</span>`:""}${+i.retired?`<span class="eqChip">${+i.retired||0} retired</span>`:""}</div></div>`
     :`<div class="eqRow"><div>${esc(i.label)}${i.size?" ("+esc(i.size)+")":""}${i.player?` → <b>${esc(i.player)}</b>`:""}</div><div class="r"><span class="eqChip${i.status&&i.status!=="ok"?" k":""}">${esc(STATUS[i.status||"ok"])}</span>${i.responsible?`<span class="small">${esc(i.responsible)}</span>`:""}</div></div>`).join("");
   sheet(`${back()}<h3 style="margin-top:8px">${esc(s.team)}: ${esc(s.name)}</h3>
     <p class="sub">${esc(STD(s.category).name)}${s.location?" · Stored: "+esc(s.location):""}</p>
@@ -285,17 +287,17 @@ function exceptionPicker(s,kinds,opts){
   opts=opts||{};
   const items=(s.items||[]).filter(i=>i.kind==="counted"||(i.status!=="retired"&&(opts.includeMissing||i.status!=="missing")));
   return `<div id="xp">${items.map(i=>i.kind==="counted"
-    ?`<div class="eqRow"><div>${esc(i.label)} <span class="small muted">(${Math.max(0,i.qty-(+i.missing||0)-(+i.retired||0))} expected)</span></div><div class="r"><select data-xt="${i.id}"><option value="">All here</option>${kinds.map(k=>`<option value="${k}">${esc(STATUS[k]||k)}</option>`).join("")}</select><input type="number" min="1" data-xq="${i.id}" placeholder="How many" style="width:90px"></div></div>`
-    :`<div class="eqRow"><div>${esc(i.label)}${i.player?` <span class="small muted">(${esc(i.player)})</span>`:""}</div><div class="r"><select data-xt="${i.id}"><option value="">${i.status==="missing"?"Still missing":"OK"}</option>${kinds.map(k=>`<option value="${k}">${esc(STATUS[k]||k)}</option>`).join("")}</select></div></div>`).join("")}</div>`;
+    ?`<div class="eqRow"><div>${esc(i.label)} <span class="small muted">(${Math.max(0,i.qty-(+i.missing||0)-(+i.retired||0))} expected)</span></div><div class="r"><select data-xt="${esc(i.id)}"><option value="">All here</option>${kinds.map(k=>`<option value="${k}">${esc(STATUS[k]||k)}</option>`).join("")}</select><input type="number" min="1" data-xq="${esc(i.id)}" placeholder="How many" style="width:90px"></div></div>`
+    :`<div class="eqRow"><div>${esc(i.label)}${i.player?` <span class="small muted">(${esc(i.player)})</span>`:""}</div><div class="r"><select data-xt="${esc(i.id)}"><option value="">${i.status==="missing"?"Still missing":"OK"}</option>${kinds.map(k=>`<option value="${k}">${esc(STATUS[k]||k)}</option>`).join("")}</select></div></div>`).join("")}</div>`;
 }
 function readExceptions(s){
-  const out=[]; document.querySelectorAll("#xp [data-xt]").forEach(sel=>{ if(!sel.value)return; const i=s.items.find(x=>x.id===sel.dataset.xt); const q=document.querySelector(`#xp [data-xq="${i.id}"]`);
+  const out=[]; document.querySelectorAll("#xp [data-xt]").forEach(sel=>{ if(!sel.value)return; const i=s.items.find(x=>x.id===sel.dataset.xt); const q=document.querySelector(`#xp [data-xq="${esc(i.id)}"]`);
     out.push({itemId:i.id,label:i.label,type:sel.value,qty:i.kind==="counted"?Math.max(1,+(q&&q.value)||1):null,responsible:"",note:""}); });
   return out;
 }
 // Extra per-exception fields (who's responsible, note) after picking
 function detailFields(exc){
-  return exc.map((e,k)=>`<div class="eqRow"><div><b>${esc(e.label)}${e.qty?" ×"+e.qty:""}</b>: ${esc(STATUS[e.type]||e.type)}</div><div class="r">${e.type==="missing"?`<input type="text" data-xr="${k}" placeholder="Responsible name">`:""}<input type="text" data-xn="${k}" placeholder="Note"></div></div>`).join("");
+  return exc.map((e,k)=>`<div class="eqRow"><div><b>${esc(e.label)}${e.qty?" ×"+(+e.qty||0):""}</b>: ${esc(STATUS[e.type]||e.type)}</div><div class="r">${e.type==="missing"?`<input type="text" data-xr="${k}" placeholder="Responsible name">`:""}<input type="text" data-xn="${k}" placeholder="Note"></div></div>`).join("");
 }
 function readDetails(exc){ exc.forEach((e,k)=>{ const r=document.querySelector(`[data-xr="${k}"]`), n=document.querySelector(`[data-xn="${k}"]`); if(r)e.responsible=r.value.trim(); if(n)e.note=n.value.trim(); }); return exc; }
 async function photoData(file){
@@ -324,7 +326,7 @@ function confirmReceipt(s){
 function assignGrid(s){
   const ind=(s.items||[]).filter(i=>i.kind!=="counted"&&i.status!=="retired");
   sheet(`${back()}<h3 style="margin-top:8px">Assign to players</h3><p class="sub">Tap an item, then type the player. Tap an assigned item to change or clear it.</p>
-    <div class="eqGrid">${ind.map(i=>`<button data-it="${i.id}" class="${i.player?"on":""}">${esc(i.num!=null?"#"+i.num:i.label)}<small>${esc(i.num!=null?i.label.replace(/\s*#\d+$/,""):"")}</small><small>${esc(i.player||"—")}</small></button>`).join("")}</div>`);
+    <div class="eqGrid">${ind.map(i=>`<button data-it="${esc(i.id)}" class="${i.player?"on":""}">${esc(i.num!=null?"#"+i.num:i.label)}<small>${esc(i.num!=null?i.label.replace(/\s*#\d+$/,""):"")}</small><small>${esc(i.player||"—")}</small></button>`).join("")}</div>`);
   bindBack(()=>setDetail(s.id));
   document.querySelectorAll("#eqSheet [data-it]").forEach(b=>b.onclick=async()=>{ const i=s.items.find(x=>x.id===b.dataset.it);
     const v=prompt("Player for "+i.label+" (leave blank to clear):",i.player||""); if(v==null)return; const player=v.trim();
@@ -424,8 +426,8 @@ function audit(team){
   sheet(`${back()}<h3 style="margin-top:8px">Audit: ${esc(team)}</h3>
     ${away.length?`<p class="small muted">Not counted (logged out): ${away.map(s=>esc(s.name+" ("+(STATUS[s.status]||s.status)+(s.holder?", "+(s.holder.name||s.holder.email):"")+")")).join("; ")}</p>`:""}
     ${list.map(s=>`<div style="font-weight:700;margin:12px 0 4px">${esc(s.name)}${s.location?' <span class="small muted">'+esc(s.location)+'</span>':""}</div>
-      <div class="eqGrid">${(s.items||[]).filter(i=>i.kind!=="counted"&&i.status!=="retired"&&i.status!=="missing").map(i=>`<button data-au="${s.id}|${i.id}">${esc(i.num!=null?"#"+i.num:i.label)}<small>${esc(i.num!=null?i.label.replace(/\s*#\d+$/,""):"")}</small></button>`).join("")}</div>
-      ${(s.items||[]).filter(i=>i.kind==="counted").map(i=>`<div class="eqRow"><div>${esc(i.label)} <span class="small muted">(${Math.max(0,i.qty-(+i.missing||0)-(+i.retired||0))} on the books)</span></div><div class="r"><input type="number" min="0" data-ac="${s.id}|${i.id}" placeholder="Counted" style="width:100px"></div></div>`).join("")}`).join("")||'<p class="small muted">No sets in storage for this team.</p>'}
+      <div class="eqGrid">${(s.items||[]).filter(i=>i.kind!=="counted"&&i.status!=="retired"&&i.status!=="missing").map(i=>`<button data-au="${s.id}|${esc(i.id)}">${esc(i.num!=null?"#"+i.num:i.label)}<small>${esc(i.num!=null?i.label.replace(/\s*#\d+$/,""):"")}</small></button>`).join("")}</div>
+      ${(s.items||[]).filter(i=>i.kind==="counted").map(i=>`<div class="eqRow"><div>${esc(i.label)} <span class="small muted">(${Math.max(0,i.qty-(+i.missing||0)-(+i.retired||0))} on the books)</span></div><div class="r"><input type="number" min="0" data-ac="${s.id}|${esc(i.id)}" placeholder="Counted" style="width:100px"></div></div>`).join("")}`).join("")||'<p class="small muted">No sets in storage for this team.</p>'}
     ${list.length?`<button class="eqBig" id="au-go">Finish audit</button><div id="au-res"></div>`:""}`);
   bindBack(auditPick);
   document.querySelectorAll("#eqSheet [data-au]").forEach(b=>b.onclick=()=>b.classList.toggle("on"));

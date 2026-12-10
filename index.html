@@ -743,7 +743,7 @@ let games=[], teamList=[], canEdit=false, view="cal", editingId=null, loaded=fal
 let cur=new Date(); cur.setDate(1);
 try{ const s=JSON.parse(localStorage.getItem("sandovalSched")||"{}"); if(s.view)view=s.view; if(s.mode)mode=s.mode; if(s.pg)$("pGames").checked=true; if(s.fac)$("fFac").value=s.fac; if(s.team!==undefined)window.__team=s.team; }catch(e){}
 function savePref(){ try{ localStorage.setItem("sandovalSched",JSON.stringify({view,mode,pg:$("pGames").checked,fac:$("fFac").value,team:$("fTeam").value})); }catch(e){} }
-function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function mins(t){ const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); if(!m)return 9999; let h=+m[1]%12; if(m[3].toUpperCase()==="P")h+=12; return h*60+ +m[2]; }
 function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-mins(b.time))||String(a.team).localeCompare(b.team); }
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
@@ -963,7 +963,18 @@ const STARTER=[{"id":"g001","date":"2026-10-17","time":"TBA","team":"Jr. High Bo
 let fdb=null, fauth=null, unsubMonth=null;
 const gamesCol=()=>fdb.collection("games");
 const metaDoc=()=>fdb.collection("meta").doc("teams");
-const histDoc=()=>fdb.collection("meta").doc("history");
+// Undo history holds before-copies of officials' assignments, so it lives in an AD-only doc (mailcfg is AD read/write
+// in the rules), not in the public meta collection. The old public meta/history is moved here and cleared on the AD's sign-in.
+const histDoc=()=>fdb.collection("mailcfg").doc("undoHistory");
+let histWatch=null;
+async function startHist(){
+  if(!canEdit){ if(histWatch){ histWatch(); histWatch=null; } history=[]; return; }
+  if(histWatch)return;
+  histWatch=histDoc().onSnapshot(d=>{ history=(d.exists&&d.data().items)||[]; undoArmed=false; renderUndo(); },()=>{});
+  try{ const old=fdb.collection("meta").doc("history"), o=await old.get();
+    if(o.exists){ const cur=await histDoc().get(); if(!cur.exists&&(o.data().items||[]).length)await histDoc().set({items:o.data().items}); await old.delete(); }
+  }catch(_){}
+}
 const asgCol=()=>fdb.collection("refAssign");
 const rosterCol=()=>fdb.collection("refs");
 let asg={}, roster=[], unsubAsg=null, unsubRoster=null;
@@ -1077,7 +1088,7 @@ function setEditor(user){
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
-  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
+  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
@@ -1099,7 +1110,6 @@ if(!window.firebase){
   fdb=firebase.firestore(); fauth=firebase.auth(); setTimeout(loadPracCfg,0);
   try{ fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{}); }catch(e){}
   metaDoc().onSnapshot(d=>{ metaExists=d.exists; teamList=(d.exists&&d.data().list)||[]; fillTeams(); checkSetup(); },()=>{ metaExists=false; });
-  histDoc().onSnapshot(d=>{ history=(d.exists&&d.data().items)||[]; undoArmed=false; renderUndo(); },()=>{});
   fauth.onAuthStateChanged(setEditor);
   watchMonth();
   $("authBtn").onclick=async()=>{
