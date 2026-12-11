@@ -225,6 +225,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .mi .star{margin-left:auto;border:1px solid #fff;border-radius:999px;font-size:10px;padding:0 5px}
 .mi .rare{margin-left:auto;background:#fff;color:#111;border-radius:999px;font-size:10px;font-weight:700;padding:1px 7px}
 .mi .txbadge{margin-left:auto}
+.mi.fav .txbadge{background:#000;border:1px solid #fff}
 .mi.nomatch{display:none}
 .grpbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px}
 .grprow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px}
@@ -391,7 +392,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
           <button class="mi" id="txBtn" hidden>Officials texting <span class="txbadge" id="txMenuN" hidden></span><small>Season lists, drop fills, and replies (test mode)</small></button>
           <button class="mi" id="wrBtn" hidden>Worker replies<small>Who confirmed or can't make it</small></button>
           <button class="mi" id="weBtn" hidden>Worker emails<small>Where day-before reminders go</small></button>
-          <button class="mi" id="waBtn" hidden>Worker approvals<small>Who can sign up to work</small></button>
+          <button class="mi" id="waBtn" hidden>Worker approvals <span class="txbadge" id="waMenuN" hidden></span><small>Who can sign up to work</small></button>
           <button class="mi" id="psBtn" hidden>Preseason schedule<small>Send each game to the other AD to confirm or move</small></button>
           <button class="mi" id="cfBtn" hidden>Game confirmations<small>Email opposing ADs</small></button>
         </div></div>
@@ -973,7 +974,8 @@ function admSaveFavs(list){ try{ localStorage.setItem(admFavKey(),JSON.stringify
 function admLabel(b){ return String((b.childNodes[0]&&b.childNodes[0].textContent)||b.textContent).trim(); }
 function syncAdFav(){
   const list=admFavs(), vis=list.filter(id=>!$(id).hidden);
-  $("admFavs").innerHTML=vis.length?vis.map(id=>`<button class="mi fav" data-for="${esc(id)}">${esc(admLabel($(id)))} <span class="star" aria-hidden="true">★</span></button>`).join(""):'<p class="admfavnone">No favorites yet. Tap Edit to pick some.</p>';
+  const badge=id=>{ const t=$(id).querySelector(".txbadge"); return t&&!t.hidden&&t.textContent?`<span class="txbadge">${esc(t.textContent)}</span>`:""; };
+  $("admFavs").innerHTML=vis.length?vis.map(id=>`<button class="mi fav" data-for="${esc(id)}">${esc(admLabel($(id)))} ${badge(id)}<span class="star" aria-hidden="true">★</span></button>`).join(""):'<p class="admfavnone">No favorites yet. Tap Edit to pick some.</p>';
   document.querySelectorAll("#adMenu .mg:not(.favg) .mi").forEach(b=>b.classList.toggle("isfav",list.includes(b.id)));
 }
 function admSetEditing(on){ $("adMenu").classList.toggle("editing",on); $("admEdit").textContent=on?"Done":"Edit"; $("admEdit").setAttribute("aria-pressed",on); $("admHint").hidden=!on; }
@@ -982,7 +984,7 @@ function admFilter(){ const q=$("admSearch").value.trim().toLowerCase(); let any
   document.querySelectorAll("#adMenu .mg:not(.favg) .mi").forEach(b=>{ const hit=!q||b.textContent.toLowerCase().includes(q); b.classList.toggle("nomatch",!hit); if(hit&&!b.hidden)any=true; });
   $("adMenu").classList.toggle("searching",!!q); $("admNone").hidden=!q||any; }
 function setAdMenu(o){ $("adMenu").hidden=!o; $("moreBtn").setAttribute("aria-expanded",o); $("moreBtn").textContent=o?"AD tools ▴":"AD tools ▾";
-  if(o){ admSetEditing(false); syncAdFav(); $("admSearch").value=""; admFilter(); setTimeout(()=>$("admSearch").focus(),0); } }
+  if(o){ admSetEditing(false); syncAdFav(); waRefreshCount(); $("admSearch").value=""; admFilter(); setTimeout(()=>$("admSearch").focus(),0); } }
 $("admSearch").addEventListener("input",admFilter);
 $("admSearch").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!$("adMenu").classList.contains("editing")){ const b=[...document.querySelectorAll("#adMenu .mg:not(.favg) .mi")].find(x=>!x.hidden&&!x.classList.contains("nomatch")); if(b){ e.preventDefault(); b.click(); } } });
 $("admClose").onclick=()=>{ setAdMenu(false); $("moreBtn").focus(); };
@@ -1215,7 +1217,7 @@ function setEditor(user){
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
-  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
+  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
@@ -1607,27 +1609,32 @@ let waRows=[];
 const waNoDoc=()=>fdb.collection("mailcfg").doc("workerNotApproved");
 let waNo=new Set();
 const waKey=r=>r.uid?"u:"+r.uid:"e:"+String(r.email||"").toLowerCase();
+async function waLoadRows(){
+  const [as,ap,su,wd,nd]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get(), fdb.collection("workerDirectory").get(), waNoDoc().get()]);
+  waNo=new Set((nd.exists&&nd.data().keys)||[]);
+  const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
+  const isOk=(uid,email)=>!!((uid&&ok[uid])||(email&&ok[String(email).toLowerCase()]));
+  const rows=as.docs.map(d=>{ const x=d.data(); return Object.assign({uid:d.id},x,{ok:isOk(d.id,x.email)}); });
+  // Anyone who has signed up to work before (even without an account record) is listed too, so they can be approved at once.
+  const seen=new Set(rows.map(r=>r.uid));
+  su.docs.map(d=>d.data()).filter(x=>x.uid&&!seen.has(x.uid)).forEach(x=>{ seen.add(x.uid); rows.push({uid:x.uid,name:x.name||"",email:"",ok:isOk(x.uid,"")}); });
+  // Everyone on the Worker emails list too, approved by email so it works whenever they first sign in.
+  const emails=new Set(rows.map(r=>String(r.email||"").toLowerCase()).filter(Boolean));
+  wd.docs.map(d=>d.data()).filter(x=>x.email&&!emails.has(String(x.email).toLowerCase())).forEach(x=>{ const em=String(x.email).toLowerCase(); emails.add(em); rows.push({uid:"",name:x.name||"",email:em,ok:isOk("",em)}); });
+  rows.forEach(r=>r.no=!r.ok&&waNo.has(waKey(r)));
+  rows.sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
+  return rows;
+}
+// Counter on the Worker approvals tile: how many are waiting (not approved, not marked Not approved).
+function waSetCount(rows){ const n=rows.filter(r=>!r.ok&&!r.no).length; const el=$("waMenuN"); el.textContent=n; el.hidden=!n; el.setAttribute("aria-label",n+" waiting"); if(typeof syncAdFav==="function"&&!$("adMenu").hidden)syncAdFav(); }
+async function waRefreshCount(){ if(!canEdit||!fdb)return; try{ waSetCount(await waLoadRows()); }catch(_){} }
 async function loadWa(){
   $("waList").innerHTML='<p class="small muted">Loading…</p>'; $("waErr").textContent="";
-  try{
-    const [as,ap,su,wd,nd]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get(), fdb.collection("workerDirectory").get(), waNoDoc().get()]);
-    waNo=new Set((nd.exists&&nd.data().keys)||[]);
-    const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
-    const isOk=(uid,email)=>!!((uid&&ok[uid])||(email&&ok[String(email).toLowerCase()]));
-    waRows=as.docs.map(d=>{ const x=d.data(); return Object.assign({uid:d.id},x,{ok:isOk(d.id,x.email)}); });
-    // Anyone who has signed up to work before (even without an account record) is listed too, so they can be approved at once.
-    const seen=new Set(waRows.map(r=>r.uid));
-    su.docs.map(d=>d.data()).filter(x=>x.uid&&!seen.has(x.uid)).forEach(x=>{ seen.add(x.uid); waRows.push({uid:x.uid,name:x.name||"",email:"",ok:isOk(x.uid,"")}); });
-    // Everyone on the Worker emails list too, approved by email so it works whenever they first sign in.
-    const emails=new Set(waRows.map(r=>String(r.email||"").toLowerCase()).filter(Boolean));
-    wd.docs.map(d=>d.data()).filter(x=>x.email&&!emails.has(String(x.email).toLowerCase())).forEach(x=>{ const em=String(x.email).toLowerCase(); emails.add(em); waRows.push({uid:"",name:x.name||"",email:em,ok:isOk("",em)}); });
-    waRows.forEach(r=>r.no=!r.ok&&waNo.has(waKey(r)));
-    waRows.sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
-    renderWa();
-  }catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
+  try{ waRows=await waLoadRows(); renderWa(); }
+  catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
 }
 function renderWa(){
-  const show=$("wa-showno").checked; $("wa-non").textContent=waRows.filter(r=>r.no).length;
+  const show=$("wa-showno").checked; $("wa-non").textContent=waRows.filter(r=>r.no).length; waSetCount(waRows);
   const rows=waRows.map((r,i)=>[r,i]).filter(([r])=>show||!r.no);
   $("waList").innerHTML=rows.length?rows.map(([r,i])=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="st" style="margin:0">${r.ok?"✓ Approved":r.no?"✗ Not approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button>${!r.ok&&!r.no?`<button class="btn" data-wn="${i}">Not approved</button>`:""}</div></div>`).join(""):'<p class="small muted">Nobody waiting.</p>';
 }
