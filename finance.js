@@ -7,7 +7,7 @@
      Spending page's existing per-game crew costs.
    - Views: each game can be opened for its full breakdown; totals by month, by school year, and by team for the season.
    - Only ad@ enters or sees any of this (Firestore rules: gameMoney and concBuys are AD-only).
-   Firestore: gameMoney/{gameId} {gateStart, gateEnd, concStart, concEnd (cents), note, by, at};
+   Firestore: gameMoney/{gameId} {gateStart, gateEnd, concStart, concEnd, offPaid (cents; offPaid = officials actually paid, replaces the standard rate for that game), note, by, at};
               concBuys/{id} {date, store, cents, note, by, at}.
 */
 (function(root){
@@ -46,8 +46,9 @@ function rowsFor(){
   const {share,src,unalloc}=allocate(state.games,state.buys,state.money);
   const rows=state.games.map(g=>{ const m=state.money[g.id]||{};
     const gate=take(m.gateStart,m.gateEnd), conc=take(m.concStart,m.concEnd), sup=share[g.id]||0;
-    return {g,m,gate,conc,o:g.o*100,w:g.w*100,sup,src:src[g.id]||[],entered:gate!=null||conc!=null,
-      net:(gate||0)+(conc||0)-g.o*100-g.w*100-sup}; });
+    const oAct=typeof m.offPaid==="number", o=oAct?m.offPaid:g.o*100;
+    return {g,m,gate,conc,o,oAct,oStd:g.o*100,w:g.w*100,sup,src:src[g.id]||[],entered:gate!=null||conc!=null,
+      net:(gate||0)+(conc||0)-o-g.w*100-sup}; });
   return {rows,unalloc};
 }
 // Totals count only games whose money has been entered, so a game with no counts yet doesn't show up as a loss.
@@ -81,7 +82,7 @@ function render(){
   <p class="small muted" style="margin:0 0 6px">Click a game to see its breakdown and enter its cash box counts. Totals above count only games with money entered.</p>
   <div class="list"><table class="sptab fin-tab"><thead><tr><th>Game</th><th class="n">Gate</th><th class="n">Concessions</th><th class="n">Supplies</th><th class="n">Officials</th><th class="n">Workers</th><th class="n">Net</th></tr></thead><tbody>${shown.map(r=>`
     <tr class="fin-click${state.open===r.g.id?" on":""}" data-fg="${esc(r.g.id)}"><td><b>${esc(fmtD(r.g.date))}</b> ${esc(r.g.team)} vs ${esc(r.g.opp||"")}${r.entered?"":' <span class="fin-tag">Not entered</span>'}</td>
-      <td class="n" data-label="Gate">${r.gate==null?"—":money(r.gate)}</td><td class="n" data-label="Concessions">${r.conc==null?"—":money(r.conc)}</td><td class="n" data-label="Supplies">${money(r.sup)}</td><td class="n" data-label="Officials">${money(r.o)}</td><td class="n" data-label="Workers">${money(r.w)}</td><td class="n" data-label="Net">${r.entered?net(r.net):"—"}</td></tr>
+      <td class="n" data-label="Gate">${r.gate==null?"—":money(r.gate)}</td><td class="n" data-label="Concessions">${r.conc==null?"—":money(r.conc)}</td><td class="n" data-label="Supplies">${money(r.sup)}</td><td class="n" data-label="Officials">${money(r.o)}${r.oAct?' <span class="fin-tag">actual</span>':""}</td><td class="n" data-label="Workers">${money(r.w)}</td><td class="n" data-label="Net">${r.entered?net(r.net):"—"}</td></tr>
     ${state.open===r.g.id?`<tr class="fin-detail"><td colspan="7">${detail(r)}</td></tr>`:""}`).join("")||'<tr><td colspan="7" class="small muted">No home games.</td></tr>'}</tbody></table></div>
   <div class="sph">Concession supply runs</div>
   <p class="small muted" style="margin:0 0 6px">Each run's cost is spread over the home games from its date until the next run, by each game's concessions sales (evenly if none are entered yet).</p>
@@ -102,13 +103,14 @@ function detail(r){
   return `<div class="fin-det">
     <div class="fin-detcols">
       <div><div class="fin-dh">Gate cash box</div><div class="fin-inrow">${inp("gateStart","Start ($)")}${inp("gateEnd","End ($)")}</div><div class="small">Take: <b>${r.gate==null?"—":money(r.gate)}</b></div></div>
-      <div><div class="fin-dh">Concessions cash box</div><div class="fin-inrow">${inp("concStart","Start ($)")}${inp("concEnd","End ($)")}</div><div class="small">Take: <b>${r.conc==null?"—":money(r.conc)}</b></div></div>
+      <div><div class="fin-dh">Concessions cash box</div><div class="fin-inrow">${inp("concStart","Start ($)")}${inp("concEnd","End ($)")}</div><div class="small">Take: <b>${r.conc==null?"—":money(r.conc)}</b></div>
+        <div class="fin-dh" style="margin-top:12px">Officials actually paid</div><div class="fin-inrow"><label><span class="lbl">Total ($)</span><input data-fk="offPaid" inputmode="decimal" value="${esc(dollars(m.offPaid))}" placeholder="${esc(dollars(r.oStd))}"></label></div><div class="small muted">Leave blank to use the standard rate (${money(r.oStd)}).</div></div>
       <div><div class="fin-dh">Breakdown</div>
         <table class="fin-mini"><tbody>
           <tr><td>Gate take</td><td class="n">${money(r.gate||0)}</td></tr>
           <tr><td>Concessions take</td><td class="n">${money(r.conc||0)}</td></tr>
           <tr><td>Concession supplies (share)</td><td class="n">−${money(r.sup)}</td></tr>
-          <tr><td>Officials</td><td class="n">−${money(r.o)}</td></tr>
+          <tr><td>Officials ${r.oAct?"(actual paid)":"(standard rate)"}</td><td class="n">−${money(r.o)}</td></tr>
           <tr><td>Workers</td><td class="n">−${money(r.w)}</td></tr>
           <tr class="tot"><td>Net for this game</td><td class="n">${net(r.net)}</td></tr>
         </tbody></table>
@@ -126,9 +128,11 @@ async function saveGame(id){
     const v=cents(el.value); if(Number.isNaN(v))bad=bad||"Check the amounts: numbers only, like 150 or 150.25."; else d[k]=v; });
   if(!bad&&((d.gateStart==null)!==(d.gateEnd==null)))bad="Enter both the gate start and end, or leave both blank.";
   if(!bad&&((d.concStart==null)!==(d.concEnd==null)))bad="Enter both the concessions start and end, or leave both blank.";
+  if(!bad&&d.offPaid!=null&&d.offPaid<0)bad="Officials paid can't be negative.";
+  if(d.offPaid==null)delete d.offPaid;
   if(bad){ $("fg-err").textContent=bad; return; }
   d.by=ctx.me()||""; d.at=Date.now();
-  try{ await C("gameMoney").doc(id).set(d); state.money[id]=d; ctx.toast("Saved"); render(); }
+  try{ await C("gameMoney").doc(id).set(d); state.money[id]=d; ctx.toast("Saved"); render(); if(ctx.onMoney)ctx.onMoney(state.money); }
   catch(e){ $("fg-err").textContent=e&&e.code==="permission-denied"?"Saving was blocked. The money rules may not be published yet.":"Couldn't save. Check your connection."; }
 }
 async function addBuy(){
@@ -173,7 +177,7 @@ async function load(games,y){
       C("concBuys").where("date","<",from).orderBy("date","desc").limit(1).get()]);
     state.money={}; ms.forEach((d,i)=>{ if(d.exists)state.money[state.games[i].id]=d.data(); });
     state.buys=bs.docs.concat(prev.docs).map(d=>Object.assign({id:d.id},d.data()));
-    render();
+    render(); if(ctx.onMoney)ctx.onMoney(state.money);
   }catch(e){ box.innerHTML=e&&e.code==="permission-denied"?'<p class="err">The money section needs the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load game money. Check your connection and try again.</p>'; }
 }
 
