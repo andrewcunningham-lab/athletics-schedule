@@ -227,7 +227,15 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .mi .txbadge{margin-left:auto}
 .mi.nomatch{display:none}
 .mg:not(:has(.mi:not([hidden]):not(.nomatch))){display:none}
-.admmenu.searching .mg.favg{display:none}
+.admmenu.searching:not(.editing) .mg.favg{display:none}
+.admmenu:not(.searching) .mg.favg,.admmenu.editing .mg.favg{display:block}
+.admedit{background:transparent;color:#fff;border:1px solid #c8102e;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 10px;cursor:pointer}
+.admedit[aria-pressed="true"]{background:#c8102e}
+.admhint{font-size:12.5px;color:#ddd;margin:0 0 8px}
+.admfavnone{grid-column:1/-1;font-size:12.5px;color:#bbb;margin:0}
+.admmenu.editing .mg:not(.favg) .mi::after{content:"☆ Add";margin-left:auto;font-size:10.5px;border:1px solid #888;border-radius:999px;padding:0 6px;color:#ddd;white-space:nowrap}
+.admmenu.editing .mg:not(.favg) .mi.isfav::after{content:"★ Favorite";border-color:#fff;color:#fff;background:#c8102e}
+.admmenu.editing .mg:not(.favg) .mi .txbadge,.admmenu.editing .mg:not(.favg) .mi .rare{display:none}
 .daylist{display:none}
 @media (max-width:700px){
   .tools{gap:8px}
@@ -366,12 +374,9 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
         <div class="admbody">
         <input class="admsearch" id="admSearch" type="search" placeholder="Search tools (e.g. officials, mirror, backup)" aria-label="Search AD tools" autocomplete="off">
         <p class="admnone" id="admNone" hidden>No tool matches that.</p>
-        <div class="mg favg"><div class="mgh"><span>Favorites</span><small>Daily actions</small></div><div class="mgrid">
-          <button class="mi fav" data-for="refBtn" hidden>Officials <span class="star" aria-hidden="true">★</span></button>
-          <button class="mi fav" data-for="wrBtn" hidden>Worker replies <span class="star" aria-hidden="true">★</span></button>
-          <button class="mi fav" data-for="fmBtn" hidden>Incident reports <span class="star" aria-hidden="true">★</span></button>
-          <button class="mi fav" data-for="attUpBtn" hidden>Attendance upload <span class="star" aria-hidden="true">★</span></button>
-        </div></div>
+        <div class="mg favg"><div class="mgh"><span>Favorites</span><button class="admedit" id="admEdit" type="button" aria-pressed="false">Edit</button></div>
+        <p class="admhint" id="admHint" hidden>Tap any tool below to add or remove it (up to 8), then tap Done.</p>
+        <div class="mgrid" id="admFavs"></div></div>
         <div class="mg"><div class="mgh"><span>Game day</span></div><div class="mgrid">
           <button class="mi" id="bdBtn" hidden>Boards<small>Coaches, hiring, deadlines, shootout, equipment</small></button>
           <button class="mi" id="refBtn" hidden>Officials<small>Assign and confirm officials</small></button>
@@ -945,16 +950,34 @@ $("ref-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("scrim").hidden)closeSheet(); });
 
 // ---- events ----
-function syncAdFav(){ document.querySelectorAll("#adMenu .mi.fav").forEach(f=>{ const t=$(f.dataset.for); f.hidden=!t||t.hidden; }); }
+// Favorites: each person picks their own (up to 8), saved on this device for the signed-in email.
+const AD_FAV_DEFAULT=["refBtn","wrBtn","fmBtn","attUpBtn"], AD_FAV_MAX=8;
+const admFavKey=()=>"adFavs:"+String((fauth&&fauth.currentUser&&fauth.currentUser.email)||"").toLowerCase();
+function admFavs(){ try{ const v=JSON.parse(localStorage.getItem(admFavKey())); if(Array.isArray(v))return v.filter(id=>$(id)); }catch(_){} return AD_FAV_DEFAULT.slice(); }
+function admSaveFavs(list){ try{ localStorage.setItem(admFavKey(),JSON.stringify(list)); }catch(_){} }
+function admLabel(b){ return String((b.childNodes[0]&&b.childNodes[0].textContent)||b.textContent).trim(); }
+function syncAdFav(){
+  const list=admFavs(), vis=list.filter(id=>!$(id).hidden);
+  $("admFavs").innerHTML=vis.length?vis.map(id=>`<button class="mi fav" data-for="${esc(id)}">${esc(admLabel($(id)))} <span class="star" aria-hidden="true">★</span></button>`).join(""):'<p class="admfavnone">No favorites yet. Tap Edit to pick some.</p>';
+  document.querySelectorAll("#adMenu .mg:not(.favg) .mi").forEach(b=>b.classList.toggle("isfav",list.includes(b.id)));
+}
+function admSetEditing(on){ $("adMenu").classList.toggle("editing",on); $("admEdit").textContent=on?"Done":"Edit"; $("admEdit").setAttribute("aria-pressed",on); $("admHint").hidden=!on; }
+$("admEdit").onclick=e=>{ e.stopPropagation(); admSetEditing(!$("adMenu").classList.contains("editing")); };
 function admFilter(){ const q=$("admSearch").value.trim().toLowerCase(); let any=false;
   document.querySelectorAll("#adMenu .mg:not(.favg) .mi").forEach(b=>{ const hit=!q||b.textContent.toLowerCase().includes(q); b.classList.toggle("nomatch",!hit); if(hit&&!b.hidden)any=true; });
   $("adMenu").classList.toggle("searching",!!q); $("admNone").hidden=!q||any; }
 function setAdMenu(o){ $("adMenu").hidden=!o; $("moreBtn").setAttribute("aria-expanded",o); $("moreBtn").textContent=o?"AD tools ▴":"AD tools ▾";
-  if(o){ syncAdFav(); $("admSearch").value=""; admFilter(); setTimeout(()=>$("admSearch").focus(),0); } }
+  if(o){ admSetEditing(false); syncAdFav(); $("admSearch").value=""; admFilter(); setTimeout(()=>$("admSearch").focus(),0); } }
 $("admSearch").addEventListener("input",admFilter);
-$("admSearch").addEventListener("keydown",e=>{ if(e.key==="Enter"){ const b=[...document.querySelectorAll("#adMenu .mg:not(.favg) .mi")].find(x=>!x.hidden&&!x.classList.contains("nomatch")); if(b){ e.preventDefault(); b.click(); } } });
+$("admSearch").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!$("adMenu").classList.contains("editing")){ const b=[...document.querySelectorAll("#adMenu .mg:not(.favg) .mi")].find(x=>!x.hidden&&!x.classList.contains("nomatch")); if(b){ e.preventDefault(); b.click(); } } });
 $("admClose").onclick=()=>{ setAdMenu(false); $("moreBtn").focus(); };
 $("moreBtn").onclick=e=>{ e.stopPropagation(); setAdMenu($("adMenu").hidden); };
+// Edit mode: catch the tap before the tool's own click handler runs (capture phase), so tapping only toggles the favorite.
+$("adMenu").addEventListener("click",e=>{ if(!$("adMenu").classList.contains("editing"))return; const m=e.target.closest(".mi"); if(!m)return;
+  e.stopPropagation(); e.preventDefault();
+  const id=m.dataset.for||m.id; let list=admFavs();
+  if(list.includes(id))list=list.filter(x=>x!==id); else if(list.length>=AD_FAV_MAX){ toast("Up to "+AD_FAV_MAX+" favorites. Remove one first."); return; } else list.push(id);
+  admSaveFavs(list); syncAdFav(); },true);
 $("adMenu").addEventListener("click",e=>{ const m=e.target.closest(".mi"); if(!m)return; setAdMenu(false); if(m.dataset.for)$(m.dataset.for).click(); });
 document.addEventListener("click",e=>{ if(!$("adMenu").hidden&&!e.target.closest(".admwrap"))setAdMenu(false); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("adMenu").hidden){ setAdMenu(false); $("moreBtn").focus(); } });
