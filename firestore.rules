@@ -69,6 +69,9 @@ service cloud.firestore {
     }
     // Preseason schedule confirmations (status per game). AD only; the email script writes with ad@'s own access.
     match /preConf/{id} { allow read, write: if isAD(); }
+    // Game finances (Dec 11): gate/concessions cash box counts per home game and concession supply runs. AD only.
+    match /gameMoney/{id} { allow read, write: if isAD(); }
+    match /concBuys/{id} { allow read, write: if isAD(); }
     // Boards (Trello replacement): AD edits; superintendent, principals (role 'admin') and Cara (district secretary) can view.
     match /boards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
     match /boardCards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
