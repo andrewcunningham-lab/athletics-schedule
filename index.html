@@ -199,14 +199,35 @@ table.sptab tbody tr{cursor:default}
 table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 @media (max-width:560px){.spstats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.spstat{padding:8px}.spstat .v{font-size:19px}.spstat .k{font-size:10.5px}table.sptab td.n{text-align:left}}
 .admwrap{position:relative;display:inline-flex}
-.admmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:300px;max-height:calc(100vh - 160px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px}
-.mg{padding:4px 0}
-.mg+.mg{border-top:1px solid var(--line)}
-.mgh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px}
-.mi{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:6px;font-weight:600;cursor:pointer}
-.mi small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
-.mi:hover,.mi:focus-visible{background:var(--bg)}
-.mg:not(:has(.mi:not([hidden]))){display:none}
+/* AD tools panel (Dec 11): slides in from the right, scarlet and black. Buttons keep their ids, so permissions still hide them. */
+.admmenu{position:fixed;top:0;right:0;bottom:0;z-index:60;width:380px;max-width:100vw;display:flex;flex-direction:column;background:#111;color:#fff;border-left:4px solid #c8102e;box-shadow:-8px 0 24px rgba(0,0,0,.45)}
+.admhead{display:flex;align-items:center;justify-content:space-between;background:#000;border-bottom:3px solid #c8102e;padding:12px 14px}
+.admhead h2{margin:0;font-size:17px;letter-spacing:.02em;color:#fff}
+.admhead h2::before{content:"\25B2 ";color:#c8102e}
+.admclose{background:transparent;border:1px solid #555;color:#ddd;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.admclose:hover,.admclose:focus-visible{border-color:#fff;color:#fff}
+.admbody{overflow:auto;padding:12px 12px 18px;flex:1}
+.admsearch{width:100%;box-sizing:border-box;background:#1f1f1f;color:#fff;border:2px solid #555;border-radius:999px;padding:9px 14px;font-size:14px;margin-bottom:12px}
+.admsearch::placeholder{color:#9a9a9a}
+.admsearch:focus{outline:none;border-color:#c8102e}
+.admnone{color:#bbb;font-size:13px;padding:6px 2px}
+.mg{margin-bottom:14px}
+.mgh{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#fff;border-bottom:2px solid #c8102e;padding:0 0 4px;margin-bottom:8px}
+.mgh::before{content:"";display:inline-block;width:8px;height:8px;background:#c8102e;margin-right:7px}
+.mgh span{flex:1}
+.mgh small{font-size:10.5px;color:#aaa;letter-spacing:.05em}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mi{display:flex;align-items:center;gap:6px;min-height:46px;width:100%;text-align:left;background:#222;color:#fff;border:1px solid #3a3a3a;border-left:4px solid #c8102e;border-radius:6px;padding:7px 9px;font-weight:600;font-size:13px;line-height:1.2;cursor:pointer}
+.mi small{display:none}
+.mi:hover,.mi:focus-visible{background:#2e2e2e;border-color:#666;border-left-color:#c8102e;outline:none}
+.mi.fav{background:#c8102e;border-color:#8f0016;border-left-color:#000}
+.mi.fav:hover,.mi.fav:focus-visible{background:#a80d26}
+.mi .star{margin-left:auto;border:1px solid #fff;border-radius:999px;font-size:10px;padding:0 5px}
+.mi .rare{margin-left:auto;background:#fff;color:#111;border-radius:999px;font-size:10px;font-weight:700;padding:1px 7px}
+.mi .txbadge{margin-left:auto}
+.mi.nomatch{display:none}
+.mg:not(:has(.mi:not([hidden]):not(.nomatch))){display:none}
+.admmenu.searching .mg.favg{display:none}
 .daylist{display:none}
 @media (max-width:700px){
   .tools{gap:8px}
@@ -217,7 +238,8 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
   .tools .brk{display:none}
   .tools .admwrap{position:static;flex:1 1 calc(50% - 4px)}
   .tools .admwrap .btn{flex:1}
-  .admmenu{left:0;right:0;width:auto;top:100%}
+  .admmenu{width:100vw;border-left:0;border-top:4px solid #c8102e}
+  .mgrid{grid-template-columns:1fr 1fr}
   .day .n{flex-direction:column;gap:3px}
   .tools select{flex:1 1 60%;min-width:0}
   .tools .spacer{display:none}
@@ -339,35 +361,46 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
     <button class="btn" id="exportBtn">Export</button>
     <div class="admwrap">
       <button class="btn" id="moreBtn" hidden aria-expanded="false" aria-haspopup="menu" aria-controls="adMenu">AD tools ▾</button>
-      <div class="admmenu" id="adMenu" hidden role="menu" aria-label="AD tools">
-        <div class="mg"><div class="mgh">Game day</div>
-          <button class="mi" role="menuitem" id="bdBtn" hidden>Boards<small>Coaches, hiring, deadlines, shootout, equipment</small></button>
-          <button class="mi" role="menuitem" id="refBtn" hidden>Officials<small>Assign and confirm officials</small></button>
-          <button class="mi" role="menuitem" id="txBtn" hidden>Officials texting <span class="txbadge" id="txMenuN" hidden></span><small>Season lists, drop fills, and replies (test mode)</small></button>
-          <button class="mi" role="menuitem" id="wrBtn" hidden>Worker replies<small>Who confirmed or can't make it</small></button>
-          <button class="mi" role="menuitem" id="weBtn" hidden>Worker emails<small>Where day-before reminders go</small></button>
-          <button class="mi" role="menuitem" id="waBtn" hidden>Worker approvals<small>Who can sign up to work</small></button>
-          <button class="mi" role="menuitem" id="psBtn" hidden>Preseason schedule<small>Send each game to the other AD to confirm or move</small></button>
-          <button class="mi" role="menuitem" id="cfBtn" hidden>Game confirmations<small>Email opposing ADs</small></button>
-        </div>
-        <div class="mg"><div class="mgh">People</div>
-          <button class="mi" role="menuitem" id="coachBtn" hidden>Coaches<small>Who can add practices, games, and events</small></button>
-          <button class="mi" role="menuitem" id="eqBtn" hidden>Equipment<small>Check gear in and out, inventory, reorder forecast</small></button>
-          <button class="mi" role="menuitem" id="fmBtn" hidden>Incident reports<small>Medical incidents and behavior reports from coaches</small></button>
-          <button class="mi" role="menuitem" id="attUpBtn" hidden>Attendance upload<small>Post today's absences for coaches</small></button>
-        </div>
-        <div class="mg"><div class="mgh">Schedule tools</div>
-          <button class="mi" role="menuitem" id="fileBtn" hidden>Import file<small>Games, practices, officials, or workers from a CSV</small></button>
-          <button class="mi" role="menuitem" id="mirrorBtn" hidden>Mirror season<small>Copy a season to next year</small></button>
-          <button class="mi" role="menuitem" id="renameBtn" hidden>Rename team</button>
-          <button class="mi" role="menuitem" id="dupBtn" hidden>Find duplicates</button>
-          <button class="mi" role="menuitem" id="importBtn" hidden>Load starter basketball schedule</button>
-        </div>
-        <div class="mg"><div class="mgh">Money</div>
-          <button class="mi" role="menuitem" id="spBtn" hidden>Spending<small>Officials and worker pay by team and month</small></button>
-        </div>
-        <div class="mg"><div class="mgh">Backup</div>
-          <button class="mi" role="menuitem" id="backupBtn" hidden>Download backup</button>
+      <div class="admmenu" id="adMenu" hidden role="dialog" aria-label="AD tools">
+        <div class="admhead"><h2>AD Tools</h2><button class="admclose" id="admClose" type="button">Close ✕</button></div>
+        <div class="admbody">
+        <input class="admsearch" id="admSearch" type="search" placeholder="Search tools (e.g. officials, mirror, backup)" aria-label="Search AD tools" autocomplete="off">
+        <p class="admnone" id="admNone" hidden>No tool matches that.</p>
+        <div class="mg favg"><div class="mgh"><span>Favorites</span><small>Daily actions</small></div><div class="mgrid">
+          <button class="mi fav" data-for="refBtn" hidden>Officials <span class="star" aria-hidden="true">★</span></button>
+          <button class="mi fav" data-for="wrBtn" hidden>Worker replies <span class="star" aria-hidden="true">★</span></button>
+          <button class="mi fav" data-for="fmBtn" hidden>Incident reports <span class="star" aria-hidden="true">★</span></button>
+          <button class="mi fav" data-for="attUpBtn" hidden>Attendance upload <span class="star" aria-hidden="true">★</span></button>
+        </div></div>
+        <div class="mg"><div class="mgh"><span>Game day</span></div><div class="mgrid">
+          <button class="mi" id="bdBtn" hidden>Boards<small>Coaches, hiring, deadlines, shootout, equipment</small></button>
+          <button class="mi" id="refBtn" hidden>Officials<small>Assign and confirm officials</small></button>
+          <button class="mi" id="txBtn" hidden>Officials texting <span class="txbadge" id="txMenuN" hidden></span><small>Season lists, drop fills, and replies (test mode)</small></button>
+          <button class="mi" id="wrBtn" hidden>Worker replies<small>Who confirmed or can't make it</small></button>
+          <button class="mi" id="weBtn" hidden>Worker emails<small>Where day-before reminders go</small></button>
+          <button class="mi" id="waBtn" hidden>Worker approvals<small>Who can sign up to work</small></button>
+          <button class="mi" id="psBtn" hidden>Preseason schedule<small>Send each game to the other AD to confirm or move</small></button>
+          <button class="mi" id="cfBtn" hidden>Game confirmations<small>Email opposing ADs</small></button>
+        </div></div>
+        <div class="mg"><div class="mgh"><span>People &amp; Rosters</span></div><div class="mgrid">
+          <button class="mi" id="coachBtn" hidden>Coaches<small>Who can add practices, games, and events</small></button>
+          <button class="mi" id="eqBtn" hidden>Equipment<small>Check gear in and out, inventory, reorder forecast</small></button>
+          <button class="mi" id="fmBtn" hidden>Incident reports<small>Medical incidents and behavior reports from coaches</small></button>
+          <button class="mi" id="attUpBtn" hidden>Attendance upload<small>Post today's absences for coaches</small></button>
+        </div></div>
+        <div class="mg"><div class="mgh"><span>Schedule tools</span></div><div class="mgrid">
+          <button class="mi" id="fileBtn" hidden>Import file<small>Games, practices, officials, or workers from a CSV</small></button>
+          <button class="mi" id="mirrorBtn" hidden>Mirror season<small>Copy a season to next year</small></button>
+          <button class="mi" id="renameBtn" hidden>Rename team</button>
+          <button class="mi" id="dupBtn" hidden>Find duplicates</button>
+          <button class="mi" id="importBtn" hidden>Load starter basketball schedule</button>
+        </div></div>
+        <div class="mg"><div class="mgh"><span>Money &amp; Admin</span></div><div class="mgrid">
+          <button class="mi" id="spBtn" hidden>Spending<small>Officials and worker pay by team and month</small></button>
+        </div></div>
+        <div class="mg"><div class="mgh"><span>System / Backup</span></div><div class="mgrid">
+          <button class="mi" id="backupBtn" hidden>Download backup <span class="rare">Rare</span><small>Save a copy of the schedule as a file</small></button>
+        </div></div>
         </div>
       </div>
     </div>
@@ -912,9 +945,17 @@ $("ref-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("scrim").hidden)closeSheet(); });
 
 // ---- events ----
-function setAdMenu(o){ $("adMenu").hidden=!o; $("moreBtn").setAttribute("aria-expanded",o); $("moreBtn").textContent=o?"AD tools ▴":"AD tools ▾"; }
+function syncAdFav(){ document.querySelectorAll("#adMenu .mi.fav").forEach(f=>{ const t=$(f.dataset.for); f.hidden=!t||t.hidden; }); }
+function admFilter(){ const q=$("admSearch").value.trim().toLowerCase(); let any=false;
+  document.querySelectorAll("#adMenu .mg:not(.favg) .mi").forEach(b=>{ const hit=!q||b.textContent.toLowerCase().includes(q); b.classList.toggle("nomatch",!hit); if(hit&&!b.hidden)any=true; });
+  $("adMenu").classList.toggle("searching",!!q); $("admNone").hidden=!q||any; }
+function setAdMenu(o){ $("adMenu").hidden=!o; $("moreBtn").setAttribute("aria-expanded",o); $("moreBtn").textContent=o?"AD tools ▴":"AD tools ▾";
+  if(o){ syncAdFav(); $("admSearch").value=""; admFilter(); setTimeout(()=>$("admSearch").focus(),0); } }
+$("admSearch").addEventListener("input",admFilter);
+$("admSearch").addEventListener("keydown",e=>{ if(e.key==="Enter"){ const b=[...document.querySelectorAll("#adMenu .mg:not(.favg) .mi")].find(x=>!x.hidden&&!x.classList.contains("nomatch")); if(b){ e.preventDefault(); b.click(); } } });
+$("admClose").onclick=()=>{ setAdMenu(false); $("moreBtn").focus(); };
 $("moreBtn").onclick=e=>{ e.stopPropagation(); setAdMenu($("adMenu").hidden); };
-$("adMenu").addEventListener("click",e=>{ if(e.target.closest(".mi"))setAdMenu(false); });
+$("adMenu").addEventListener("click",e=>{ const m=e.target.closest(".mi"); if(!m)return; setAdMenu(false); if(m.dataset.for)$(m.dataset.for).click(); });
 document.addEventListener("click",e=>{ if(!$("adMenu").hidden&&!e.target.closest(".admwrap"))setAdMenu(false); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("adMenu").hidden){ setAdMenu(false); $("moreBtn").focus(); } });
 $("m-games").onclick=()=>{mode="games";savePref();render();};
