@@ -1132,7 +1132,8 @@ function pickConcName(g,groups,me){
 }
 async function takeSlot(g,slot,map){
   const u=await ensureSignedIn(); if(!u)return false;
-  const ap=await workerApproval(u);
+  // ADs (and Cara, who sees officials) never need worker approval.
+  const ap=(canEdit||canSeeRefs)?"yes":await workerApproval(u);
   if(ap==="error"){ toast("Couldn't check your account. Check your connection."); return false; }
   if(ap==="no"){
     let had=""; try{ const a=await fdb.collection("workerAccounts").doc(u.uid).get(); if(a.exists)had=a.data().name||""; }catch(_){}
