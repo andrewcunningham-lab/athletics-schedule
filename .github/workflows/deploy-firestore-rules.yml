@@ -1,7 +1,7 @@
 # Publishes firestore.rules to the sandoval-schedule Firebase project whenever it changes on main,
 # then reads the live rules back and fails if they don't match the file. Nobody pastes rules by hand.
 # A rules file that doesn't compile is rejected by Firebase and the live rules stay as they were.
-# Auth is keyless (Workload Identity Federation): only this repo's main branch can use the
+# Auth is keyless (Workload Identity Federation; the provider path below is not a secret): only this repo's main branch can use the
 # rules-deployer service account, which can only manage Security Rules.
 name: Deploy Firestore rules
 
@@ -28,16 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check setup
-        run: |
-          if [ -z "${{ vars.WIF_PROVIDER }}" ]; then
-            echo "::error::Repo variable WIF_PROVIDER isn't set yet. Finish the one-time Google Cloud setup first."; exit 1
-          fi
-
       - id: auth
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          workload_identity_provider: projects/581579377659/locations/global/workloadIdentityPools/github/providers/athletics
           service_account: rules-deployer@sandoval-schedule.iam.gserviceaccount.com
           token_format: access_token
 
