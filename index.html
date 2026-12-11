@@ -1503,9 +1503,13 @@ let waRows=[];
 async function loadWa(){
   $("waList").innerHTML='<p class="small muted">Loading…</p>'; $("waErr").textContent="";
   try{
-    const [as,ap]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get()]);
+    const [as,ap,su]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get()]);
     const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
-    waRows=as.docs.map(d=>Object.assign({uid:d.id,ok:!!ok[d.id]},d.data())).sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
+    waRows=as.docs.map(d=>Object.assign({uid:d.id,ok:!!ok[d.id]},d.data()));
+    // Anyone who has signed up to work before (even without an account record) is listed too, so they can be approved at once.
+    const seen=new Set(waRows.map(r=>r.uid));
+    su.docs.map(d=>d.data()).filter(x=>x.uid&&!seen.has(x.uid)).forEach(x=>{ seen.add(x.uid); waRows.push({uid:x.uid,name:x.name||"",email:"",ok:!!ok[x.uid]}); });
+    waRows.sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
     $("waList").innerHTML=waRows.length?waRows.map((r,i)=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center"><span class="st" style="margin:0">${r.ok?"✓ Approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button></div></div>`).join(""):'<p class="small muted">No worker accounts yet.</p>';
   }catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
 }
