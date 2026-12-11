@@ -1029,8 +1029,11 @@ async function ensureSignedIn(){
 // Worker approval (security audit #7): an account needs an AD-written workerApproved/{uid} doc to take spots.
 // Before the rules for workerApproved are published, reading it is denied; then the old open behavior applies.
 const apCol=()=>fdb.collection("workerApproved");
+// Approval docs are keyed by sign-in uid, or by email (lowercase) for people approved from the Worker emails list.
 async function workerApproval(u){
-  try{ const d=await apCol().doc(u.uid).get(); return d.exists?"yes":"no"; }
+  try{ const d=await apCol().doc(u.uid).get(); if(d.exists)return "yes";
+    if(u.email){ const e=await apCol().doc(u.email.toLowerCase()).get(); if(e.exists)return "yes"; }
+    return "no"; }
   catch(e){ return denied(e)?"legacy":"error"; }
 }
 async function takeSlot(g,slot,map){
@@ -1503,19 +1506,24 @@ let waRows=[];
 async function loadWa(){
   $("waList").innerHTML='<p class="small muted">Loading…</p>'; $("waErr").textContent="";
   try{
-    const [as,ap,su]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get()]);
+    const [as,ap,su,wd]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get(), fdb.collection("workerDirectory").get()]);
     const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
-    waRows=as.docs.map(d=>Object.assign({uid:d.id,ok:!!ok[d.id]},d.data()));
+    const isOk=(uid,email)=>!!((uid&&ok[uid])||(email&&ok[String(email).toLowerCase()]));
+    waRows=as.docs.map(d=>{ const x=d.data(); return Object.assign({uid:d.id},x,{ok:isOk(d.id,x.email)}); });
     // Anyone who has signed up to work before (even without an account record) is listed too, so they can be approved at once.
     const seen=new Set(waRows.map(r=>r.uid));
-    su.docs.map(d=>d.data()).filter(x=>x.uid&&!seen.has(x.uid)).forEach(x=>{ seen.add(x.uid); waRows.push({uid:x.uid,name:x.name||"",email:"",ok:!!ok[x.uid]}); });
+    su.docs.map(d=>d.data()).filter(x=>x.uid&&!seen.has(x.uid)).forEach(x=>{ seen.add(x.uid); waRows.push({uid:x.uid,name:x.name||"",email:"",ok:isOk(x.uid,"")}); });
+    // Everyone on the Worker emails list too, approved by email so it works whenever they first sign in.
+    const emails=new Set(waRows.map(r=>String(r.email||"").toLowerCase()).filter(Boolean));
+    wd.docs.map(d=>d.data()).filter(x=>x.email&&!emails.has(String(x.email).toLowerCase())).forEach(x=>{ const em=String(x.email).toLowerCase(); emails.add(em); waRows.push({uid:"",name:x.name||"",email:em,ok:isOk("",em)}); });
     waRows.sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
     $("waList").innerHTML=waRows.length?waRows.map((r,i)=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center"><span class="st" style="margin:0">${r.ok?"✓ Approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button></div></div>`).join(""):'<p class="small muted">No worker accounts yet.</p>';
   }catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
 }
 async function setWa(list,on){
   const by=(fauth.currentUser&&fauth.currentUser.email)||"";
-  try{ for(let i=0;i<list.length;i+=400){ const b=fdb.batch(); list.slice(i,i+400).forEach(r=>{ const ref=apCol().doc(r.uid); if(on)b.set(ref,{email:r.email||"",name:r.name||"",by,at:Date.now()}); else b.delete(ref); }); await b.commit(); }
+  try{ for(let i=0;i<list.length;i+=400){ const b=fdb.batch(); list.slice(i,i+400).forEach(r=>{ const em=String(r.email||"").toLowerCase(); const refs=[r.uid&&apCol().doc(r.uid), em&&apCol().doc(em)].filter(Boolean);
+        refs.forEach(ref=>{ if(on)b.set(ref,{email:em,name:r.name||"",by,at:Date.now()}); else b.delete(ref); }); }); await b.commit(); }
     toast(on?"Approved":"Approval removed"); await loadWa(); }
   catch(e){ $("waErr").textContent=denied(e)?"Saving was blocked. Publish the new Firebase rules first.":"Couldn't save. Check your connection."; }
 }
