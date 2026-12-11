@@ -694,7 +694,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 <aside class="sheet wide" id="waSheet" hidden role="dialog" aria-labelledby="waTitle">
   <h3 id="waTitle">Worker approvals</h3>
   <p class="small muted">Only approved accounts can take worker spots. Someone new who tries to sign up is listed here as waiting. Approve them once and they can sign up from then on.</p>
-  <div class="row" style="margin-bottom:8px"><button class="btn" id="wa-all">Approve everyone listed</button></div>
+  <div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="wa-all">Approve everyone waiting</button><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wa-showno"> Show not approved (<span id="wa-non">0</span>)</label></div>
   <div id="waList"><p class="small muted">Loading…</p></div>
   <p class="err" id="waErr"></p>
   <div class="row" style="margin-top:12px"><button class="btn" id="wa-close">Close</button></div>
@@ -1602,10 +1602,16 @@ $("wr-show").onchange=renderWr; $("wr-close").onclick=closeSheet;
 $("weBtn").onclick=()=>{ showSheet("weSheet"); loadGrpEditor(); loadWorkerEmails(); };
 $("we-close").onclick=closeSheet;
 let waRows=[];
+// "Not approved" just clears someone off the waiting list (AD-only doc mailcfg/workerNotApproved). It doesn't block them;
+// unapproved accounts already can't take spots. "Show not approved" brings them back to approve later.
+const waNoDoc=()=>fdb.collection("mailcfg").doc("workerNotApproved");
+let waNo=new Set();
+const waKey=r=>r.uid?"u:"+r.uid:"e:"+String(r.email||"").toLowerCase();
 async function loadWa(){
   $("waList").innerHTML='<p class="small muted">Loading…</p>'; $("waErr").textContent="";
   try{
-    const [as,ap,su,wd]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get(), fdb.collection("workerDirectory").get()]);
+    const [as,ap,su,wd,nd]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get(), suCol().get(), fdb.collection("workerDirectory").get(), waNoDoc().get()]);
+    waNo=new Set((nd.exists&&nd.data().keys)||[]);
     const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
     const isOk=(uid,email)=>!!((uid&&ok[uid])||(email&&ok[String(email).toLowerCase()]));
     waRows=as.docs.map(d=>{ const x=d.data(); return Object.assign({uid:d.id},x,{ok:isOk(d.id,x.email)}); });
@@ -1615,9 +1621,20 @@ async function loadWa(){
     // Everyone on the Worker emails list too, approved by email so it works whenever they first sign in.
     const emails=new Set(waRows.map(r=>String(r.email||"").toLowerCase()).filter(Boolean));
     wd.docs.map(d=>d.data()).filter(x=>x.email&&!emails.has(String(x.email).toLowerCase())).forEach(x=>{ const em=String(x.email).toLowerCase(); emails.add(em); waRows.push({uid:"",name:x.name||"",email:em,ok:isOk("",em)}); });
+    waRows.forEach(r=>r.no=!r.ok&&waNo.has(waKey(r)));
     waRows.sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
-    $("waList").innerHTML=waRows.length?waRows.map((r,i)=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center"><span class="st" style="margin:0">${r.ok?"✓ Approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button></div></div>`).join(""):'<p class="small muted">No worker accounts yet.</p>';
+    renderWa();
   }catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
+}
+function renderWa(){
+  const show=$("wa-showno").checked; $("wa-non").textContent=waRows.filter(r=>r.no).length;
+  const rows=waRows.map((r,i)=>[r,i]).filter(([r])=>show||!r.no);
+  $("waList").innerHTML=rows.length?rows.map(([r,i])=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="st" style="margin:0">${r.ok?"✓ Approved":r.no?"✗ Not approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button>${!r.ok&&!r.no?`<button class="btn" data-wn="${i}">Not approved</button>`:""}</div></div>`).join(""):'<p class="small muted">Nobody waiting.</p>';
+}
+async function setWaNo(r){
+  waNo.add(waKey(r));
+  try{ await waNoDoc().set({keys:[...waNo]}); r.no=true; renderWa(); toast("Cleared from the list"); }
+  catch(e){ waNo.delete(waKey(r)); $("waErr").textContent="Couldn't save. Check your connection."; }
 }
 async function setWa(list,on){
   const by=(fauth.currentUser&&fauth.currentUser.email)||"";
@@ -1628,8 +1645,11 @@ async function setWa(list,on){
 }
 $("waBtn").onclick=()=>{ showSheet("waSheet"); loadWa(); };
 $("wa-close").onclick=closeSheet;
-$("waList").onclick=e=>{ const b=e.target.closest("[data-wa]"); if(!b)return; const r=waRows[+b.dataset.wa]; if(r)setWa([r],!r.ok); };
-$("wa-all").onclick=()=>{ const todo=waRows.filter(r=>!r.ok); if(!todo.length){ toast("Everyone listed is already approved"); return; } if(confirm("Approve all "+todo.length+" waiting account"+(todo.length>1?"s":"")+"?"))setWa(todo,true); };
+$("waList").onclick=e=>{ const n=e.target.closest("[data-wn]"); if(n){ const r=waRows[+n.dataset.wn]; if(r)setWaNo(r); return; }
+  const b=e.target.closest("[data-wa]"); if(!b)return; const r=waRows[+b.dataset.wa]; if(!r)return;
+  if(!r.ok&&r.no){ waNo.delete(waKey(r)); waNoDoc().set({keys:[...waNo]}).catch(()=>{}); } setWa([r],!r.ok); };
+$("wa-showno").onchange=renderWa;
+$("wa-all").onclick=()=>{ const todo=waRows.filter(r=>!r.ok&&!r.no); if(!todo.length){ toast("Nobody is waiting"); return; } if(confirm("Approve all "+todo.length+" waiting account"+(todo.length>1?"s":"")+"? People marked Not approved are left out."))setWa(todo,true); };
 let grpRows=[];
 function renderGrp(){ $("grpList").innerHTML=grpRows.length?grpRows.map((r,i)=>`<div class="grprow"><input data-gn="${i}" value="${esc(r.name)}" placeholder="Group name (e.g. Class of 2028)" maxlength="60" aria-label="Group name"><input data-ge="${i}" value="${esc(r.email)}" placeholder="Contact email" type="email" aria-label="Contact email"><button class="btn" data-gx="${i}" type="button" aria-label="Remove group">Remove</button></div>`).join(""):'<p class="small muted">No groups yet. Add one, then Save groups.</p>'; }
 function readGrp(){ document.querySelectorAll("#grpList [data-gn]").forEach(el=>grpRows[+el.dataset.gn].name=el.value.trim()); document.querySelectorAll("#grpList [data-ge]").forEach(el=>grpRows[+el.dataset.ge].email=el.value.trim()); }
