@@ -57,7 +57,7 @@ jobs:
           # 3. Read back what's live and compare it to the file.
           LIVE_RS=$(curl -sS --fail-with-body "${H[@]}" "$API/$REL" | jq -r .rulesetName)
           [ "$LIVE_RS" = "$RS" ] || { echo "::error::Live ruleset is $LIVE_RS, expected $RS"; exit 1; }
-          curl -sS --fail-with-body "${H[@]}" "$API/$LIVE_RS" | jq -r '.source.files[0].content' > /tmp/live.rules
+          curl -sS --fail-with-body "${H[@]}" "$API/$LIVE_RS" | jq -j '.source.files[0].content' > /tmp/live.rules
           if cmp -s <(sed -e '$a\' firestore.rules) <(sed -e '$a\' /tmp/live.rules); then
             echo "Verified: live Firestore rules match firestore.rules exactly."
           else
