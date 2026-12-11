@@ -346,6 +346,7 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
           <button class="mi" role="menuitem" id="txBtn" hidden>Officials texting <span class="txbadge" id="txMenuN" hidden></span><small>Season lists, drop fills, and replies (test mode)</small></button>
           <button class="mi" role="menuitem" id="wrBtn" hidden>Worker replies<small>Who confirmed or can't make it</small></button>
           <button class="mi" role="menuitem" id="weBtn" hidden>Worker emails<small>Where day-before reminders go</small></button>
+          <button class="mi" role="menuitem" id="waBtn" hidden>Worker approvals<small>Who can sign up to work</small></button>
           <button class="mi" role="menuitem" id="psBtn" hidden>Preseason schedule<small>Send each game to the other AD to confirm or move</small></button>
           <button class="mi" role="menuitem" id="cfBtn" hidden>Game confirmations<small>Email opposing ADs</small></button>
         </div>
@@ -637,6 +638,14 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
   <p class="err" id="weErr"></p>
   <div class="row" style="margin-top:12px"><button class="btn primary" id="we-save">Save</button><button class="btn" id="we-close">Close</button></div>
 </aside>
+<aside class="sheet wide" id="waSheet" hidden role="dialog" aria-labelledby="waTitle">
+  <h3 id="waTitle">Worker approvals</h3>
+  <p class="small muted">Only approved accounts can take worker spots. Someone new who tries to sign up is listed here as waiting. Approve them once and they can sign up from then on.</p>
+  <div class="row" style="margin-bottom:8px"><button class="btn" id="wa-all">Approve everyone listed</button></div>
+  <div id="waList"><p class="small muted">Loading…</p></div>
+  <p class="err" id="waErr"></p>
+  <div class="row" style="margin-top:12px"><button class="btn" id="wa-close">Close</button></div>
+</aside>
 <aside class="sheet wide" id="spSheet" hidden role="dialog" aria-labelledby="spTitle">
   <h3 id="spTitle">Spending</h3>
   <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
@@ -844,7 +853,7 @@ function renderList(){
 }
 
 // ---- sheets ----
-const SHEETS=["eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet"];
+const SHEETS=["eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","waSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet"];
 function showSheet(id){ $("scrim").hidden=false; SHEETS.forEach(s=>$(s).hidden=s!==id); }
 function closeSheet(){ $("scrim").hidden=true; SHEETS.forEach(s=>$(s).hidden=true); editingId=null; editingP=null; }
 function openSheet(g,date){
@@ -1017,8 +1026,24 @@ async function ensureSignedIn(){
   if(fauth.currentUser)return fauth.currentUser;
   return await googleSignIn();
 }
+// Worker approval (security audit #7): an account needs an AD-written workerApproved/{uid} doc to take spots.
+// Before the rules for workerApproved are published, reading it is denied; then the old open behavior applies.
+const apCol=()=>fdb.collection("workerApproved");
+async function workerApproval(u){
+  try{ const d=await apCol().doc(u.uid).get(); return d.exists?"yes":"no"; }
+  catch(e){ return denied(e)?"legacy":"error"; }
+}
 async function takeSlot(g,slot,map){
   const u=await ensureSignedIn(); if(!u)return false;
+  const ap=await workerApproval(u);
+  if(ap==="error"){ toast("Couldn't check your account. Check your connection."); return false; }
+  if(ap==="no"){
+    let had=""; try{ const a=await fdb.collection("workerAccounts").doc(u.uid).get(); if(a.exists)had=a.data().name||""; }catch(_){}
+    const nm=(prompt("Before you can sign up to work, Andrew or Ryan approves your account once.\n\nYour name, so they know who's asking:",had||u.displayName||"")||"").trim().slice(0,60);
+    if(nm&&u.email){ try{ await fdb.collection("workerAccounts").doc(u.uid).set({email:u.email,name:nm}); }catch(_){} }
+    alert(nm?"Thanks, "+nm+". Your request is in. Once you're approved you can sign up for spots.":"No name entered, so no request was sent.");
+    return false;
+  }
   let prev=""; try{ const a=await fdb.collection("workerAccounts").doc(u.uid).get(); if(a.exists)prev=a.data().name||""; }catch(_){}
   const name=prompt("Sign up for "+POSL[slot]+" — "+fmtDate(g.date)+" "+g.team+" vs "+g.opp+".\n\nName to show on the schedule:",prev||u.displayName||"");
   if(name===null)return false; const nm=name.trim().slice(0,60); if(!nm){ toast("Type a name to sign up."); return false; }
@@ -1090,7 +1115,7 @@ function setEditor(user){
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
-  $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
+  $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
   if(canSeeRefs&&!canEdit){ $("admBoardsBtn").hidden=false; if(window.Boards&&fdb)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } // Cara (district secretary): view-only Boards
   if(window.Attendance&&fdb)Attendance.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams});
@@ -1474,6 +1499,26 @@ $("wrBtn").onclick=()=>{ showSheet("wrSheet"); loadWr(); };
 $("wr-show").onchange=renderWr; $("wr-close").onclick=closeSheet;
 $("weBtn").onclick=()=>{ showSheet("weSheet"); loadWorkerEmails(); };
 $("we-close").onclick=closeSheet;
+let waRows=[];
+async function loadWa(){
+  $("waList").innerHTML='<p class="small muted">Loading…</p>'; $("waErr").textContent="";
+  try{
+    const [as,ap]=await Promise.all([fdb.collection("workerAccounts").get(), apCol().get()]);
+    const ok={}; ap.docs.forEach(d=>ok[d.id]=d.data());
+    waRows=as.docs.map(d=>Object.assign({uid:d.id,ok:!!ok[d.id]},d.data())).sort((a,b)=>(a.ok-b.ok)||String(a.name||"").localeCompare(String(b.name||"")));
+    $("waList").innerHTML=waRows.length?waRows.map((r,i)=>`<div class="psrow" style="padding:6px 10px;margin-bottom:4px"><div><b>${esc(r.name||"(no name)")}</b> <span class="small muted">${esc(r.email||"")}</span></div><div class="row" style="gap:8px;align-items:center"><span class="st" style="margin:0">${r.ok?"✓ Approved":"Waiting"}</span><button class="btn" data-wa="${i}">${r.ok?"Remove approval":"Approve"}</button></div></div>`).join(""):'<p class="small muted">No worker accounts yet.</p>';
+  }catch(e){ $("waList").innerHTML=denied(e)?'<p class="err">Approvals need the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load. Check your connection.</p>'; }
+}
+async function setWa(list,on){
+  const by=(fauth.currentUser&&fauth.currentUser.email)||"";
+  try{ for(let i=0;i<list.length;i+=400){ const b=fdb.batch(); list.slice(i,i+400).forEach(r=>{ const ref=apCol().doc(r.uid); if(on)b.set(ref,{email:r.email||"",name:r.name||"",by,at:Date.now()}); else b.delete(ref); }); await b.commit(); }
+    toast(on?"Approved":"Approval removed"); await loadWa(); }
+  catch(e){ $("waErr").textContent=denied(e)?"Saving was blocked. Publish the new Firebase rules first.":"Couldn't save. Check your connection."; }
+}
+$("waBtn").onclick=()=>{ showSheet("waSheet"); loadWa(); };
+$("wa-close").onclick=closeSheet;
+$("waList").onclick=e=>{ const b=e.target.closest("[data-wa]"); if(!b)return; const r=waRows[+b.dataset.wa]; if(r)setWa([r],!r.ok); };
+$("wa-all").onclick=()=>{ const todo=waRows.filter(r=>!r.ok); if(!todo.length){ toast("Everyone listed is already approved"); return; } if(confirm("Approve all "+todo.length+" waiting account"+(todo.length>1?"s":"")+"?"))setWa(todo,true); };
 $("we-save").onclick=async()=>{
   const vals=weRows.map((r,i)=>{ const el=$("we-"+i); return el?el.value.trim():r.dir; });
   const badI=vals.findIndex(v=>v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)); if(badI>=0){ $("weErr").textContent="Check the email for "+weRows[badI].name+"."; return; }
