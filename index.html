@@ -291,7 +291,9 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 .crow .cwho,.crow .cteams{min-width:0;overflow-wrap:anywhere}
 .crow .cwho .small{margin-top:2px}
 @media (max-width:560px){.srow.crow{display:flex;flex-wrap:wrap;gap:6px 8px}.crow .cwho,.crow .cteams{flex:1 1 100%}}
-.btn.undo{border-color:var(--ink);font-weight:700;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.btn.undo{font-size:12px;font-weight:600;padding:3px 10px;min-height:0;line-height:1.4;border-color:var(--line);color:var(--muted);background:transparent;white-space:nowrap}
+.btn.undo:hover,.btn.undo:focus-visible{color:var(--ink);border-color:var(--ink)}
+.btn.undo.armed{color:#fff;background:var(--scarlet);border-color:var(--scarlet)}
 .ipv{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px}
 .ipv ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto}
 .mlist{border:1px solid var(--line);border-radius:8px;max-height:46vh;overflow:auto}
@@ -1184,7 +1186,7 @@ function renderUndo(){
   const b=$("undoBtn"); if(!b)return;
   const top=history[0];
   b.hidden=!(canEdit&&top);
-  if(top&&!undoArmed){ b.textContent="Undo: "+top.label; { const ng=top.before.filter(o=>!o.col||o.col==="games").length; b.title="Reverses this change ("+ng+" game"+(ng===1?"":"s")+")"; } }
+  if(top&&!undoArmed){ b.textContent="↶ Undo"; b.classList.remove("armed"); { const ng=top.before.filter(o=>!o.col||o.col==="games").length; b.title="Undo: "+top.label+" ("+ng+" game"+(ng===1?"":"s")+")"; b.setAttribute("aria-label","Undo: "+top.label); } }
 }
 function denied(e){ return e&&(e.code==="permission-denied"); }
 async function addTeams(list){
@@ -2392,7 +2394,7 @@ $("d-go").onclick=async()=>{
 $("undoBtn").onclick=async()=>{
   const top=history[0]; if(!top||!canEdit)return;
   const b=$("undoBtn");
-  if(!undoArmed){ undoArmed=true; b.textContent="Click again to undo"; setTimeout(()=>{ undoArmed=false; renderUndo(); },3000); return; }
+  if(!undoArmed){ undoArmed=true; b.textContent="Undo "+top.label+"? Click again"; b.classList.add("armed"); setTimeout(()=>{ undoArmed=false; renderUndo(); },3000); return; }
   undoArmed=false; b.disabled=true;
   try{
     const ops=top.before;
