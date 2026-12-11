@@ -1,0 +1,71 @@
+# Publishes firestore.rules to the sandoval-schedule Firebase project whenever it changes on main,
+# then reads the live rules back and fails if they don't match the file. Nobody pastes rules by hand.
+# A rules file that doesn't compile is rejected by Firebase and the live rules stay as they were.
+# Auth is keyless (Workload Identity Federation): only this repo's main branch can use the
+# rules-deployer service account, which can only manage Security Rules.
+name: Deploy Firestore rules
+
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+env:
+  PROJECT: sandoval-schedule
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check setup
+        run: |
+          if [ -z "${{ vars.WIF_PROVIDER }}" ]; then
+            echo "::error::Repo variable WIF_PROVIDER isn't set yet. Finish the one-time Google Cloud setup first."; exit 1
+          fi
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: rules-deployer@sandoval-schedule.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Publish and verify
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          API="https://firebaserules.googleapis.com/v1"
+          H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+          echo "Publishing firestore.rules ($(wc -l < firestore.rules) lines, sha256 $(sha256sum firestore.rules | cut -c1-16))"
+
+          # 1. Upload the file as a new ruleset. Firebase compiles it here; errors stop the job.
+          BODY=$(jq -n --rawfile c firestore.rules '{source:{files:[{name:"firestore.rules",content:$c}]}}')
+          RS=$(curl -sS --fail-with-body -X POST "${H[@]}" -d "$BODY" "$API/projects/$PROJECT/rulesets" | jq -r .name)
+          echo "Ruleset created: $RS"
+
+          # 2. Point the live Firestore rules at it.
+          REL="projects/$PROJECT/releases/cloud.firestore"
+          curl -sS --fail-with-body -X PATCH "${H[@]}" \
+            -d "$(jq -n --arg n "$REL" --arg r "$RS" '{release:{name:$n,rulesetName:$r},updateMask:"rulesetName"}')" "$API/$REL" > /dev/null
+
+          # 3. Read back what's live and compare it to the file.
+          LIVE_RS=$(curl -sS --fail-with-body "${H[@]}" "$API/$REL" | jq -r .rulesetName)
+          [ "$LIVE_RS" = "$RS" ] || { echo "::error::Live ruleset is $LIVE_RS, expected $RS"; exit 1; }
+          curl -sS --fail-with-body "${H[@]}" "$API/$LIVE_RS" | jq -r '.source.files[0].content' > /tmp/live.rules
+          if cmp -s <(sed -e '$a\' firestore.rules) <(sed -e '$a\' /tmp/live.rules); then
+            echo "Verified: live Firestore rules match firestore.rules exactly."
+          else
+            echo "::error::Live rules differ from the file:"; diff firestore.rules /tmp/live.rules || true; exit 1
+          fi
