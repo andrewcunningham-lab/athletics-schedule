@@ -226,6 +226,14 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .mi .rare{margin-left:auto;background:#fff;color:#111;border-radius:999px;font-size:10px;font-weight:700;padding:1px 7px}
 .mi .txbadge{margin-left:auto}
 .mi.nomatch{display:none}
+.grpbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+.grprow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px}
+.grprow input{min-width:0}
+dialog.grpdlg{border:0;border-top:5px solid #c8102e;border-radius:12px;padding:18px;max-width:420px;width:calc(100vw - 32px);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+dialog.grpdlg::backdrop{background:rgba(0,0,0,.45)}
+dialog.grpdlg h3{margin:0 0 6px;font-size:18px}
+dialog.grpdlg label{display:block;font-weight:600;margin:12px 0 4px}
+dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-size:16px;padding:9px}
 .mg:not(:has(.mi:not([hidden]):not(.nomatch))){display:none}
 .admmenu.searching:not(.editing) .mg.favg{display:none}
 .admmenu:not(.searching) .mg.favg,.admmenu.editing .mg.favg{display:block}
@@ -672,6 +680,13 @@ table.sptab tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 <aside class="sheet wide" id="weSheet" hidden role="dialog" aria-labelledby="weTitle">
   <h3 id="weTitle">Worker emails</h3>
   <p class="small muted">Everyone signed up to work this school year. Workers who sign up while signed in are matched to their sign-in email on their own. Type an email for anyone else, then click Save. Reminders go out the day before each game they're working. Only you, Ryan, and Cara can see these emails.</p>
+  <div class="grpbox">
+    <h4 style="margin:4px 0 4px">Concession groups</h4>
+    <p class="small muted" style="margin:0 0 8px">Groups picked from a list when someone signs up for Concessions, so the name is always spelled the same. The day-before reminder goes to the group's contact email.</p>
+    <div id="grpList"></div>
+    <div class="row" style="gap:8px;margin-top:6px"><button class="btn" id="grp-add" type="button">+ Add group</button><button class="btn primary" id="grp-save" type="button">Save groups</button></div>
+    <p class="err" id="grpErr"></p>
+  </div>
   <div id="weList"><p class="small muted">Loading…</p></div>
   <p class="err" id="weErr"></p>
   <div class="row" style="margin-top:12px"><button class="btn primary" id="we-save">Save</button><button class="btn" id="we-close">Close</button></div>
@@ -1100,6 +1115,21 @@ async function workerApproval(u){
     return "no"; }
   catch(e){ return denied(e)?"legacy":"error"; }
 }
+// ---- Concession groups: a set list, so group names are always spelled the same ----
+// Names live in public meta/workerGroups (just names). Each group's contact email lives in workerDirectory under the same
+// key the reminder script uses, so the day-before reminder goes to the contact with no script change.
+const grpDoc=()=>fdb.collection("meta").doc("workerGroups");
+async function loadGroups(){ try{ const d=await grpDoc().get(); return ((d.exists&&d.data().list)||[]).map(x=>String(x).trim()).filter(Boolean); }catch(_){ return []; } }
+function pickConcName(g,groups,me){
+  return new Promise(res=>{
+    const dlg=$("grpDlg"), sel=$("grpPick");
+    $("grpDlgSub").textContent=fmtDate(g.date)+" · "+g.team+" vs "+g.opp;
+    sel.innerHTML='<option value="">Just me</option>'+groups.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    $("grpMe").value=me||""; const sync=()=>{ $("grpMeWrap").hidden=!!sel.value; }; sel.onchange=sync; sync();
+    dlg.onclose=()=>{ if(dlg.returnValue!=="ok")return res(null); res(sel.value?{name:sel.value,group:true}:{name:$("grpMe").value.trim().slice(0,60),group:false}); };
+    dlg.returnValue=""; dlg.showModal(); setTimeout(()=>sel.focus(),0);
+  });
+}
 async function takeSlot(g,slot,map){
   const u=await ensureSignedIn(); if(!u)return false;
   const ap=await workerApproval(u);
@@ -1112,11 +1142,15 @@ async function takeSlot(g,slot,map){
     return false;
   }
   let prev=""; try{ const a=await fdb.collection("workerAccounts").doc(u.uid).get(); if(a.exists)prev=a.data().name||""; }catch(_){}
-  const name=prompt("Sign up for "+POSL[slot]+" — "+fmtDate(g.date)+" "+g.team+" vs "+g.opp+".\n\nName to show on the schedule:",prev||u.displayName||"");
-  if(name===null)return false; const nm=name.trim().slice(0,60); if(!nm){ toast("Type a name to sign up."); return false; }
+  let nm, isGroup=false;
+  const groups=slot==="conc"?await loadGroups():[];
+  if(groups.length){ const r=await pickConcName(g,groups,prev||u.displayName||""); if(!r)return false; nm=r.name; isGroup=r.group; }
+  else { const name=prompt("Sign up for "+POSL[slot]+" — "+fmtDate(g.date)+" "+g.team+" vs "+g.opp+".\n\nName to show on the schedule:",prev||u.displayName||"");
+    if(name===null)return false; nm=name.trim().slice(0,60); }
+  if(!nm){ toast("Type a name to sign up."); return false; }
   const d={gameId:g.id,date:g.date,slot,name:nm,uid:u.uid};
   try{ await suCol().doc(g.id+"_"+slot).set(d); (map[g.id]=map[g.id]||{})[slot]=d; toast("You're signed up for "+POSL[slot]);
-    if(u.email)fdb.collection("workerAccounts").doc(u.uid).set({email:u.email,name:nm}).catch(()=>{});
+    if(u.email&&!isGroup)fdb.collection("workerAccounts").doc(u.uid).set({email:u.email,name:nm}).catch(()=>{});
     return true; }
   catch(e){ toast(denied(e)?"Someone already has that spot.":"Couldn't sign up. Check your connection."); return false; }
 }
@@ -1564,7 +1598,7 @@ async function loadWr(){ $("wr-list").innerHTML='<p class="small muted">Loading�
     renderWr(); }catch(_){ $("wr-list").innerHTML='<p class="err">Couldn\'t load. Check your connection.</p>'; } }
 $("wrBtn").onclick=()=>{ showSheet("wrSheet"); loadWr(); };
 $("wr-show").onchange=renderWr; $("wr-close").onclick=closeSheet;
-$("weBtn").onclick=()=>{ showSheet("weSheet"); loadWorkerEmails(); };
+$("weBtn").onclick=()=>{ showSheet("weSheet"); loadGrpEditor(); loadWorkerEmails(); };
 $("we-close").onclick=closeSheet;
 let waRows=[];
 async function loadWa(){
@@ -1595,6 +1629,24 @@ $("waBtn").onclick=()=>{ showSheet("waSheet"); loadWa(); };
 $("wa-close").onclick=closeSheet;
 $("waList").onclick=e=>{ const b=e.target.closest("[data-wa]"); if(!b)return; const r=waRows[+b.dataset.wa]; if(r)setWa([r],!r.ok); };
 $("wa-all").onclick=()=>{ const todo=waRows.filter(r=>!r.ok); if(!todo.length){ toast("Everyone listed is already approved"); return; } if(confirm("Approve all "+todo.length+" waiting account"+(todo.length>1?"s":"")+"?"))setWa(todo,true); };
+let grpRows=[];
+function renderGrp(){ $("grpList").innerHTML=grpRows.length?grpRows.map((r,i)=>`<div class="grprow"><input data-gn="${i}" value="${esc(r.name)}" placeholder="Group name (e.g. Class of 2028)" maxlength="60" aria-label="Group name"><input data-ge="${i}" value="${esc(r.email)}" placeholder="Contact email" type="email" aria-label="Contact email"><button class="btn" data-gx="${i}" type="button" aria-label="Remove group">Remove</button></div>`).join(""):'<p class="small muted">No groups yet. Add one, then Save groups.</p>'; }
+function readGrp(){ document.querySelectorAll("#grpList [data-gn]").forEach(el=>grpRows[+el.dataset.gn].name=el.value.trim()); document.querySelectorAll("#grpList [data-ge]").forEach(el=>grpRows[+el.dataset.ge].email=el.value.trim()); }
+async function loadGrpEditor(){ $("grpErr").textContent=""; const names=await loadGroups(); const dir={};
+  try{ const ds=await fdb.collection("workerDirectory").get(); ds.docs.forEach(d=>dir[d.id]=d.data()); }catch(_){}
+  grpRows=names.map(n=>({name:n,email:(dir[weKey(n)]&&dir[weKey(n)].email)||"",orig:n})); renderGrp(); }
+$("grp-add").onclick=()=>{ readGrp(); grpRows.push({name:"",email:"",orig:""}); renderGrp(); const ins=document.querySelectorAll("#grpList [data-gn]"); if(ins.length)ins[ins.length-1].focus(); };
+$("grpList").onclick=e=>{ const b=e.target.closest("[data-gx]"); if(!b)return; readGrp(); grpRows.splice(+b.dataset.gx,1); renderGrp(); };
+$("grp-save").onclick=async()=>{ readGrp(); $("grpErr").textContent="";
+  const rows=grpRows.filter(r=>r.name);
+  const dupe=rows.find((r,i)=>rows.findIndex(x=>weKey(x.name)===weKey(r.name))!==i); if(dupe){ $("grpErr").textContent="\""+dupe.name+"\" is listed twice."; return; }
+  const bad=rows.find(r=>r.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)); if(bad){ $("grpErr").textContent="Check the email for "+bad.name+"."; return; }
+  $("grp-save").disabled=true;
+  try{ const b=fdb.batch(); b.set(grpDoc(),{list:rows.map(r=>r.name)});
+    rows.forEach(r=>{ const ref=fdb.collection("workerDirectory").doc(weKey(r.name)); if(r.email)b.set(ref,{name:r.name,email:r.email}); else b.delete(ref); });
+    await b.commit(); toast("Groups saved"); await loadGrpEditor(); await loadWorkerEmails(); }
+  catch(e){ $("grpErr").textContent=denied(e)?"Saving was blocked.":"Couldn't save. Check your connection."; }
+  $("grp-save").disabled=false; };
 $("we-save").onclick=async()=>{
   const vals=weRows.map((r,i)=>{ const el=$("we-"+i); return el?el.value.trim():r.dir; });
   const badI=vals.findIndex(v=>v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)); if(badI>=0){ $("weErr").textContent="Check the email for "+weRows[badI].name+"."; return; }
@@ -2325,5 +2377,15 @@ $("undoBtn").onclick=async()=>{
 })();
 </script>
 
+<dialog class="grpdlg" id="grpDlg" aria-labelledby="grpDlgT">
+  <form method="dialog">
+    <h3 id="grpDlgT">Sign up for Concessions</h3>
+    <p class="small muted" id="grpDlgSub"></p>
+    <label for="grpPick">Who's working it?</label>
+    <select id="grpPick"></select>
+    <div id="grpMeWrap"><label for="grpMe">Your name, to show on the schedule</label><input id="grpMe" maxlength="60" autocomplete="name"></div>
+    <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
+  </form>
+</dialog>
 </body>
 </html>
