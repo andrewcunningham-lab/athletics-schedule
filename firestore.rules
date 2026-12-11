@@ -80,6 +80,8 @@ service cloud.firestore {
     match /practiceLog/{id} { allow read: if isAD(); allow create: if isAD() || isCoachFor(request.resource.data.team); }
     match /workerAccounts/{uid} { allow read: if seesRefs() || (request.auth != null && request.auth.uid == uid); allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['email','name']) && request.resource.data.email == request.auth.token.email; allow delete: if isAD() || (request.auth != null && request.auth.uid == uid); }
     match /workerDirectory/{id} { allow read: if seesRefs(); allow write: if isAD(); }
+    // Worker approvals (security audit #7): the AD approves an account once; only approved accounts can take worker spots.
+    match /workerApproved/{uid} { allow read: if isAD() || (request.auth != null && request.auth.uid == uid); allow write: if isAD(); }
     match /txcfg/{id} { allow read, write: if isAD(); }
     match /txRuns/{id} { allow read, write: if isAD(); }
     match /txAsks/{id} { allow read, write: if isAD(); }
