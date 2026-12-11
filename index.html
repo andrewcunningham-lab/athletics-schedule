@@ -138,6 +138,8 @@ td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
 .oslot .n{font-weight:700;color:var(--muted)}
 .oslot label{flex-direction:row;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
 .sheet.wide{width:min(620px,100vw)}
+.sheet.full{width:100vw;box-shadow:none}
+.sheet.full > *{max-width:1200px;margin-left:auto;margin-right:auto;width:100%;box-sizing:border-box}
 .nrow{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--surface);width:100%;text-align:left}
 .nrow:hover{border-color:var(--ink)}
 .nrow small{display:block;color:var(--muted)}
@@ -702,7 +704,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   <p class="err" id="waErr"></p>
   <div class="row" style="margin-top:12px"><button class="btn" id="wa-close">Close</button></div>
 </aside>
-<aside class="sheet wide" id="spSheet" hidden role="dialog" aria-labelledby="spTitle">
+<aside class="sheet wide full" id="spSheet" hidden role="dialog" aria-labelledby="spTitle">
   <h3 id="spTitle">Spending</h3>
   <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
     <label><span class="lbl">School year</span><select id="sp-season"></select></label>
