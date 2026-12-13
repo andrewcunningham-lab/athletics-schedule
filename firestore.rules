@@ -9,7 +9,9 @@ service cloud.firestore {
     function isSchoolAdmin() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'admin'; }
     function isNurse() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'nurse'; }
     function isEventEditor() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'events'; }
-    match /games/{id} { allow read: if true; allow create: if isAD() || isGameCoachFor(request.resource.data.team); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart'])); allow delete: if isAD() || isGameCoachFor(resource.data.team); }
+    // Tracker #9 rules part: a coach can only set Home/Away to H or A (an existing odd value may stay as it is).
+    function haOk() { return request.resource.data.get('ha', 'H') in ['H', 'A'] || (resource != null && request.resource.data.get('ha', '') == resource.data.get('ha', '')); }
+    match /games/{id} { allow read: if true; allow create: if isAD() || (isGameCoachFor(request.resource.data.team) && haOk()); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk()) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart'])); allow delete: if isAD() || isGameCoachFor(resource.data.team); }
     match /meta/{id} { allow read: if true; allow write: if isAD(); }
     match /refs/{id} { allow read: if seesRefs(); allow write: if isAD(); }
     match /refAssign/{id} { allow read: if seesRefs(); allow write: if isAD(); }
