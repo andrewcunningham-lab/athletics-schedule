@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const K=window.TextingCore;
-let ctx=null, E=null, $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let ctx=null, E=null, $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let tab="send", sendKind="season", runsL=[], asksL=[], inboxL=[], logL=[], rosterL=[], unsubs=[], timer=null, gamesCache={}, upcoming=[], testRef="";
 
 const CSS=`

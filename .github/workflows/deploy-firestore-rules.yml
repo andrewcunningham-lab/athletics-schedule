@@ -25,11 +25,15 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Security audit round 2 #1: the job runs in the "firestore-rules" environment. With Andrew set as its required
+    # reviewer (GitHub Settings > Environments), every rules deploy waits for his Approve click before it publishes.
+    environment: firestore-rules
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to exact commits (the v4 and v2 tags as of Dec 12, 2026) so a changed tag can't run new code here.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - id: auth
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: projects/581579377659/locations/global/workloadIdentityPools/github/providers/athletics
           service_account: rules-deployer@sandoval-schedule.iam.gserviceaccount.com

@@ -49,8 +49,10 @@ service cloud.firestore {
     // the school nurse (coaches entry with role 'nurse'); behavior reports only to the ADs. The filer always sees his own.
     match /reports/{id} {
       allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (request.auth != null && request.auth.token.email_verified == true && resource.data.by == request.auth.token.email);
+      // Security audit round 2 #2: a new report can't arrive already marked alerted or reviewed.
       allow create: if request.auth != null && request.resource.data.by == request.auth.token.email
         && request.resource.data.kind in ['medical', 'behavior'] && request.resource.data.status == 'open'
+        && !request.resource.data.keys().hasAny(['alertSent', 'reviewedBy', 'reviewedByName', 'reviewedAt'])
         && (isAD() || isCoachFor(request.resource.data.team));
       allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedByName', 'reviewedAt']);
       allow delete: if false;
@@ -81,7 +83,7 @@ service cloud.firestore {
     match /coaches/{email} { allow read: if isAD() || (request.auth != null && request.auth.token.email == email); allow write: if isAD(); }
     match /practices/{id} { allow read: if true; allow create: if isAD() || isCoachFor(request.resource.data.team); allow update: if isAD() || (isCoachFor(resource.data.team) && isCoachFor(request.resource.data.team)); allow delete: if isAD() || isCoachFor(resource.data.team); }
     match /practiceLog/{id} { allow read: if isAD(); allow create: if isAD() || isCoachFor(request.resource.data.team); }
-    match /workerAccounts/{uid} { allow read: if seesRefs() || (request.auth != null && request.auth.uid == uid); allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['email','name']) && request.resource.data.email == request.auth.token.email; allow delete: if isAD() || (request.auth != null && request.auth.uid == uid); }
+    match /workerAccounts/{uid} { allow read: if seesRefs() || (request.auth != null && request.auth.uid == uid); allow create, update: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true && request.resource.data.keys().hasOnly(['email','name']) && request.resource.data.email == request.auth.token.email; allow delete: if isAD() || (request.auth != null && request.auth.uid == uid); }
     match /workerDirectory/{id} { allow read: if seesRefs(); allow write: if isAD(); }
     // Worker approvals (security audit #7): the AD approves an account once; only approved accounts can take worker spots.
     // Doc id is either the worker's sign-in uid or, for people approved from the Worker emails list, their lowercase email.
@@ -92,7 +94,8 @@ service cloud.firestore {
     match /txLog/{id} { allow read, write: if isAD(); }
     match /txInbox/{id} { allow read, write: if isAD(); }
     match /signups/{id} { allow read: if true; allow write: if isAD();
-      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId));
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId))
+        && request.resource.data.date == get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.date;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid; }
   }
 }

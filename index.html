@@ -1131,14 +1131,14 @@ async function ensureSignedIn(){
   return await googleSignIn();
 }
 // Worker approval (security audit #7): an account needs an AD-written workerApproved/{uid} doc to take spots.
-// Before the rules for workerApproved are published, reading it is denied; then the old open behavior applies.
+// Fails closed (security audit round 2): if the check can't be read, the sign-up stops instead of going ahead.
 const apCol=()=>fdb.collection("workerApproved");
 // Approval docs are keyed by sign-in uid, or by email (lowercase) for people approved from the Worker emails list.
 async function workerApproval(u){
   try{ const d=await apCol().doc(u.uid).get(); if(d.exists)return "yes";
     if(u.email){ const e=await apCol().doc(u.email.toLowerCase()).get(); if(e.exists)return "yes"; }
     return "no"; }
-  catch(e){ return denied(e)?"legacy":"error"; }
+  catch(e){ return "error"; }
 }
 // ---- Concession groups: a set list, so group names are always spelled the same ----
 // Names live in public meta/workerGroups (just names). Each group's contact email lives in workerDirectory under the same

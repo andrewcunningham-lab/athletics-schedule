@@ -37,7 +37,7 @@ button.btn:disabled{opacity:.5}
 (function(){
   var out=document.getElementById("out");
   var q=new URLSearchParams(location.search);
-  function esc(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function esc(t){ return String(t==null?"":t).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function show(title,msg){ out.innerHTML="<h2>"+esc(title)+"</h2><p class=\"msg\">"+esc(msg)+"</p><p class=\"small\">Sandoval Athletics</p>"; }
   function fail(){ show("Couldn't reach Sandoval","Please try the link again in a minute. If it still doesn't work, reply to the email instead."); }
   if(!(q.get("w")||q.get("c")||q.get("ps"))||!q.get("t")){ show("Sandoval Athletics","This link is missing something. Please use the link from your email."); return; }

@@ -63,7 +63,7 @@ const teamId=t=>encodeURIComponent(t);
 
 // ---------- screens ----------
 let ctx=null, unsubs=[];
-const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id), esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CSS=`
 .attTeam{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--surface)}
 .attTeam h4{margin:0 0 2px;font-size:16px}
