@@ -250,7 +250,7 @@ async function alertNew(id,kind,team){
     const token=await ctx.idToken();
     const post=body=>fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({idToken:token},body))}).then(r=>r.json()).catch(()=>({}));
     const j=await post({action:"incident",reportId:id});
-    if(j&&j.ok&&j.sent>0)return;
+    if(j&&j.ok)return; // sent, or already sent for this report: never send a second email
     await post({action:"notify",subject:"New "+(kind==="medical"?"medical incident":"incident report")+": "+team+", needs your review",
       body:"A "+(kind==="medical"?"medical incident":"behavior incident report")+" was filed on the athletics schedule.\n\nTeam: "+team+"\n\nOpen the schedule to read it: "+location.origin+location.pathname+"?report="+encodeURIComponent(id)});
   }catch(_){}

@@ -72,8 +72,22 @@ service cloud.firestore {
     // Preseason schedule confirmations (status per game). AD only; the email script writes with ad@'s own access.
     match /preConf/{id} { allow read, write: if isAD(); }
     // Game finances (Dec 11): gate/concessions cash box counts per home game and concession supply runs. AD only.
-    match /gameMoney/{id} { allow read, write: if isAD(); }
-    match /concBuys/{id} { allow read, write: if isAD(); }
+    // Security audit round 2 (Eden #5): only the fields the page saves, amounts whole cents from $0 to $100,000.
+    function centsOk(d, k) { return !(k in d) || (d[k] is int && d[k] >= 0 && d[k] <= 10000000); }
+    function textOk(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    match /gameMoney/{id} { allow read, delete: if isAD();
+      allow create, update: if isAD()
+        && request.resource.data.keys().hasOnly(['gateStart', 'gateEnd', 'concStart', 'concEnd', 'offPaid', 'note', 'by', 'at'])
+        && centsOk(request.resource.data, 'gateStart') && centsOk(request.resource.data, 'gateEnd')
+        && centsOk(request.resource.data, 'concStart') && centsOk(request.resource.data, 'concEnd') && centsOk(request.resource.data, 'offPaid')
+        && textOk(request.resource.data, 'note', 200) && textOk(request.resource.data, 'by', 100) && (!('at' in request.resource.data) || request.resource.data.at is int); }
+    match /concBuys/{id} { allow read, delete: if isAD();
+      allow create, update: if isAD()
+        && request.resource.data.keys().hasOnly(['date', 'store', 'cents', 'note', 'by', 'at'])
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.cents is int && request.resource.data.cents > 0 && request.resource.data.cents <= 10000000
+        && textOk(request.resource.data, 'store', 60) && textOk(request.resource.data, 'note', 140) && textOk(request.resource.data, 'by', 100)
+        && (!('at' in request.resource.data) || request.resource.data.at is int); }
     // Boards (Trello replacement): AD edits; superintendent, principals (role 'admin') and Cara (district secretary) can view.
     match /boards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
     match /boardCards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }

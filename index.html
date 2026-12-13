@@ -13,7 +13,7 @@
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
 <script src="equipment.js?v=20261130b"></script>
-<script src="forms.js?v=20261130a"></script>
+<script src="forms.js?v=20261212a"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
 <style>
@@ -925,7 +925,7 @@ function renderList(){
   if(!list.length){ $("rows").innerHTML=`<tr><td colspan="7"><div class="empty"><b>No games this month</b>${games.length?"Change the filters to see more.":"Use the arrows to move to another month."}</div></td></tr>`; return; }
   $("rows").innerHTML=list.map(g=>{
     const fc=FAC[g.facility]?FAC[g.facility].c:"";
-    return `<tr data-id="${esc(g.id)}"${g.cancelled?' class="cancel"':""}><td class="d">${fmtDate(g.date)}${g.cancelled?'<div><span class="cx">CANCELLED</span></div>':""}${g.tent?'<div class="tentnote">May change</div>':""}</td><td class="d">${esc(g.time||"TBA")}</td><td class="strike">${esc(g.team)}${canSeeRefs&&needsRefs(g)?`<div class="tentnote">${refLabel(g)}</div>`:""}</td><td><span class="pill ${g.ha}">${g.ha==="A"?"Away":"Home"}</span></td><td class="strike">${esc(g.opp)}</td><td>${g.facility?`<span class="pill ${fc}">${esc(g.facility)}</span>`:""}</td><td class="d">${g.ha==="A"?esc(g.depart||""):""}</td></tr>`;
+    return `<tr data-id="${esc(g.id)}"${g.cancelled?' class="cancel"':""}><td class="d">${fmtDate(g.date)}${g.cancelled?'<div><span class="cx">CANCELLED</span></div>':""}${g.tent?'<div class="tentnote">May change</div>':""}</td><td class="d">${esc(g.time||"TBA")}</td><td class="strike">${esc(g.team)}${canSeeRefs&&needsRefs(g)?`<div class="tentnote">${refLabel(g)}</div>`:""}</td><td><span class="pill ${g.ha==="H"?"H":g.ha==="A"?"A":""}">${g.ha==="A"?"Away":"Home"}</span></td><td class="strike">${esc(g.opp)}</td><td>${g.facility?`<span class="pill ${fc}">${esc(g.facility)}</span>`:""}</td><td class="d">${g.ha==="A"?esc(g.depart||""):""}</td></tr>`;
   }).join("");
 }
 
@@ -1433,7 +1433,7 @@ $("pForm").addEventListener("submit",async e=>{
       const newlyCancelled=!pWasCancelled&&base.cancelled;
       if(newlyCancelled)b.set(fdb.collection("practiceLog").doc(),{action:"cancelled",practiceId:editingP,team:doc.team,date:doc.date,start:doc.start,end:doc.end,location:pLoc(doc),by,at:Date.now()});
       await b.commit();
-      if(newlyCancelled&&!canEdit)notifyAD(doc,by);
+      if(newlyCancelled&&!canEdit)notifyAD(Object.assign({id:editingP},doc),by);
       toast(newlyCancelled?"Practice cancelled. The AD office was notified.":"Practice saved");
     } else {
       const series=dates.length>1?pracCol().doc().id:"";
@@ -1455,7 +1455,9 @@ async function notifyAD(x,by){
   try{
     const d=await fdb.collection("meta").doc("notify").get(); const url=d.exists&&d.data().url; if(!url)return;
     const token=await fauth.currentUser.getIdToken();
-    await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"notify",
+    await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"notify",practiceId:x.id,
+      // Version 18 of the email script writes the notice itself from the practice and ignores subject/body below
+      // (still sent so Version 17 keeps working until the switch).
       subject:"Practice cancelled: "+x.team+" "+fmtDate(x.date),
       body:"A practice was cancelled on the athletics schedule.\n\nTeam: "+x.team+"\nDate: "+fmtDate(x.date)+"\nTime: "+fmt12(x.start)+" - "+fmt12(x.end)+"\nLocation: "+pLoc(x)+(x.notes?"\nNotes: "+x.notes:"")+"\nCancelled by: "+by})});
   }catch(_){}
