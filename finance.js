@@ -37,7 +37,7 @@ const fmtD=d=>{ const x=new Date(d+"T12:00:00"); return ["Sun","Mon","Tue","Wed"
 let state={games:[],money:{},buys:[],open:null,filter:null,y:0};
 
 // Spread each supply run's cost over the home games from its date until the next later-dated run (runs on the same
-// date share one span). Only games whose concessions box is entered take part, weighted by concessions take (evenly
+// date share one span). Only fully entered games (both cash boxes, the same test the totals use) take part, weighted by concessions take (evenly
 // if every take is 0). A run with no such game yet is returned as pending (or unalloc if no game follows it at all).
 // Shares are whole cents, never negative, and always add up to the run exactly (largest remainder).
 function split(total,weights){
@@ -53,7 +53,7 @@ function allocate(games,buys,money){
     const nx=runs.find(x=>x.date>r.date), end=nx?nx.date:"9999-12-31";
     const span=games.filter(g=>g.date>=r.date&&g.date<end);
     if(!span.length){ unalloc.push(r); return; }
-    const gs=span.filter(g=>{ const m=money[g.id]||{}; return take(m.concStart,m.concEnd)!=null; });
+    const gs=span.filter(g=>{ const m=money[g.id]||{}; return take(m.concStart,m.concEnd)!=null&&take(m.gateStart,m.gateEnd)!=null; }); // same "entered" test as the totals
     if(!gs.length){ pending.push(r); return; }
     const parts=split(r.cents,gs.map(g=>{ const m=money[g.id]; return Math.max(0,take(m.concStart,m.concEnd)); }));
     gs.forEach((g,k)=>{ share[g.id]=(share[g.id]||0)+parts[k]; (src[g.id]=src[g.id]||[]).push({run:r,part:parts[k]}); });
@@ -92,7 +92,7 @@ function render(){
     <div class="spstat"><div class="k">Net, school year</div><div class="v">${all.entered?net(all.net):"—"}</div></div>
     <div class="spstat"><div class="k">Games entered</div><div class="v">${all.entered} of ${all.games}</div></div>
   </div>
-  ${waitC?`<p class="small muted" style="margin:0 0 6px">${money(waitC)} of supplies isn't in any game's net yet: its games don't have concessions counts entered${unalloc.length?", or no home game follows the run":""}. It's counted in the Supplies tile only.</p>`:""}
+  ${waitC?`<p class="small muted" style="margin:0 0 6px">${money(waitC)} of supplies isn't in any game's net yet: none of its games have both cash boxes entered${unalloc.length?", or no home game follows the run":""}. It's counted in the Supplies tile only.</p>`:""}
   ${losing?`<p class="fin-flag">▼ ${losing} game${losing>1?"s":""} with money entered lost money this school year.</p>`:""}
   <div class="sph">By team, this season</div>
   <div class="list"><table class="sptab fin-tab">${totHead("Team")}<tbody>${Object.entries(byTeam).sort((a,b)=>sum(a[1]).net-sum(b[1]).net).map(([t,rs])=>{ const s=sum(rs); return `<tr class="fin-click${f&&f.kind==="team"&&f.v===t?" on":""}" tabindex="0" role="button" data-ft="${esc(t)}"><td>${esc(t)}</td><td class="n" data-label="Games entered">${s.entered} of ${s.games}</td>${totCells(s)}</tr>`; }).join("")}
@@ -106,7 +106,7 @@ function render(){
       <td class="n" data-label="Gate">${r.gate==null?"—":money(r.gate)}</td><td class="n" data-label="Concessions">${r.conc==null?"—":money(r.conc)}</td><td class="n" data-label="Supplies">${money(r.sup)}</td><td class="n" data-label="Officials">${money(r.o)}${r.oAct?' <span class="fin-tag">actual</span>':""}</td><td class="n" data-label="Workers">${money(r.w)}</td><td class="n" data-label="Net">${r.entered?net(r.net):"—"}</td></tr>
     ${state.open===r.g.id?`<tr class="fin-detail"><td colspan="7">${detail(r)}</td></tr>`:""}`).join("")||'<tr><td colspan="7" class="small muted">No home games.</td></tr>'}</tbody></table></div>
   <div class="sph">Concession supply runs</div>
-  <p class="small muted" style="margin:0 0 6px">Each run's cost is spread over the home games from its date until the next run, by each game's concessions sales. Only games with concessions counts entered share in it.</p>
+  <p class="small muted" style="margin:0 0 6px">Each run's cost is spread over the home games from its date until the next run, by each game's concessions sales. Only games with both cash boxes entered share in it.</p>
   <div class="fin-buyform">
     <label><span class="lbl">Date</span><input type="date" id="fb-date"></label>
     <label><span class="lbl">Store</span><input id="fb-store" maxlength="60" placeholder="Sam's Club"></label>
@@ -115,7 +115,7 @@ function render(){
     <button class="btn primary" id="fb-add" type="button">Add run</button>
   </div>
   <p class="err" id="fb-err"></p>
-  <div class="list"><table class="sptab"><thead><tr><th>Date</th><th>Store</th><th class="n">Amount</th><th>Note</th><th></th></tr></thead><tbody>${state.buys.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<tr><td>${esc(fmtD(b.date))}</td><td>${esc(b.store||"")}</td><td class="n" data-label="Amount">${money(b.cents)}</td><td>${esc(b.note||"")}${unalloc.includes(b)?' <span class="fin-tag">No home games after it yet</span>':pending.includes(b)?' <span class="fin-tag">Waiting on concessions counts</span>':""}</td><td><button class="btn fin-del" data-fbdel="${esc(b.id)}" type="button">Delete</button></td></tr>`).join("")||'<tr><td colspan="5" class="small muted">No supply runs entered yet.</td></tr>'}</tbody></table></div>`;
+  <div class="list"><table class="sptab"><thead><tr><th>Date</th><th>Store</th><th class="n">Amount</th><th>Note</th><th></th></tr></thead><tbody>${state.buys.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<tr><td>${esc(fmtD(b.date))}</td><td>${esc(b.store||"")}</td><td class="n" data-label="Amount">${money(b.cents)}</td><td>${esc(b.note||"")}${unalloc.includes(b)?' <span class="fin-tag">No home games after it yet</span>':pending.includes(b)?' <span class="fin-tag">Waiting on game counts</span>':""}</td><td><button class="btn fin-del" data-fbdel="${esc(b.id)}" type="button">Delete</button></td></tr>`).join("")||'<tr><td colspan="5" class="small muted">No supply runs entered yet.</td></tr>'}</tbody></table></div>`;
 }
 
 function detail(r){
@@ -133,9 +133,9 @@ function detail(r){
           <tr><td>Concession supplies (share)</td><td class="n">−${money(r.sup)}</td></tr>
           <tr><td>Officials ${r.oAct?"(actual paid)":"(standard rate)"}</td><td class="n">−${money(r.o)}</td></tr>
           <tr><td>Workers</td><td class="n">−${money(r.w)}</td></tr>
-          <tr class="tot"><td>Net for this game</td><td class="n">${net(r.net)}</td></tr>
+          <tr class="tot"><td>Net for this game</td><td class="n">${r.entered?net(r.net):"— (enter both cash boxes)"}</td></tr>
         </tbody></table>
-        ${r.src.length?`<div class="small muted">Supplies from: ${r.src.map(s=>esc(fmtD(s.run.date)+" "+(s.run.store||"run")+" ("+money(s.part)+" of "+money(s.run.cents)+")")).join("; ")}</div>`:`<div class="small muted">${r.conc==null?"Supplies are assigned once this game's concessions counts are entered.":"No supply run covers this game."}</div>`}
+        ${r.src.length?`<div class="small muted">Supplies from: ${r.src.map(s=>esc(fmtD(s.run.date)+" "+(s.run.store||"run")+" ("+money(s.part)+" of "+money(s.run.cents)+")")).join("; ")}</div>`:`<div class="small muted">${!r.entered?"Supplies are assigned once both of this game's cash boxes are entered.":"No supply run covers this game."}</div>`}
       </div>
     </div>
     <label class="grow"><span class="lbl">Note</span><input data-fk="note" maxlength="200" value="${esc(m.note||"")}" placeholder="Optional (crowd, weather, anything unusual)"></label>
@@ -150,7 +150,7 @@ async function saveGame(id){
   if(!bad&&((d.gateStart==null)!==(d.gateEnd==null)))bad="Enter both the gate start and end, or leave both blank.";
   if(!bad&&((d.concStart==null)!==(d.concEnd==null)))bad="Enter both the concessions start and end, or leave both blank.";
   const low=[["gate","Gate"],["conc","Concessions"]].filter(([k])=>d[k+"Start"]!=null&&d[k+"End"]<d[k+"Start"]).map(([k,l])=>l+" end is less than start ("+money(d[k+"End"]-d[k+"Start"])+" take)");
-  const key=JSON.stringify(d);
+  const key=id+"|"+JSON.stringify(d);
   if(!bad&&low.length&&state.warned!==key){ state.warned=key; $("fg-err").textContent=low.join("; ")+". If that's right, press Save again."; return; }
   if(d.offPaid==null)delete d.offPaid;
   if(bad){ $("fg-err").textContent=bad; return; }
@@ -177,8 +177,8 @@ function wire(){
   const box=$("finBody"); if(!box||box.dataset.wired)return; box.dataset.wired="1";
   box.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr.fin-click")){ e.preventDefault(); e.target.click(); } });
   box.addEventListener("click",e=>{
-    if(e.target.closest(".fin-detail")){ if(e.target.id==="fg-save")saveGame(state.open); if(e.target.id==="fg-close"){ state.open=null; render(); } return; }
-    const g=e.target.closest("[data-fg]"); if(g){ state.open=state.open===g.dataset.fg?null:g.dataset.fg; render(); return; }
+    if(e.target.closest(".fin-detail")){ if(e.target.id==="fg-save")saveGame(state.open); if(e.target.id==="fg-close"){ state.open=null; state.warned=null; render(); } return; }
+    const g=e.target.closest("[data-fg]"); if(g){ state.open=state.open===g.dataset.fg?null:g.dataset.fg; state.warned=null; render(); return; }
     const t=e.target.closest("[data-ft]"); if(t){ state.filter={kind:"team",v:t.dataset.ft}; state.open=null; render(); return; }
     const mo=e.target.closest("[data-fm]"); if(mo){ state.filter={kind:"month",v:mo.dataset.fm}; state.open=null; render(); return; }
     if(e.target.id==="finClear"){ state.filter=null; render(); return; }
@@ -188,8 +188,9 @@ function wire(){
 }
 
 // games: [{id,date,team,opp,o,w}] in whole dollars for officials (o) and workers (w); y: school year start.
+let loadSeq=0;
 async function load(games,y){
-  const box=$("finBody"); if(!box)return; wire();
+  const box=$("finBody"); if(!box)return; wire(); const seq=++loadSeq; // a newer load (school year switched) wins
   if(state.y!==y){ state.open=null; state.filter=null; }
   state.y=y; state.games=games.slice().sort((a,b)=>a.date.localeCompare(b.date)||String(a.team).localeCompare(String(b.team)));
   box.innerHTML='<p class="small muted">Loading game money…</p>';
@@ -198,10 +199,11 @@ async function load(games,y){
     const [ms,bs]=await Promise.all([
       Promise.all(state.games.map(g=>C("gameMoney").doc(g.id).get())),
       C("concBuys").where("date",">=",from).where("date","<=",to).get()]);
+    if(seq!==loadSeq)return;
     state.money={}; ms.forEach((d,i)=>{ if(d.exists)state.money[state.games[i].id]=d.data(); });
     state.buys=bs.docs.map(d=>Object.assign({id:d.id},d.data()));
     render(); if(ctx.onMoney)ctx.onMoney(state.money);
-  }catch(e){ box.innerHTML=e&&e.code==="permission-denied"?'<p class="err">The money section needs the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load game money. Check your connection and try again.</p>'; }
+  }catch(e){ if(seq!==loadSeq)return; box.innerHTML=e&&e.code==="permission-denied"?'<p class="err">The money section needs the new Firebase rules published first.</p>':'<p class="err">Couldn\'t load game money. Check your connection and try again.</p>'; }
 }
 
 root.Finance={init(c){ ctx=c; },load,_allocate:allocate,_cents:cents,_split:split};
