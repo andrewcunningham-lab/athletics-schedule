@@ -446,9 +446,11 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   </div>
 
     <div class="mhead">
-      <button class="btn" id="prev" aria-label="Previous month">‹</button>
+      <button class="btn" id="prevY" aria-label="Back one year" title="Back one year">«</button>
+      <button class="btn" id="prev" aria-label="Previous month" title="Previous month">‹</button>
       <h2 id="mtitle"></h2>
-      <button class="btn" id="next" aria-label="Next month">›</button>
+      <button class="btn" id="next" aria-label="Next month" title="Next month">›</button>
+      <button class="btn" id="nextY" aria-label="Forward one year" title="Forward one year">»</button>
       <button class="btn" id="todayBtn">Today</button>
       <div class="key" id="calKey"><span><i style="background:var(--gym)"></i>HS gym booked</span><span><i style="background:var(--gsg)"></i>GS gym booked</span><span><i style="background:var(--field)"></i>School field booked</span><span><i style="background:var(--park)"></i>Park field booked</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
     </div>
@@ -1030,6 +1032,9 @@ $("fFac").onchange=()=>{savePref();render();};
 $("fTeam").onchange=()=>{savePref();render();};
 $("prev").onclick=()=>{cur.setMonth(cur.getMonth()-1);watchMonth();render();};
 $("next").onclick=()=>{cur.setMonth(cur.getMonth()+1);watchMonth();render();};
+// Year arrows (Andrew, Dec 14): same month, one year back or forward.
+$("prevY").onclick=()=>{cur.setFullYear(cur.getFullYear()-1);watchMonth();render();};
+$("nextY").onclick=()=>{cur.setFullYear(cur.getFullYear()+1);watchMonth();render();};
 $("todayBtn").onclick=()=>{cur=new Date();cur.setDate(1);watchMonth();render();};
 $("addBtn").onclick=()=>openSheet(null);
 function gridClick(e){
