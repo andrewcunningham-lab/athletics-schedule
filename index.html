@@ -1157,7 +1157,7 @@ function offerCancelEmail(id,g){
     try{ const d=await fdb.collection("meta").doc("notify").get(); const url=d.exists&&d.data().url; if(!url)throw new Error("The email sender link isn't set up yet.");
       const token=await fauth.currentUser.getIdToken();
       const j=await (await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"workercancel",gameId:id})})).json();
-      if(!j||j.action!=="workercancel")throw new Error(j&&j.error?j.error:"The email sender needs its Version 18 update before it can send these.");
+      if(!j||j.action!=="workercancel")throw new Error(j&&j.error?j.error:"The email sender needs its update (Jarvis is installing it) before it can send these.");
       if(!j.ok)throw new Error(j.error||"Couldn't send.");
       const parts=["Emailed "+j.sent+" worker"+(j.sent===1?"":"s")+"."];
       if(j.missing&&j.missing.length)parts.push("No email on file for "+j.missing.join(", ")+" (add it under AD tools > Worker emails).");
