@@ -1145,6 +1145,28 @@ async function workerApproval(u){
     return "no"; }
   catch(e){ return "error"; }
 }
+// ---- Cancelled game: email its workers (Andrew, Dec 14). Asks first; only for a cancel made by hand in the game form.
+// Officials aren't included: this goes only to people signed up for worker spots. The email script looks up each email.
+function offerCancelEmail(id,g){
+  const map=su[id]||{}; const rows=Object.keys(map).filter(k=>map[k]&&String(map[k].name||"").trim()).map(k=>(POSL[k]||k)+": "+map[k].name);
+  if(!rows.length)return;
+  $("wcSub").textContent=g.team+" vs "+g.opp+", "+fmtDate(g.date)+" is cancelled. These workers are signed up:";
+  $("wcList").innerHTML=rows.map(r=>"<li>"+esc(r)+"</li>").join(""); $("wcRes").textContent="";
+  $("wcSend").hidden=false; $("wcSend").disabled=false; $("wcSkip").textContent="Don't email";
+  $("wcSend").onclick=async()=>{ $("wcSend").disabled=true; $("wcRes").textContent="Sending…";
+    try{ const d=await fdb.collection("meta").doc("notify").get(); const url=d.exists&&d.data().url; if(!url)throw new Error("The email sender link isn't set up yet.");
+      const token=await fauth.currentUser.getIdToken();
+      const j=await (await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({idToken:token,action:"workercancel",gameId:id})})).json();
+      if(!j||j.action!=="workercancel")throw new Error(j&&j.error?j.error:"The email sender needs its Version 18 update before it can send these.");
+      if(!j.ok)throw new Error(j.error||"Couldn't send.");
+      const parts=["Emailed "+j.sent+" worker"+(j.sent===1?"":"s")+"."];
+      if(j.missing&&j.missing.length)parts.push("No email on file for "+j.missing.join(", ")+" (add it under AD tools > Worker emails).");
+      if(j.failed&&j.failed.length)parts.push("Couldn't send to "+j.failed.join(", ")+".");
+      $("wcRes").textContent=parts.join(" "); $("wcSend").hidden=true; $("wcSkip").textContent="Close";
+    }catch(e){ $("wcRes").textContent=(e&&e.message)||"Couldn't send. Check your connection."; $("wcSend").disabled=false; }
+  };
+  $("wcDlg").showModal();
+}
 // ---- Concession groups: a set list, so group names are always spelled the same ----
 // Names live in public meta/workerGroups (just names). Each group's contact email lives in workerDirectory under the same
 // key the reminder script uses, so the day-before reminder goes to the contact with no script change.
@@ -1328,6 +1350,7 @@ $("form").addEventListener("submit",async e=>{
     }
     if(canEdit&&pendingPre&&pendingPre.id===ref.id){ const pm=pendingPre; pendingPre=null; if(g.date===pm.date){ try{ await fdb.collection("preConf").doc(ref.id).set({status:"moved",movedTo:g.date,movedAt:Date.now()},{merge:true}); }catch(_){} } }
     if(canEdit)await record((editingId?"edit ":"add ")+g.team+" "+vs(g)+" "+fmtDate(g.date),[{id:ref.id,d:old?clean(old):null}].concat(asgBefore?[asgBefore]:[],suBefore)); toast(editingId?"Game saved":"Game added"); closeSheet();
+    if(canEdit&&old&&!old.cancelled&&g.cancelled)offerCancelEmail(ref.id,g); // only when the AD cancels by hand here (Dec 14)
     if(canEdit&&old&&g.ha==="H"&&!g.cancelled&&(old.date!==g.date||(old.time||"")!==(g.time||""))&&window.Texting)Texting.onGameTimeChange(ref.id,{date:old.date,time:old.time||""});
   }catch(err){ $("ferr").textContent=denied(err)?"You don't have permission to change the schedule.":"Couldn't save. Check your connection and try again."; }
   $("saveBtn").disabled=false;
@@ -2453,6 +2476,15 @@ $("undoBtn").onclick=async()=>{
 })();
 </script>
 
+<dialog class="grpdlg" id="wcDlg" aria-labelledby="wcDlgT">
+  <form method="dialog">
+    <h3 id="wcDlgT">Email the workers?</h3>
+    <p class="small muted" id="wcSub"></p>
+    <ul id="wcList" style="margin:8px 0 0;padding-left:18px"></ul>
+    <p class="small" id="wcRes" style="margin:10px 0 0"></p>
+    <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" id="wcSkip" value="cancel" type="submit">Don't email</button><button class="btn primary" id="wcSend" type="button">Send email</button></div>
+  </form>
+</dialog>
 <dialog class="grpdlg" id="grpDlg" aria-labelledby="grpDlgT">
   <form method="dialog">
     <h3 id="grpDlgT">Sign up for Concessions</h3>
