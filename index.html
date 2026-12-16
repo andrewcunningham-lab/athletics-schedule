@@ -852,7 +852,8 @@ function fillTeams(){
   const list=[...new Set(teamList.concat(games.map(g=>g.team),practices.map(x=>x.team),pracTeams).filter(Boolean))].sort();
   sel.innerHTML='<option value="">All teams</option>'+list.map(t=>`<option${t===keep?" selected":""}>${esc(t)}</option>`).join("");
   window.__team=undefined;
-  $("teamList").innerHTML=list.map(t=>`<option value="${esc(t)}">`).join("");
+  // "Events" is always offered in the game form's team picker (Andrew, Dec 16), even in a month with none yet.
+  $("teamList").innerHTML=[...new Set(list.concat(EVENTS))].sort().map(t=>`<option value="${esc(t)}">`).join("");
   $("x-team").innerHTML='<option value="">All teams</option>'+list.map(t=>`<option>${esc(t)}</option>`).join("");
 }
 
