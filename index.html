@@ -433,6 +433,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
         </div></div>
         <div class="mg"><div class="mgh"><span>Money &amp; Admin</span></div><div class="mgrid">
           <button class="mi" id="spBtn" hidden>Spending<small>Officials and worker pay by team and month</small></button>
+          <button class="mi" id="chBtn" hidden>Change history<small>Who added, changed or deleted games, events and practices</small></button>
         </div></div>
         <div class="mg"><div class="mgh"><span>System / Backup</span></div><div class="mgrid">
           <button class="mi" id="backupBtn" hidden>Download backup <span class="rare">Rare</span><small>Save a copy of the schedule as a file</small></button>
@@ -724,6 +725,17 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   <p class="err" id="waErr"></p>
   <div class="row" style="margin-top:12px"><button class="btn" id="wa-close">Close</button></div>
 </aside>
+<aside class="sheet wide full" id="chSheet" hidden role="dialog" aria-labelledby="chTitle">
+  <h3 id="chTitle">Change history</h3>
+  <p class="small muted" style="margin:0 0 10px">Every add, edit and delete of games, events and practices, newest first. Only the AD account can see this page, and entries can't be edited or erased.</p>
+  <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+    <label><span class="lbl">Person</span><select id="ch-who"><option value="">Everyone</option></select></label>
+    <label><span class="lbl">Type</span><select id="ch-col"><option value="">Games, events and practices</option><option value="games">Games</option><option value="events">Events</option><option value="practices">Practices</option></select></label>
+    <label><span class="lbl">Action</span><select id="ch-act"><option value="">Any</option><option value="add">Added</option><option value="edit">Changed</option><option value="delete">Deleted</option><option value="restore">Restored</option></select></label>
+  </div>
+  <div id="chBody"><p class="small muted">Loading…</p></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="ch-more" hidden>Show older</button><button class="btn" id="ch-close">Close</button></div>
+</aside>
 <aside class="sheet wide full" id="spSheet" hidden role="dialog" aria-labelledby="spTitle">
   <h3 id="spTitle">Spending</h3>
   <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
@@ -826,6 +838,22 @@ const unpaidTeam=t=>/pee\s*-?\s*wee/i.test(t||"");
 // still say "Music" are read as "Events" (evTeam on load) and are written as "Events" the next time they're saved.
 const EVENTS="Events", isEvents=t=>{ t=String(t||"").trim(); return t===EVENTS||t==="Music"; }, evTeam=t=>t==="Music"?EVENTS:t;
 const hasWork=g=>g.ha==="H"&&!g.cancelled&&!isEvents(g.team)&&!unpaidTeam(g.team);
+// ---- Change history (Andrew, Dec 16): every add/edit/delete of a game, event or practice writes a changeLog entry
+// (who, when, what changed, before/after). Only ad@ can read it. For games and events the rules REFUSE a coach's or
+// events-editor's change unless its log entry is written in the same batch (logId on the doc), so nobody can skip it.
+const LOG_SKIP=new Set(["id","logId","updatedBy","updatedAt","createdBy","createdAt"]);
+function logClean(x){ if(!x)return null; const o={}; Object.keys(x).forEach(k=>{ if(!LOG_SKIP.has(k)&&x[k]!==undefined)o[k]=x[k]; }); return JSON.parse(JSON.stringify(o)); }
+function logWhat(col,action,b,a){
+  const nm=x=>x?(col==="events"?(x.title||"")+" ("+(x.date||"")+")":((x.team||"")+(x.opp?" vs "+x.opp:"")+" ("+(x.date||"")+")")):"";
+  if(action!=="edit")return (action==="add"?"Added ":action==="delete"?"Deleted ":"Restored ")+nm(a||b);
+  const ch=[...new Set(Object.keys(b||{}).concat(Object.keys(a||{})))].filter(k=>JSON.stringify((b||{})[k]??"")!==JSON.stringify((a||{})[k]??""));
+  return nm(a)+": "+(ch.length?ch.slice(0,6).map(k=>k+" "+String(JSON.stringify((b||{})[k]??"")).slice(0,40)+" → "+String(JSON.stringify((a||{})[k]??"")).slice(0,40)).join("; "):"saved with no changes");
+}
+function logOp(col,docId,action,before,after){
+  const ref=fdb.collection("changeLog").doc(), u=fauth.currentUser||{}, b=logClean(before), a=logClean(after);
+  return {id:ref.id,ref,data:{at:firebase.firestore.FieldValue.serverTimestamp(),by:(u.email||"").toLowerCase(),byName:String(u.displayName||u.email||"").slice(0,80),col,docId,action,before:b,after:a,what:logWhat(col,action,b,a).slice(0,600)}};
+}
+async function logOnly(col,docId,action,before,after){ try{ const l=logOp(col,docId,action,before,after); await l.ref.set(l.data); }catch(e){} } // best effort (AD / practices)
 const LOGO=document.querySelector(".brand img").src;
 let events=[], unsubEv=null, canEvents=false, editingE=null, gameTeams=[];
 const canGameFor=t=>canEdit||gameTeams.includes(t);
@@ -938,7 +966,7 @@ function renderList(){
 }
 
 // ---- sheets ----
-const SHEETS=["eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","waSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet"];
+const SHEETS=["chSheet","eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","waSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet"];
 function showSheet(id){ $("scrim").hidden=false; SHEETS.forEach(s=>$(s).hidden=s!==id); }
 function closeSheet(){ $("scrim").hidden=true; SHEETS.forEach(s=>$(s).hidden=true); editingId=null; editingP=null; }
 function openSheet(g,date){
@@ -950,7 +978,7 @@ function openSheet(g,date){
     $("g-team").value=g?g.team:""; $("g-ha").value=g?g.ha:"H"; $("g-fac").value=g?g.facility||"":"";
     $("g-opp").value=g?g.opp:""; $("g-depart").value=g?g.depart||"":""; $("g-tent").checked=!!(g&&g.tent); $("g-cancel").checked=!!(g&&g.cancelled);
     if(!canEdit){ if(!g)$("g-team").value=gameTeams[0]||""; $("g-team").readOnly=gameTeams.length===1; } else $("g-team").readOnly=false;
-    $("delBtn").hidden=!g; syncDepart(); drawSlots(g); drawWork(g); if(canEdit&&window.Texting)Texting.gameLog(g,$("txGameLog")); else $("txGameLog").innerHTML=""; $("g-date").focus();
+    $("delBtn").hidden=!g||!canEdit; syncDepart(); drawSlots(g); drawWork(g); if(canEdit&&window.Texting)Texting.gameLog(g,$("txGameLog")); else $("txGameLog").innerHTML=""; $("g-date").focus();
   } else {
     $("form").hidden=true; $("ro").hidden=false; $("sheetTitle").textContent=g.team; roGame=g;
     const offA=(canSeeRefs&&needsRefs(g)&&asg[g.id]&&asg[g.id].slots||[]).filter(x=>x.name);
@@ -960,7 +988,7 @@ function openSheet(g,date){
     $("ro").innerHTML=`${g.cancelled?'<p style="margin:0 0 6px"><span class="cx" style="font-size:13px">CANCELLED</span> This game will not be played.</p>':""}<dl class="ro"><dt>Date</dt><dd>${fmtDate(g.date)}${g.tent?" (may change)":""}</dd><dt>Time</dt><dd>${esc(g.time||"TBA")}</dd><dt>Opponent or event</dt><dd>${esc(vs(g))}</dd>${g.facility?`<dt>Facility</dt><dd>${esc(g.facility)}</dd>`:""}${g.ha==="A"?(coachTeams.includes(g.team)&&!g.cancelled?`<dt>Bus departs</dt><dd><span class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="ro-depart" value="${esc(g.depart||"")}" placeholder="e.g. 4:15 PM" style="max-width:130px"><button class="btn primary" type="button" id="ro-departSave">Save bus time</button></span><span class="err" id="ro-derr"></span></dd>`:`<dt>Bus departs</dt><dd>${esc(g.depart||"Not set")}</dd>`):""}${offHtml}</dl>${wkHtml}<div class="row" style="margin-top:16px"><button class="btn" id="roClose">Close</button></div>`;
     $("roClose").onclick=closeSheet; $("roClose").focus();
     const dsv=$("ro-departSave"); if(dsv)dsv.onclick=async()=>{ const v=$("ro-depart").value.trim(); dsv.disabled=true; $("ro-derr").textContent="";
-      try{ await gamesCol().doc(g.id).update({depart:v}); g.depart=v; toast("Bus time saved"); }catch(e){ $("ro-derr").textContent=denied(e)?"You don't have permission to change this bus time.":"Couldn't save. Check your connection."; }
+      try{ const lg=logOp("games",g.id,"edit",g,Object.assign({},g,{depart:v})); const b=fdb.batch(); b.set(lg.ref,lg.data); b.update(gamesCol().doc(g.id),{depart:v,logId:lg.id}); await b.commit(); g.depart=v; toast("Bus time saved"); }catch(e){ $("ro-derr").textContent=denied(e)?"You don't have permission to change this bus time.":"Couldn't save. Check your connection."; }
       dsv.disabled=false; };
     const rs=$("roSlots"); if(rs)rs.onclick=async e=>{ const t=e.target.closest("[data-take],[data-drop]"); if(!t)return; const ok=t.dataset.take?await takeSlot(g,t.dataset.take,su):await dropSlot(g,t.dataset.drop,su); if(ok)openSheet(g); };
   }
@@ -1277,7 +1305,7 @@ function setEditor(user){
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
-  $("coachBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
+  $("coachBtn").hidden=!canEdit; $("chBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
   if(canSeeRefs&&!canEdit){ $("admBoardsBtn").hidden=false; if(window.Boards&&fdb)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } // Cara (district secretary): view-only Boards
   if(window.Attendance&&fdb)Attendance.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams});
@@ -1320,8 +1348,8 @@ $("delBtn").addEventListener("click",async()=>{
   if(!editingId)return;
   if(!delArmed){ delArmed=true; $("delBtn").textContent="Click again to delete"; setTimeout(()=>{delArmed=false;$("delBtn").textContent="Delete";},2500); return; }
   delArmed=false; $("delBtn").textContent="Delete";
-  if(!canEdit){ try{ await gamesCol().doc(editingId).delete(); toast("Game deleted"); closeSheet(); }catch(e){ $("ferr").textContent=denied(e)?"You can only delete your own team's games.":"Couldn't delete. Check your connection and try again."; } return; }
-  try{ const old=games.find(x=>x.id===editingId); const oa=asg[editingId]?JSON.parse(JSON.stringify(asg[editingId])):null; await gamesCol().doc(editingId).delete(); if(oa)await asgCol().doc(editingId).delete(); const os=su[editingId]||{}; const sb=Object.keys(os).map(k=>({col:"signups",id:editingId+"_"+k,d:JSON.parse(JSON.stringify(os[k]))})); if(sb.length){ const bt=fdb.batch(); sb.forEach(x=>bt.delete(suCol().doc(x.id))); await bt.commit(); } if(old)await record("delete "+old.team+" "+vs(old)+" "+fmtDate(old.date),[{id:editingId,d:clean(old)}].concat(oa?[{col:"refAssign",id:editingId,d:oa}]:[],sb)); toast("Game deleted"); closeSheet(); }catch(e){ $("ferr").textContent="Couldn't delete. Check your connection and try again."; }
+  if(!canEdit){ $("ferr").textContent="Only the AD can delete a game. Check Cancelled instead, or ask the AD."; return; }
+  try{ const old=games.find(x=>x.id===editingId); await logOnly("games",editingId,"delete",old,null); const oa=asg[editingId]?JSON.parse(JSON.stringify(asg[editingId])):null; await gamesCol().doc(editingId).delete(); if(oa)await asgCol().doc(editingId).delete(); const os=su[editingId]||{}; const sb=Object.keys(os).map(k=>({col:"signups",id:editingId+"_"+k,d:JSON.parse(JSON.stringify(os[k]))})); if(sb.length){ const bt=fdb.batch(); sb.forEach(x=>bt.delete(suCol().doc(x.id))); await bt.commit(); } if(old)await record("delete "+old.team+" "+vs(old)+" "+fmtDate(old.date),[{id:editingId,d:clean(old)}].concat(oa?[{col:"refAssign",id:editingId,d:oa}]:[],sb)); toast("Game deleted"); closeSheet(); }catch(e){ $("ferr").textContent="Couldn't delete. Check your connection and try again."; }
 });
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -1343,7 +1371,8 @@ $("form").addEventListener("submit",async e=>{
     const ref=editingId?gamesCol().doc(editingId):gamesCol().doc();
     const old=editingId?games.find(x=>x.id===editingId):null;
     if(!canEdit&&old){ ["pos"].forEach(k=>{ if(old[k]!==undefined&&g[k]===undefined)g[k]=old[k]; }); }
-    await ref.set(g); if(canEdit)await addTeams([g.team]);
+    { const lg=logOp("games",ref.id,old?"edit":"add",old,g); g.logId=lg.id; const b=fdb.batch(); b.set(lg.ref,lg.data); b.set(ref,g); await b.commit(); }
+    if(canEdit)await addTeams([g.team]);
     let asgBefore=null;
     if(canEdit){
       const n=/^HS\b.*basketball/i.test(g.team)?3:2;
@@ -1476,12 +1505,13 @@ $("pForm").addEventListener("submit",async e=>{
       const b=fdb.batch(); b.set(ref,doc);
       const newlyCancelled=!pWasCancelled&&base.cancelled;
       if(newlyCancelled)b.set(fdb.collection("practiceLog").doc(),{action:"cancelled",practiceId:editingP,team:doc.team,date:doc.date,start:doc.start,end:doc.end,location:pLoc(doc),by,at:Date.now()});
-      await b.commit();
+      await b.commit(); logOnly("practices",editingP,"edit",old,doc);
       if(newlyCancelled&&!canEdit)notifyAD(Object.assign({id:editingP},doc),by);
       toast(newlyCancelled?"Practice cancelled. The AD office was notified.":"Practice saved");
     } else {
       const series=dates.length>1?pracCol().doc().id:"";
       for(let i=0;i<entries.length;i+=400){ const b=fdb.batch(); entries.slice(i,i+400).forEach(en=>b.set(pracCol().doc(),Object.assign({},en,{cancelled:false,series,createdBy:by,createdAt:Date.now()}))); await b.commit(); }
+      logOnly("practices",series||"new","add",null,Object.assign({},entries[0],entries.length>1?{count:entries.length,through:entries[entries.length-1].date}:{}));
       toast(entries.length>1?"Added "+entries.length+" practices":"Practice added");
     }
     closeSheet();
@@ -1493,7 +1523,7 @@ $("pDel").onclick=async()=>{
   if(!editingP)return;
   if(!pDelArmed){ pDelArmed=true; $("pDel").textContent="Click again to delete"; setTimeout(()=>{pDelArmed=false;$("pDel").textContent="Delete";},2500); return; }
   pDelArmed=false; $("pDel").textContent="Delete";
-  try{ await pracCol().doc(editingP).delete(); toast("Practice deleted"); closeSheet(); }catch(e){ $("perr").textContent=denied(e)?"You can only delete your own team's practices.":"Couldn't delete. Check your connection."; }
+  try{ const oldP=practices.find(y=>y.id===editingP)||null; await pracCol().doc(editingP).delete(); logOnly("practices",editingP,"delete",oldP,null); toast("Practice deleted"); closeSheet(); }catch(e){ $("perr").textContent=denied(e)?"You can only delete your own team's practices.":"Couldn't delete. Check your connection."; }
 };
 async function notifyAD(x,by){
   try{
@@ -1519,7 +1549,7 @@ function openEvent(x,date){
     $("ev-fac").value=x?(x.facility||""):"GS gym"; $("ev-other").value=x?x.other||"":""; $("ev-otherWrap").hidden=$("ev-fac").value!=="Other";
     $("ev-all").checked=!!(x&&x.allDay); $("ev-times").hidden=$("ev-all").checked;
     $("ev-start").value=x?x.start||"":""; $("ev-end").value=x?x.end||"":""; $("ev-notes").value=x?x.notes||"":"";
-    $("eDel").hidden=!x;
+    $("eDel").hidden=!x||!canEdit; // only the AD account can remove an event (Andrew, Dec 16)
   } else {
     $("eForm").hidden=true; $("eRo").hidden=false; $("eTitle").textContent=x.title;
     $("eRo").innerHTML=`<dl class="ro"><dt>Date</dt><dd>${fmtDate(x.date)}</dd><dt>Time</dt><dd>${esc(eWhen(x))}</dd><dt>Location</dt><dd>${esc(pLoc(x))}</dd>${x.notes?`<dt>Notes</dt><dd>${esc(x.notes)}</dd>`:""}</dl><div class="row" style="margin-top:16px"><button class="btn" id="eRoClose">Close</button></div>`;
@@ -1534,8 +1564,11 @@ $("eForm").addEventListener("submit",async e=>{
   if(x.facility==="Other"&&!x.other){ $("everr").textContent="Type the other location."; return; }
   $("eSave").disabled=true;
   try{ const by=(fauth.currentUser&&fauth.currentUser.email)||"";
-    if(editingE)await fdb.collection("events").doc(editingE).set(Object.assign({},x,{updatedBy:by,updatedAt:Date.now()}),{merge:true});
-    else await fdb.collection("events").add(Object.assign({},x,{createdBy:by,createdAt:Date.now()}));
+    const ref=editingE?fdb.collection("events").doc(editingE):fdb.collection("events").doc(); const old=editingE?events.find(y=>y.id===editingE)||null:null;
+    const lg=logOp("events",ref.id,old?"edit":"add",old,x); const b=fdb.batch(); b.set(lg.ref,lg.data);
+    if(editingE)b.set(ref,Object.assign({},x,{updatedBy:by,updatedAt:Date.now(),logId:lg.id}),{merge:true});
+    else b.set(ref,Object.assign({},x,{createdBy:by,createdAt:Date.now(),logId:lg.id}));
+    await b.commit();
     toast(editingE?"Event saved":"Event added"); closeSheet();
   }catch(err){ $("everr").textContent=denied(err)?"You don't have permission to add events.":"Couldn't save. Check your connection and try again."; }
   $("eSave").disabled=false;
@@ -1544,7 +1577,8 @@ let eDelArmed=false;
 $("eDel").onclick=async()=>{ if(!editingE)return;
   if(!eDelArmed){ eDelArmed=true; $("eDel").textContent="Click again to delete"; setTimeout(()=>{eDelArmed=false;$("eDel").textContent="Delete";},2500); return; }
   eDelArmed=false; $("eDel").textContent="Delete";
-  try{ await fdb.collection("events").doc(editingE).delete(); toast("Event deleted"); closeSheet(); }catch(e){ $("everr").textContent="Couldn't delete. Check your connection."; } };
+  if(!canEdit){ $("everr").textContent="Only the AD can remove an event."; return; }
+  try{ const old=events.find(y=>y.id===editingE)||null; const lg=logOp("events",editingE,"delete",old,null); const b=fdb.batch(); b.set(lg.ref,lg.data); b.delete(fdb.collection("events").doc(editingE)); await b.commit(); toast("Event deleted"); closeSheet(); }catch(e){ $("everr").textContent="Couldn't delete. Check your connection."; } };
 
 // ---- coaches (AD) ----
 const coachCol=()=>fdb.collection("coaches");
@@ -1624,6 +1658,43 @@ function renderSpLower(mon){
     <div class="sph">By month (all sports)</div><div class="list"><table class="sptab"><thead><tr><th>Month</th><th class="n">Officials</th><th class="n">Workers</th><th class="n">Total</th></tr></thead><tbody>${months.map(k=>{ const v=byMonth[k], d=new Date(k+"-01T12:00:00"); return `<tr><td>${MN[d.getMonth()]} ${d.getFullYear()}</td><td class="n" data-label="Officials">${money(v.o)}</td><td class="n" data-label="Workers">${money(v.w)}</td><td class="n" data-label="Total">${money(v.o+v.w)}</td></tr>`; }).join("")}<tr class="tot"><td>Season total</td><td class="n" data-label="Officials">${money(tO)}</td><td class="n" data-label="Workers">${money(tW)}</td><td class="n" data-label="Total">${money(tO+tW)}</td></tr></tbody></table></div>`+actNote;
   }
 }
+// ---- Change history page (AD only)
+let chRows=[], chLast=null, chOpen=null;
+const CH_ACT={add:"Added",edit:"Changed",delete:"Deleted",restore:"Restored"}, CH_COL={games:"Game",events:"Event",practices:"Practice"};
+async function loadChanges(more){
+  if(!more){ chRows=[]; chLast=null; $("chBody").innerHTML='<p class="small muted">Loading…</p>'; }
+  try{ let q=fdb.collection("changeLog").orderBy("at","desc").limit(200); if(more&&chLast)q=q.startAfter(chLast);
+    const sn=await q.get(); if(sn.docs.length)chLast=sn.docs[sn.docs.length-1];
+    chRows=chRows.concat(sn.docs.map(d=>Object.assign({id:d.id},d.data()))); $("ch-more").hidden=sn.docs.length<200; drawChanges();
+  }catch(e){ $("chBody").innerHTML='<p class="err">'+(denied(e)?"The change history rules may not be published yet.":"Couldn't load the change history. Check your connection.")+'</p>'; }
+}
+function drawChanges(){
+  const who=$("ch-who").value, col=$("ch-col").value, act=$("ch-act").value;
+  const people=[...new Map(chRows.map(r=>[r.by,r.byName||r.by])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  $("ch-who").innerHTML='<option value="">Everyone</option>'+people.map(([e,n])=>`<option value="${esc(e)}"${e===who?" selected":""}>${esc(n)}${n!==e?" ("+esc(e)+")":""}</option>`).join("");
+  const rows=chRows.filter(r=>(!who||r.by===who)&&(!col||r.col===col)&&(!act||r.action===act));
+  if(!rows.length){ $("chBody").innerHTML='<p class="small muted">No changes recorded yet'+(who||col||act?" for this filter":"")+'.</p>'; return; }
+  const when=r=>{ const d=r.at&&r.at.toDate?r.at.toDate():null; return d?d.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}):""; };
+  $("chBody").innerHTML=`<div style="overflow-x:auto"><table class="sptab"><thead><tr><th>When</th><th>Who</th><th>Type</th><th>Action</th><th>What</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td data-label="When">${esc(when(r))}</td><td data-label="Who">${esc(r.byName||r.by)}<div class="small muted">${esc(r.by)}</div></td><td data-label="Type">${esc(CH_COL[r.col]||r.col)}</td><td data-label="Action"><b>${esc(CH_ACT[r.action]||r.action)}</b></td><td data-label="What">${esc(r.what||"")}</td><td><button class="btn" type="button" data-ch="${esc(r.id)}">${chOpen===r.id?"Hide":"Details"}</button></td></tr>${chOpen===r.id?`<tr><td colspan="6">${chDetail(r)}</td></tr>`:""}`).join("")}</tbody></table></div>`;
+}
+function chDetail(r){
+  const show=o=>o?`<pre style="white-space:pre-wrap;margin:4px 0 0;font-size:12px">${esc(JSON.stringify(o,null,1))}</pre>`:'<p class="small muted">(none)</p>';
+  const can=(r.col==="games"||r.col==="events")&&r.action==="delete"&&r.before;
+  return `<div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 260px"><div class="lbl">Before</div>${show(r.before)}</div><div style="flex:1 1 260px"><div class="lbl">After</div>${show(r.after)}</div></div>${can?`<div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="btn primary" type="button" data-chr="${esc(r.id)}">Put it back</button><span class="small muted" id="chr-msg-${esc(r.id)}"></span></div>`:""}`;
+}
+$("chBody").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-ch]"); if(b){ chOpen=chOpen===b.dataset.ch?null:b.dataset.ch; drawChanges(); return; }
+  const rb=e.target.closest("[data-chr]"); if(!rb)return; const r=chRows.find(x=>x.id===rb.dataset.chr); if(!r||!canEdit)return;
+  rb.disabled=true; const msg=$("chr-msg-"+r.id);
+  try{ const ref=fdb.collection(r.col).doc(r.docId); if((await ref.get()).exists){ msg.textContent="It's already back on the schedule."; return; }
+    const lg=logOp(r.col,r.docId,"restore",null,r.before); const bt=fdb.batch(); bt.set(lg.ref,lg.data); bt.set(ref,Object.assign({},r.before,{logId:lg.id})); await bt.commit();
+    msg.textContent=r.col==="games"?"Put back. Officials and worker sign-ups aren't restored; re-add them if needed.":"Put back."; toast("Restored");
+  }catch(err){ msg.textContent="Couldn't put it back. Check your connection."; rb.disabled=false; }
+});
+["ch-who","ch-col","ch-act"].forEach(id=>$(id).onchange=drawChanges);
+$("ch-more").onclick=()=>loadChanges(true);
+$("ch-close").onclick=closeSheet;
+$("chBtn").onclick=()=>{ showSheet("chSheet"); loadChanges(false); };
 $("spBtn").onclick=$("admSpendBtn").onclick=()=>{ spSeasons(); showSheet("spSheet"); loadSpending(); };
 $("admBoardsBtn").onclick=()=>{ if(window.Boards&&(isSchoolAdmin||(canSeeRefs&&!canEdit)))Boards.open(); };
 $("sp-season").onchange=loadSpending; $("sp-close").onclick=closeSheet;
