@@ -1,0 +1,43 @@
+// Firestore rules tests (change history, AD-only deletes). Run: firebase emulators:exec --only firestore "node test.js"
+const fs = require("fs");
+const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+const { doc, setDoc, getDoc, deleteDoc, updateDoc, writeBatch, collection, serverTimestamp } = require("firebase/firestore");
+const AD = "ad@sandoval501.org", COACH = "coach@sandoval501.org", EV = "jh@sandoval501.org", OTHER = "x@sandoval501.org";
+let pass = 0, fail = 0;
+async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } catch (e) { fail++; console.log("FAIL", name, e && e.message); } }
+(async () => {
+  const env = await initializeTestEnvironment({ projectId: "demo-rules", firestore: { rules: fs.readFileSync("../firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
+  await env.withSecurityRulesDisabled(async c => { const db = c.firestore();
+    await setDoc(doc(db, "coaches", COACH), { teams: ["JH Girls Basketball"], games: true, name: "Coach C" });
+    await setDoc(doc(db, "coaches", EV), { teams: [], role: "events", name: "Events Editor" });
+    await setDoc(doc(db, "games", "g1"), { date: "2026-12-20", time: "6:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin" });
+    await setDoc(doc(db, "events", "e1"), { title: "Concert", date: "2026-12-20", allDay: true });
+  });
+  const as = e => env.authenticatedContext(e.split("@")[0], { email: e, email_verified: true }).firestore();
+  const log = (db, col, id, action, by) => { const r = doc(collection(db, "changeLog")); return { r, d: { at: serverTimestamp(), by, byName: "N", col, docId: id, action, before: null, after: null, what: "w" } }; };
+  // --- coach game edit
+  { const db = as(COACH); const l = log(db, "games", "g1", "edit", COACH); const b = writeBatch(db); b.set(l.r, l.d); b.set(doc(db, "games", "g1"), { date: "2026-12-20", time: "7:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin", logId: l.r.id }); await t("coach edits game WITH log", b.commit()); }
+  { const db = as(COACH); await t("coach edits game WITHOUT log is refused", assertFails(setDoc(doc(db, "games", "g1"), { date: "2026-12-20", time: "8:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin" }))); }
+  { const db = as(COACH); await t("coach reusing an old logId is refused", assertFails(updateDoc(doc(db, "games", "g1"), { time: "9:00 PM" }))); }
+  { const db = as(COACH); const l = log(db, "games", "OTHERDOC", "edit", COACH); const b = writeBatch(db); b.set(l.r, l.d); b.set(doc(db, "games", "g1"), { date: "2026-12-20", time: "8:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin", logId: l.r.id }); await t("log for a different doc is refused", assertFails(b.commit())); }
+  { const db = as(COACH); const r = doc(collection(db, "games")); const l = log(db, "games", r.id, "add", COACH); const b = writeBatch(db); b.set(l.r, l.d); b.set(r, { date: "2026-12-21", time: "6:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Webber", logId: l.r.id }); await t("coach adds game WITH log", b.commit()); }
+  { const db = as(COACH); await t("coach can't delete a game", assertFails(deleteDoc(doc(db, "games", "g1")))); }
+  { const db = as(COACH); const l = log(db, "games", "g1", "edit", COACH); const b = writeBatch(db); b.set(l.r, l.d); b.update(doc(db, "games", "g1"), { depart: "3:15 PM", logId: l.r.id }); await t("coach sets bus time WITH log", b.commit()); }
+  // --- events
+  { const db = as(EV); const r = doc(collection(db, "events")); const l = log(db, "events", r.id, "add", EV); const b = writeBatch(db); b.set(l.r, l.d); b.set(r, { title: "Book Fair", date: "2026-12-22", allDay: true, logId: l.r.id }); await t("events editor adds event WITH log", b.commit()); }
+  { const db = as(EV); await t("events editor adds event WITHOUT log is refused", assertFails(setDoc(doc(collection(db, "events")), { title: "Sneaky", date: "2026-12-22" }))); }
+  { const db = as(EV); const l = log(db, "events", "e1", "edit", EV); const b = writeBatch(db); b.set(l.r, l.d); b.set(doc(db, "events", "e1"), { title: "Concert (moved)", logId: l.r.id }, { merge: true }); await t("events editor edits event WITH log", b.commit()); }
+  { const db = as(EV); await t("events editor can't delete an event", assertFails(deleteDoc(doc(db, "events", "e1")))); }
+  { const db = as(EV); const l = log(db, "events", "e1", "delete", EV); const b = writeBatch(db); b.set(l.r, l.d); b.delete(doc(db, "events", "e1")); await t("events editor can't delete even with a log", assertFails(b.commit())); }
+  // --- changeLog itself
+  { const db = as(EV); const l = log(db, "events", "e1", "edit", COACH); await t("can't write a log entry in someone else's name", assertFails(setDoc(l.r, l.d))); }
+  { const db = as(EV); await t("non-AD can't read the history", assertFails(getDoc(doc(db, "changeLog", "anything")))); }
+  { const db = as(AD); let id; await env.withSecurityRulesDisabled(async c => { const r = doc(collection(c.firestore(), "changeLog")); id = r.id; await setDoc(r, { at: new Date(), by: COACH, byName: "N", col: "games", docId: "g1", action: "edit", before: null, after: null, what: "w" }); });
+    await t("AD reads the history", assertSucceeds(getDoc(doc(db, "changeLog", id)))); await t("even the AD can't erase an entry", assertFails(deleteDoc(doc(db, "changeLog", id)))); await t("nobody can edit an entry", assertFails(updateDoc(doc(db, "changeLog", id), { what: "x" }))); }
+  // --- AD
+  { const db = as(AD); await t("AD deletes an event", assertSucceeds(deleteDoc(doc(db, "events", "e1")))); await t("AD deletes a game", assertSucceeds(deleteDoc(doc(db, "games", "g1")))); }
+  // --- practices unchanged
+  { const db = as(COACH); await t("coach still adds a practice with no log", assertSucceeds(setDoc(doc(db, "practices", "p1"), { team: "JH Girls Basketball", date: "2026-12-22", start: "15:30", end: "17:00" }))); await t("coach still deletes own practice", assertSucceeds(deleteDoc(doc(db, "practices", "p1")))); }
+  { const db = as(OTHER); await t("stranger can't add a game", assertFails(setDoc(doc(db, "games", "g9"), { team: "JH Girls Basketball", ha: "H" }))); }
+  await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

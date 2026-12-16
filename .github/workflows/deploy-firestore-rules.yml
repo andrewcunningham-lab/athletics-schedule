@@ -8,7 +8,7 @@ name: Deploy Firestore rules
 on:
   push:
     branches: [main]
-    paths: [firestore.rules]
+    paths: [firestore.rules, 'rules-test/**']
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,20 @@ env:
   PROJECT: sandoval-schedule
 
 jobs:
+  # The rules are tested in the Firestore emulator first (rules-test/test.js: change history, AD-only deletes,
+  # practices unchanged). If any test fails, nothing is published.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Run rules tests in the emulator
+        working-directory: rules-test
+        run: |
+          npm ci --no-audit --no-fund
+          npx firebase emulators:exec --project demo-rules --only firestore "node test.js"
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     # Security audit round 2 #1: the job runs in the "firestore-rules" environment. With Andrew set as its required
     # reviewer (GitHub Settings > Environments), every rules deploy waits for his Approve click before it publishes.

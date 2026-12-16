@@ -11,7 +11,24 @@ service cloud.firestore {
     function isEventEditor() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'events'; }
     // Tracker #9 rules part: a coach can only set Home/Away to H or A (an existing odd value may stay as it is).
     function haOk() { return request.resource.data.get('ha', 'H') in ['H', 'A'] || (resource != null && request.resource.data.get('ha', '') == resource.data.get('ha', '')); }
-    match /games/{id} { allow read: if true; allow create: if isAD() || (isGameCoachFor(request.resource.data.team) && haOk()); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk()) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart'])); allow delete: if isAD() || isGameCoachFor(resource.data.team); }
+    // Change history (Andrew, Dec 16): a coach's or events editor's change to a game or event must carry logId, the id of
+    // a changeLog entry written in the SAME batch (its at == this request's time) by the same person for this document.
+    function logged(id) { return request.resource.data.get('logId', '') is string && request.resource.data.get('logId', '') != ''
+      && existsAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId))
+      && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.docId == id
+      && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.by == request.auth.token.email.lower()
+      && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.at == request.time; }
+    // Only ad@ reads the history; anyone signed in writes their own entry; nobody edits or erases one.
+    match /changeLog/{id} { allow read: if isAD(); allow update, delete: if false;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'col', 'docId', 'action', 'before', 'after', 'what'])
+        && request.resource.data.by == request.auth.token.email.lower() && request.resource.data.at == request.time
+        && request.resource.data.col in ['games', 'events', 'practices'] && request.resource.data.action in ['add', 'edit', 'delete', 'restore']
+        && request.resource.data.docId is string && request.resource.data.docId.size() <= 64
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
+        && request.resource.data.what is string && request.resource.data.what.size() <= 600; }
+    // Games: only the AD deletes (Andrew, Dec 16); coaches' adds/edits must be logged.
+    match /games/{id} { allow read: if true; allow create: if isAD() || (isGameCoachFor(request.resource.data.team) && haOk() && logged(id)); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk() && logged(id)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart', 'logId']) && logged(id)); allow delete: if isAD(); }
     match /meta/{id} { allow read: if true; allow write: if isAD(); }
     match /refs/{id} { allow read: if seesRefs(); allow write: if isAD(); }
     match /refAssign/{id} { allow read: if seesRefs(); allow write: if isAD(); }
@@ -95,7 +112,8 @@ service cloud.firestore {
     match /boardCards/{id} { allow read: if seesRefs() || isSchoolAdmin(); allow write: if isAD(); }
     // Today's attendance per team: only that team's coaches (and ADs) can read; only ADs post it.
     match /attDay/{id} { allow read: if isAD() || resource == null || isCoachFor(resource.data.team); allow write: if isAD(); }
-    match /events/{id} { allow read: if true; allow write: if isAD() || isEventEditor(); }
+    // Events: editors add and change (logged); only the AD removes one (Andrew, Dec 16).
+    match /events/{id} { allow read: if true; allow create, update: if isAD() || (isEventEditor() && logged(id)); allow delete: if isAD(); }
     match /coaches/{email} { allow read: if isAD() || (request.auth != null && request.auth.token.email == email); allow write: if isAD(); }
     match /practices/{id} { allow read: if true; allow create: if isAD() || isCoachFor(request.resource.data.team); allow update: if isAD() || (isCoachFor(resource.data.team) && isCoachFor(request.resource.data.team)); allow delete: if isAD() || isCoachFor(resource.data.team); }
     match /practiceLog/{id} { allow read: if isAD(); allow create: if isAD() || isCoachFor(request.resource.data.team); }

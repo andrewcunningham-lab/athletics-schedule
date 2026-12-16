@@ -1,0 +1,7 @@
+{
+  "name": "rules-test",
+  "private": true,
+  "description": "Firestore rules tests, run in the emulator by the deploy workflow before rules are published.",
+  "scripts": { "test": "node test.js" },
+  "dependencies": { "@firebase/rules-unit-testing": "3.0.4", "firebase": "10.14.1", "firebase-tools": "13.35.1" }
+}
