@@ -474,7 +474,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   <form class="form" id="form" autocomplete="off" hidden>
     <div class="two">
       <label><span class="lbl">Date</span><input type="date" id="g-date" required></label>
-      <label><span class="lbl">Time</span><input type="text" id="g-time" placeholder="6:00 PM or TBA"></label>
+      <label><span class="lbl">Time</span><input type="text" id="g-time" placeholder="6:00 PM or TBA"><span class="chk" style="margin-top:6px"><input type="checkbox" id="g-allday"> All day</span></label>
     </div>
     <label><span class="lbl">Team</span><input type="text" id="g-team" list="teamList" placeholder="Type or pick a team" required></label>
     <datalist id="teamList"></datalist>
@@ -654,7 +654,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   <div id="cp2-set" hidden>
     <div class="form">
       <label><span class="lbl">A home game blocks its venue for this many hours from its start time</span><input type="number" id="s-hours" min="1" max="6" step="0.5"></label>
-      <p class="small muted">Practices that overlap a home game at the same venue are rejected. A home game with no time (TBA) blocks its venue all day. Practices that overlap another practice at the same venue show a warning but can still be saved.</p>
+      <p class="small muted">Practices that overlap a home game at the same venue are rejected. A home game with no time (TBA) blocks its venue all day. A game marked <b>All day</b> doesn't block practices, but no other home game can be added that day at any venue. Practices that overlap another practice at the same venue show a warning but can still be saved.</p>
       <div class="row"><button class="btn primary" id="s-save">Save</button></div>
     </div>
   </div>
@@ -835,6 +835,8 @@ let cur=new Date(); cur.setDate(1);
 try{ const s=JSON.parse(localStorage.getItem("sandovalSched")||"{}"); if(s.view)view=s.view; if(s.mode)mode=s.mode; if(s.pg)$("pGames").checked=true; if(s.fac)$("fFac").value=s.fac; if(s.team!==undefined)window.__team=s.team; }catch(e){}
 function savePref(){ try{ localStorage.setItem("sandovalSched",JSON.stringify({view,mode,pg:$("pGames").checked,fac:$("fFac").value,team:$("fTeam").value})); }catch(e){} }
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// "All day" (Andrew, Dec 16): blocks every other home game that date; does NOT block practices.
+const ALLDAY="All day", isAllDay=t=>/^all[\s-]*day$/i.test(String(t||"").trim());
 function mins(t){ const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); if(!m)return 9999; let h=+m[1]%12; if(m[3].toUpperCase()==="P")h+=12; return h*60+ +m[2]; }
 function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-mins(b.time))||String(a.team).localeCompare(b.team); }
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
@@ -943,7 +945,7 @@ function openSheet(g,date){
   if(canEdit||(gameTeams.length&&(!g||canGameFor(g.team)))){
     $("form").hidden=false; $("ro").hidden=true;
     $("sheetTitle").textContent=g?"Edit game":"Add game";
-    $("g-date").value=g?g.date:(date||todayIso); $("g-time").value=g?g.time||"":"";
+    $("g-date").value=g?g.date:(date||todayIso); $("g-time").value=g?g.time||"":""; $("g-allday").checked=isAllDay($("g-time").value); syncAllDay();
     $("g-team").value=g?g.team:""; $("g-ha").value=g?g.ha:"H"; $("g-fac").value=g?g.facility||"":"";
     $("g-opp").value=g?g.opp:""; $("g-depart").value=g?g.depart||"":""; $("g-tent").checked=!!(g&&g.tent); $("g-cancel").checked=!!(g&&g.cancelled);
     if(!canEdit){ if(!g)$("g-team").value=gameTeams[0]||""; $("g-team").readOnly=gameTeams.length===1; } else $("g-team").readOnly=false;
@@ -978,6 +980,8 @@ function drawWork(g){
   $("wkSlots").innerHTML=POS.map(([k,L])=>`<div class="wrow${k!=="nurse"&&!pos.includes(k)?" off":""}" data-k="${k}"><span class="n">${L}${cur[k]&&cur[k].declined?'<small class="wcf">✗ Can\'t make it</small>':cur[k]&&cur[k].confirmed?'<small class="wcf">✓ Confirmed</small>':""}</span><input type="text" id="wk-${k}" list="workerNames" autocomplete="off" value="${esc((cur[k]&&cur[k].name)||"")}" placeholder="${k==="nurse"?"Assigned by you":"Open"}">${k==="nurse"?"<span></span>":`<label><input type="checkbox" id="wn-${k}"${pos.includes(k)?" checked":""}> Needed</label>`}</div>`).join("");
   syncWkWrap();
 }
+function syncAllDay(){ const on=$("g-allday").checked; if(on)$("g-time").value=ALLDAY; else if(isAllDay($("g-time").value))$("g-time").value=""; $("g-time").disabled=on; }
+$("g-allday").addEventListener("change",syncAllDay);
 function syncWkWrap(){ $("wkWrap").hidden=!(canEdit&&$("g-ha").value==="H"&&!isEvents($("g-team").value)); }
 $("wkSlots").addEventListener("change",e=>{ if(e.target.id&&e.target.id.startsWith("wn-")){ wkTouched=true; e.target.closest(".wrow").classList.toggle("off",!e.target.checked); } });
 $("g-team").addEventListener("input",()=>{ syncWkWrap(); if(!wkTouched){ const d=defaultPos({team:$("g-team").value,opp:$("g-opp").value}); SIGNABLE.forEach(k=>{ const c=$("wn-"+k); if(c){ c.checked=d.includes(k); c.closest(".wrow").classList.toggle("off",!c.checked); } }); } });
@@ -1326,6 +1330,13 @@ $("form").addEventListener("submit",async e=>{
   if(!canEdit&&!canGameFor(g.team)){ $("ferr").textContent="You can only add games for "+gameTeams.join(" or ")+"."; return; }
   { const oldG=editingId?games.find(x=>x.id===editingId):null; const pos=SIGNABLE.filter(k=>$("wn-"+k)&&$("wn-"+k).checked); const def=defaultPos(g);
     if(g.ha==="H"&&(pos.length!==def.length||pos.some(k=>!def.includes(k))))g.pos=pos; else if(g.ha!=="H"&&oldG&&Array.isArray(oldG.pos))g.pos=oldG.pos; }
+  if(isAllDay(g.time))g.time=ALLDAY;
+  if(g.ha==="H"&&!g.cancelled){ // an all-day home game blocks every other home game that date (any venue)
+    let same=[]; try{ same=(await gamesCol().where("date","==",g.date).get()).docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x.id!==editingId&&x.ha==="H"&&!x.cancelled); }catch(e){}
+    const ad=same.find(x=>isAllDay(x.time));
+    if(ad){ $("ferr").textContent="Not saved. "+fmtDate(g.date)+" is blocked all day by "+evTeam(ad.team)+" vs "+ad.opp+". No other home games can be added that day."; return; }
+    if(isAllDay(g.time)&&same.length){ $("ferr").textContent="Not saved. An all-day entry blocks every home game that day, and "+fmtDate(g.date)+" already has: "+same.slice(0,4).map(x=>evTeam(x.team)+" vs "+x.opp+" ("+(x.time||"TBA")+")").join("; ")+(same.length>4?"…":"")+"."; return; }
+  }
   $("saveBtn").disabled=true;
   try{
     const ref=editingId?gamesCol().doc(editingId):gamesCol().doc();
@@ -1408,6 +1419,7 @@ async function findConflicts(entries){
     es.filter(x=>x.date===e.date&&x.facility===e.facility).forEach(x=>{ const hit=x.allDay?true:(ps<tmin(x.end)&&tmin(x.start)<pe); if(hit)out.push({date:x.date,label:"Event: "+x.title+" ("+eWhen(x)+")"}); }); });
   list.forEach(e=>{ const ps=tmin(e.start), pe=tmin(e.end);
     gs.filter(g=>g.date===e.date&&g.facility===e.facility).forEach(g=>{ const gm=mins(g.time);
+      if(isAllDay(g.time))return; // an all-day game doesn't block practices
       const hit=gm===9999?true:(ps<gm+gameHours*60&&gm<pe); if(hit)out.push(g); }); });
   return out;
 }
