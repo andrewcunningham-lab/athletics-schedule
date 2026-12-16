@@ -870,7 +870,7 @@ function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-m
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
 function colorFor(g){ const f=FAC[g.facility]; return f?"var(--"+f.c+")":g.ha==="A"?"var(--away)":"var(--muted)"; }
 function fmtDate(s){ const d=new Date(s+"T12:00:00"); return DN[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2); }
-function vs(g){ return (g.ha==="A"?"@ ":"vs ")+g.opp; }
+function vs(g){ return isEvents(g.team)?g.opp:(g.ha==="A"?"@ ":"vs ")+g.opp; } // an Events entry shows just its name
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2600); }
 function status(m){ const s=$("status"); s.hidden=!m; s.textContent=m||""; }
 function monthRange(d){ const a=new Date(d.getFullYear(),d.getMonth(),1), b=new Date(d.getFullYear(),d.getMonth()+1,1); return [iso(a),iso(b)]; }
@@ -940,15 +940,18 @@ function renderCal(){
   const y=cur.getFullYear(), m=cur.getMonth();
   const fac=$("fFac").value, team=$("fTeam").value;
   const byDay={}; games.forEach(g=>{(byDay[g.date]=byDay[g.date]||[]).push(g)});
+  // School calendar events show in the Games view too (Andrew, Dec 16), so a game isn't booked over one.
+  const eDay={}; events.filter(x=>fac==="all"||x.facility===fac).forEach(x=>{(eDay[x.date]=eDay[x.date]||[]).push(x)});
   let h=DN.map(d=>`<div class="dow">${d}</div>`).join("");
   const start=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
   for(let i=0;i<start;i++)h+=`<div class="day out"></div>`;
   for(let d=1;d<=days;d++){
-    const key=y+"-"+pad(m+1)+"-"+pad(d), all=(byDay[key]||[]).slice().sort(sortGames);
-    const used=Object.keys(FAC).filter(k=>all.some(g=>g.facility===k&&!g.cancelled)&&(fac==="all"||fac===k));
+    const key=y+"-"+pad(m+1)+"-"+pad(d), all=(byDay[key]||[]).slice().sort(sortGames), evd=(eDay[key]||[]).slice().sort((a,b)=>a.allDay?-1:b.allDay?1:tmin(a.start)-tmin(b.start));
+    const used=Object.keys(FAC).filter(k=>(all.some(g=>g.facility===k&&!g.cancelled)||evd.some(x=>x.facility===k))&&(fac==="all"||fac===k));
     const shown=all.filter(g=>(fac==="all"||g.facility===fac)&&(!team||g.team===team));
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${(canEdit||gameTeams.length)?`<button class="add" data-add="${key}" aria-label="Add game on ${MN[m]} ${d}">+</button>`:""}</div>`+
       `<div class="fac">${used.map(k=>`<span class="flag ${FAC[k].c}">${FAC[k].l}</span>`).join("")}</div>`+
+      evd.map(eChip).join("")+
       shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who"><b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
       `</div>`;
   }
@@ -958,8 +961,11 @@ function renderCal(){
 function renderList(){
   const fac=$("fFac").value, team=$("fTeam").value;
   const list=games.filter(g=>(fac==="all"||g.facility===fac)&&(!team||g.team===team)).sort(sortGames);
-  if(!list.length){ $("rows").innerHTML=`<tr><td colspan="7"><div class="empty"><b>No games this month</b>${games.length?"Change the filters to see more.":"Use the arrows to move to another month."}</div></td></tr>`; return; }
-  $("rows").innerHTML=list.map(g=>{
+  const evs=events.filter(x=>fac==="all"||x.facility===fac);
+  if(!list.length&&!evs.length){ $("rows").innerHTML=`<tr><td colspan="7"><div class="empty"><b>No games this month</b>${games.length?"Change the filters to see more.":"Use the arrows to move to another month."}</div></td></tr>`; return; }
+  const evRow=x=>`<tr data-eid="${esc(x.id)}"><td class="d">${fmtDate(x.date)}</td><td class="d">${esc(eWhen(x))}</td><td><span class="tag" style="font-size:10px;font-weight:700;border:1px solid currentColor;border-radius:3px;padding:0 4px">EVENT</span></td><td></td><td>${esc(x.title)}</td><td>${FAC[x.facility]?`<span class="pill ${FAC[x.facility].c}">${esc(x.facility)}</span>`:esc(pLoc(x))}</td><td></td></tr>`;
+  const merged=list.map(g=>({d:g.date,g})).concat(evs.map(x=>({d:x.date,x}))).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.x?-1:b.x?1:0));
+  $("rows").innerHTML=merged.map(({g,x})=>{ if(x)return evRow(x);
     const fc=FAC[g.facility]?FAC[g.facility].c:"";
     return `<tr data-id="${esc(g.id)}"${g.cancelled?' class="cancel"':""}><td class="d">${fmtDate(g.date)}${g.cancelled?'<div><span class="cx">CANCELLED</span></div>':""}${g.tent?'<div class="tentnote">May change</div>':""}</td><td class="d">${esc(g.time||"TBA")}</td><td class="strike">${esc(g.team)}${canSeeRefs&&needsRefs(g)?`<div class="tentnote">${refLabel(g)}</div>`:""}</td><td><span class="pill ${g.ha==="H"?"H":g.ha==="A"?"A":""}">${g.ha==="A"?"Away":"Home"}</span></td><td class="strike">${esc(g.opp)}</td><td>${g.facility?`<span class="pill ${fc}">${esc(g.facility)}</span>`:""}</td><td class="d">${g.ha==="A"?esc(g.depart||""):""}</td></tr>`;
   }).join("");
@@ -1406,7 +1412,7 @@ function watchPractices(){
   if(unsubPrac){unsubPrac();unsubPrac=null;} if(!fdb)return;
   const [a,b]=monthRange(cur);
   if(unsubEv){unsubEv();unsubEv=null;}
-  unsubEv=fdb.collection("events").where("date",">=",a).where("date","<",b).onSnapshot(sn=>{ events=sn.docs.map(d=>Object.assign({id:d.id},d.data())); if(mode==="practices")render(); },()=>{});
+  unsubEv=fdb.collection("events").where("date",">=",a).where("date","<",b).onSnapshot(sn=>{ events=sn.docs.map(d=>Object.assign({id:d.id},d.data())); render(); },()=>{});
   unsubPrac=pracCol().where("date",">=",a).where("date","<",b).onSnapshot(sn=>{ practices=sn.docs.map(d=>{ const p=Object.assign({id:d.id},d.data()); p.team=evTeam(p.team); return p; }); fillTeams(); if(mode==="practices")render(); },()=>{});
 }
 async function loadPracCfg(){ try{ const d=await fdb.collection("meta").doc("practiceCfg").get(); if(d.exists&&d.data().gameHours)gameHours=+d.data().gameHours; }catch(_){} }
