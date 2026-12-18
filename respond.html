@@ -61,7 +61,7 @@ button.btn:disabled{opacity:.5}
     }
     if(j&&j.title)show(j.title,j.msg); else fail();
   }
-  fetch("https://firestore.googleapis.com/v1/projects/sandoval-schedule/databases/(default)/documents/meta/notify")
+  fetch("https://firestore.googleapis.com/v1/projects/"+(/^sandoval-schedule-dev\.(web\.app|firebaseapp\.com)$/.test(location.hostname)?"sandoval-schedule-dev":"sandoval-schedule")+"/databases/(default)/documents/meta/notify")
     .then(function(r){ return r.json(); })
     .then(function(d){ script=d&&d.fields&&d.fields.url&&d.fields.url.stringValue; if(!script)throw 0; return call(new URLSearchParams(location.search)); })
     .then(render).catch(fail);

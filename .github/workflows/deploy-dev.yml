@@ -1,0 +1,86 @@
+# DEV deploy (Andrew, Dec 18, 2026): every push to the `dev` branch goes to the dev environment first.
+#   1. The rules tests run in the Firestore emulator (same as live).
+#   2. firestore.rules is published to the sandoval-schedule-dev project and read back.
+#   3. The site is published to Firebase Hosting (https://sandoval-schedule-dev.web.app) and index.html is read back.
+# Nothing here touches the live project. Going live = Andrew merges a pull request from dev into main.
+name: Deploy to DEV
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  PROJECT: sandoval-schedule-dev
+  SITE: https://sandoval-schedule-dev.web.app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Run rules tests in the emulator
+        working-directory: rules-test
+        run: |
+          npm ci --no-audit --no-fund
+          npx firebase emulators:exec --project demo-rules --only firestore "node test.js"
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: projects/151380502155/locations/global/workloadIdentityPools/github/providers/athletics-dev
+          service_account: dev-deployer@sandoval-schedule-dev.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Publish rules to DEV and verify
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          API="https://firebaserules.googleapis.com/v1"
+          H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+          echo "Publishing firestore.rules to $PROJECT ($(wc -l < firestore.rules) lines, sha256 $(sha256sum firestore.rules | cut -c1-16))"
+          BODY=$(jq -n --rawfile c firestore.rules '{source:{files:[{name:"firestore.rules",content:$c}]}}')
+          RS=$(curl -sS --fail-with-body -X POST "${H[@]}" -d "$BODY" "$API/projects/$PROJECT/rulesets" | jq -r .name)
+          echo "Ruleset created: $RS"
+          REL="projects/$PROJECT/releases/cloud.firestore"
+          if curl -sS -o /dev/null -w '%{http_code}' "${H[@]}" "$API/$REL" | grep -q '^200$'; then
+            curl -sS --fail-with-body -X PATCH "${H[@]}" \
+              -d "$(jq -n --arg n "$REL" --arg r "$RS" '{release:{name:$n,rulesetName:$r},updateMask:"rulesetName"}')" "$API/$REL" > /dev/null
+          else
+            curl -sS --fail-with-body -X POST "${H[@]}" -d "$(jq -n --arg n "$REL" --arg r "$RS" '{name:$n,rulesetName:$r}')" "$API/projects/$PROJECT/releases" > /dev/null
+          fi
+          LIVE_RS=$(curl -sS --fail-with-body "${H[@]}" "$API/$REL" | jq -r .rulesetName)
+          [ "$LIVE_RS" = "$RS" ] || { echo "::error::DEV ruleset is $LIVE_RS, expected $RS"; exit 1; }
+          curl -sS --fail-with-body "${H[@]}" "$API/$LIVE_RS" | jq -j '.source.files[0].content' > /tmp/live.rules
+          if cmp -s <(sed -e '$a\' firestore.rules) <(sed -e '$a\' /tmp/live.rules); then
+            echo "Verified: DEV Firestore rules match firestore.rules exactly."
+          else
+            echo "::error::DEV rules differ from the file:"; diff firestore.rules /tmp/live.rules || true; exit 1
+          fi
+
+      - name: Publish the site to DEV hosting and verify
+        run: |
+          set -euo pipefail
+          npx --yes firebase-tools@13.35.1 deploy --only hosting --project "$PROJECT" --non-interactive
+          sleep 5
+          curl -sS --fail -H 'Cache-Control: no-cache' "$SITE/index.html?v=$GITHUB_SHA" -o /tmp/site-index.html
+          if cmp -s index.html /tmp/site-index.html; then
+            echo "Verified: $SITE serves this commit's index.html ($(sha256sum index.html | cut -c1-16))."
+          else
+            echo "::error::$SITE/index.html doesn't match this commit"; exit 1
+          fi

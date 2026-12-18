@@ -32,7 +32,7 @@ h2{font-size:18px;margin:22px 0 4px}
 (function(){
   var t=new URLSearchParams(location.search).get("t")||"", go=document.getElementById("go");
   if(!/^[A-Za-z0-9]{10,64}$/.test(t)){ go.innerHTML='<p class="err">This calendar link isn\'t complete. Ask the AD to send it again.</p>'; return; }
-  fetch("https://firestore.googleapis.com/v1/projects/sandoval-schedule/databases/(default)/documents/meta/calFeed")
+  fetch("https://firestore.googleapis.com/v1/projects/"+(/^sandoval-schedule-dev\.(web\.app|firebaseapp\.com)$/.test(location.hostname)?"sandoval-schedule-dev":"sandoval-schedule")+"/databases/(default)/documents/meta/calFeed")
     .then(function(r){ return r.ok?r.json():null; })
     .then(function(d){
       var base=d&&d.fields&&d.fields.url&&d.fields.url.stringValue;
