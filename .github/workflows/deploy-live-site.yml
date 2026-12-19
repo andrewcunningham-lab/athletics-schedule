@@ -1,0 +1,49 @@
+# LIVE site deploy (Andrew, Dec 19, 2026): phone sign-in fix.
+# The live scheduler is served from Firebase Hosting at https://sandoval-schedule.firebaseapp.com, the same address
+# its Google sign-in uses, so the home-screen app stays signed in. The GitHub Pages copy (and sandoval501.org/schedules,
+# which points at it) forwards there automatically (the small script at the top of each page).
+# Runs on every push to main (main only changes when Andrew merges a pull request from dev), then reads the
+# live index.html back and fails if it doesn't match this commit.
+# Auth is keyless (Workload Identity Federation, main branch only). site-deployer can only manage Hosting.
+name: Deploy live site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: live-site
+  cancel-in-progress: false
+
+env:
+  PROJECT: sandoval-schedule
+  SITE: https://sandoval-schedule.firebaseapp.com
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: projects/581579377659/locations/global/workloadIdentityPools/github/providers/athletics
+          service_account: site-deployer@sandoval-schedule.iam.gserviceaccount.com
+
+      - name: Publish the site to live hosting and verify
+        run: |
+          set -euo pipefail
+          npx --yes firebase-tools@13.35.1 deploy --only hosting --project "$PROJECT" --non-interactive
+          sleep 5
+          curl -sS --fail -H 'Cache-Control: no-cache' "$SITE/index.html?v=$GITHUB_SHA" -o /tmp/site-index.html
+          if cmp -s index.html /tmp/site-index.html; then
+            echo "Verified: $SITE serves this commit's index.html ($(sha256sum index.html | cut -c1-16))."
+          else
+            echo "::error::$SITE/index.html doesn't match this commit"; exit 1
+          fi
