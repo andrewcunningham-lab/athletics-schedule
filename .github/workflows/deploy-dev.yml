@@ -20,7 +20,7 @@ concurrency:
 
 env:
   PROJECT: sandoval-schedule-dev
-  SITE: https://sandoval-schedule-dev.web.app
+  SITE: https://sandoval-schedule-dev.firebaseapp.com
 
 jobs:
   test:

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Phone sign-in fix (Andrew, Dec 19): the scheduler always runs from its firebaseapp.com address, the same address its Google sign-in uses, so the home-screen app stays signed in. Old links (github.io, sandoval501.org/schedules, web.app) forward here with the rest of the address kept. */(function(){var m={"andrewcunningham-lab.github.io":"sandoval-schedule.firebaseapp.com","sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},h=location.hostname,t=m[h];if(!t)return;var p=location.pathname;if(h==="andrewcunningham-lab.github.io")p=p.replace(/^\/athletics-schedule(?=\/|$)/,"")||"/";location.replace("https://"+t+p+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Sandoval Officials Calendar</title>

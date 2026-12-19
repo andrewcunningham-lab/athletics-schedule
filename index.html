@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Phone sign-in fix (Andrew, Dec 19): the scheduler always runs from its firebaseapp.com address, the same address its Google sign-in uses, so the home-screen app stays signed in. Old links (github.io, sandoval501.org/schedules, web.app) forward here with the rest of the address kept. */(function(){var m={"andrewcunningham-lab.github.io":"sandoval-schedule.firebaseapp.com","sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},h=location.hostname,t=m[h];if(!t)return;var p=location.pathname;if(h==="andrewcunningham-lab.github.io")p=p.replace(/^\/athletics-schedule(?=\/|$)/,"")||"/";location.replace("https://"+t+p+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sandoval Athletics Schedule</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1112,18 +1113,18 @@ render();
 
 // ---- data (Firebase) ----
 // Live vs dev (Andrew, Dec 18): the same files run on both. The address picks the database.
-// Dev = the dev project's own Firebase Hosting site; anything else (github.io) = live.
+// Dev = the dev project's own Firebase Hosting site; anything else = live (sandoval-schedule.firebaseapp.com).
 const IS_DEV=/^sandoval-schedule-dev\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
 const firebaseConfig=IS_DEV?{
   apiKey:"AIzaSyDKG9YwotcrC63y44SLUVmyIyp76My6dlo",
-  authDomain:location.hostname, // sign-in runs on the site's own address on dev (no cross-site cookies)
+  authDomain:"sandoval-schedule-dev.firebaseapp.com", // same address the site runs from (web.app forwards here), so phone sign-in works
   projectId:"sandoval-schedule-dev",
   storageBucket:"sandoval-schedule-dev.firebasestorage.app",
   messagingSenderId:"151380502155",
   appId:"1:151380502155:web:27f9aa49e2700e28b9168e"
 }:{
   apiKey:"AIzaSyDwGvqestPCsgdeud1U7lOAgNyRTAP1P8g",
-  authDomain:"sandoval-schedule.firebaseapp.com",
+  authDomain:"sandoval-schedule.firebaseapp.com", // the site runs from this address too (github.io forwards here)
   projectId:"sandoval-schedule",
   storageBucket:"sandoval-schedule.firebasestorage.app",
   messagingSenderId:"581579377659",
