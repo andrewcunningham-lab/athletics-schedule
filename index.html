@@ -14,7 +14,7 @@
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
 <script src="equipment.js?v=20261130b"></script>
-<script src="forms.js?v=20261219a"></script>
+<script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
 <link rel="stylesheet" href="shell.css?v=20261219a">
@@ -1341,7 +1341,7 @@ function setEditor(user){
 }
 async function loadCoach(user){
   if(!user||!user.email||canEdit||!fdb)return;
-  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; canSeeRefs=true; watchRefs(); $("fmCoachBtn").textContent="Incident reports (view only)"; $("fmCoachBtn").hidden=false; /* Administration tier (Andrew, Dec 19): view-only officials and behavior reports */ if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else if(x.role==="nurse"){ isNurse=true; $("who").textContent="School nurse: "+user.email; $("fmCoachBtn").textContent="Medical reports"; $("fmCoachBtn").hidden=false; } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; $("fmCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
+  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; canSeeRefs=true; watchRefs(); $("fmCoachBtn").textContent="Incident reports (view only)"; $("fmCoachBtn").hidden=false; /* Administration tier (Andrew, Dec 19): view-only officials and all incident reports */ if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else if(x.role==="nurse"){ isNurse=true; $("who").textContent="School nurse: "+user.email; $("fmCoachBtn").textContent="Medical reports"; $("fmCoachBtn").hidden=false; } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; $("fmCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
 }
 if(!window.firebase){
   $("who").textContent="Not connected"; status("This schedule couldn't reach its database. Check the internet connection and reload.");

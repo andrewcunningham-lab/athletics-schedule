@@ -51,7 +51,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("principal reads the officials list", assertSucceeds(getDoc(doc(db, "refs", "r1"))));
     await t("principal can't change officials", assertFails(setDoc(doc(db, "refAssign", "g1"), { slots: [1] })));
     await t("principal reads a behavior report", assertSucceeds(getDoc(doc(db, "reports", "rb"))));
-    await t("principal can't read a medical report", assertFails(getDoc(doc(db, "reports", "rm"))));
+    await t("principal reads a medical report", assertSucceeds(getDoc(doc(db, "reports", "rm"))));
     await t("principal can't mark a report reviewed", assertFails(updateDoc(doc(db, "reports", "rb"), { status: "reviewed" })));
     await t("principal can't edit a game", assertFails(updateDoc(doc(db, "games", "g1"), { time: "1:00 PM" })));
     await t("stranger still can't read officials", assertFails(getDoc(doc(as(OTHER), "refAssign", "g1")))); }
