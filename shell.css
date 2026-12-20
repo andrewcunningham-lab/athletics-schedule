@@ -126,3 +126,43 @@ body.sh-staff.sh-drawer .sh-drawer-col{display:block}
   .sh-drawer-col{position:fixed;inset:0;overflow-y:auto;background:var(--bg);padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px));z-index:39}
 }
 .tg.sel{outline:2px solid var(--ink);background:color-mix(in srgb,var(--homec) 6%,var(--surface))}
+/* ---- Phone schedule, Eden's look (Andrew, Dec 19) ---- */
+.sh-tg{display:none}
+@media (max-width:700px){
+  .bar{padding-top:8px;padding-bottom:8px}
+  .bar h1{font-size:19px}
+  .brand img{width:40px!important}
+  .bar .who{display:none}
+  /* staff: tuck the old toolbar behind one button; Add game stays */
+  body.sh-staff .sh-tg{display:flex;flex:1 1 calc(50% - 4px)}
+  body.sh-staff:not(.sh-tools-open) .tools > :not(.sh-tg):not(#addBtn){display:none!important}
+  body.sh-staff .tools{margin-top:10px}
+  /* month card */
+  .bar{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap!important}
+  .bar h1{font-size:17px!important}
+  .mhead{flex-wrap:nowrap;margin:0 4px 8px}
+  #prevY,#nextY{display:none}
+  .mhead .btn{border:0;background:transparent;font-size:24px;padding:4px 10px;min-height:0}
+  .mhead #todayBtn{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+  .mhead h2{font-family:var(--body);font-weight:800;font-size:20px;text-transform:none}
+  .gridwrap{border:1px solid var(--line)!important;background:var(--surface)!important;border-radius:18px!important;padding:8px 6px}
+  .grid{gap:6px}
+  .dow{background:transparent!important;color:var(--muted)!important;font-family:var(--body);font-weight:800;font-size:11.5px}
+  .day{border:0!important;border-radius:12px;background:var(--bg);min-height:56px;padding:6px 2px}
+  .day.out{background:transparent;opacity:.35}
+  .day .n{color:var(--ink);font-family:var(--body);font-weight:800;font-size:16px}
+  .day.today .n b{background:none;color:inherit;padding:0}
+  .day.sel{background:var(--scarlet)!important;box-shadow:none!important;color:#fff}
+  .day.sel .n{color:#fff}
+  .day.sel .cnt.hal .ha{outline:1.5px solid #fff}
+  .day.today:not(.sel){box-shadow:inset 0 0 0 2px var(--scarlet)}
+  .key{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+  /* day list */
+  .daylist{border:0;background:transparent;padding:0;margin-top:16px}
+  .daylist h3{font-family:var(--body);font-size:18px;font-weight:800;text-transform:none;letter-spacing:0}
+  .daylist .dl-items{background:var(--surface);border:1px solid var(--line);border-radius:16px;gap:0;overflow:hidden}
+  .daylist .ev{border:0!important;border-left:4px solid var(--c)!important;border-radius:0;border-bottom:1px solid var(--line)!important;background:transparent;padding:12px 14px}
+  .daylist .ev:last-child{border-bottom:0!important}
+}
+/* signed out: header link reads "Staff sign in" (Andrew, Dec 19) */
+body.sh-public .bar #authBtn{background:transparent;border:0;color:#fff;text-decoration:underline;font-weight:700;padding:4px 0}

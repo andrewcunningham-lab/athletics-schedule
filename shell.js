@@ -70,6 +70,11 @@
     cta.innerHTML='<span><b>Sign Up to Work a Game</b><small>Gate, book, clock &amp; concessions • Approved worker email</small></span><span class="arr" aria-hidden="true">→</span>';
     cta.addEventListener("click",function(){ var w=$("wkBtn"); if(w)w.click(); });
     if(mh)mh.parentNode.insertBefore(cta,mh);
+    // phone: the old toolbar folds behind one button (Add game stays out)
+    var tb=document.querySelector(".tools");
+    if(tb){ var tg=document.createElement("button"); tg.type="button"; tg.className="btn sh-tg"; tg.textContent="Filters & options";
+      tg.addEventListener("click",function(){ var o=document.body.classList.toggle("sh-tools-open"); tg.textContent=o?"Hide filters & options":"Filters & options"; });
+      tb.insertBefore(tg,tb.firstChild); }
   }
 
   // ---------- role sync (runs after every render) ----------
@@ -81,7 +86,7 @@
     document.body.classList.toggle("sh-public",!staff);
     var cta=$("shCta"); if(cta)cta.hidden=staff;
     var ib=$("shInboxNav"); if(ib)ib.hidden=!isAD();
-    var ab=$("authBtn"); if(ab&&!staff&&ab.textContent==="Sign in")ab.textContent="Staff sign-in";
+    var ab=$("authBtn"); if(ab&&!staff&&ab.textContent==="Sign in")ab.textContent="Staff sign in";
     var role=(staff?"s":"p")+(isAD()?"a":"")+visibleTools().map(function(g){ return g[1].length; }).join(",");
     if(role!==lastRole){
       lastRole=role;
