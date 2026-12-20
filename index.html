@@ -174,7 +174,7 @@ textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px
 .slot .slotcf{font-size:11.5px;font-weight:700;white-space:nowrap}
 .wrow .wcf{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
 .wrow label{flex-direction:row;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
-.wrow.off input[type=text]{opacity:.45}
+.wrow.off input[type=text],.wrow.off select{opacity:.45}
 .wg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .wg .t{font-weight:700}
 .wg .t small{font-weight:400;color:var(--muted)}
@@ -1017,8 +1017,8 @@ let wkTouched=false;
 function drawWork(g){
   wkTouched=!!(g&&Array.isArray(g.pos));
   const pos=g?posFor(g):defaultPos({team:""}); const cur=(g&&su[g.id])||{};
-  if(canEdit)fillWorkerNames();
-  $("wkSlots").innerHTML=POS.map(([k,L])=>`<div class="wrow${k!=="nurse"&&!pos.includes(k)?" off":""}" data-k="${k}"><span class="n">${L}${cur[k]&&cur[k].declined?'<small class="wcf">✗ Can\'t make it</small>':cur[k]&&cur[k].confirmed?'<small class="wcf">✓ Confirmed</small>':""}</span><input type="text" id="wk-${k}" list="workerNames" autocomplete="off" value="${esc((cur[k]&&cur[k].name)||"")}" placeholder="${k==="nurse"?"Assigned by you":"Open"}">${k==="nurse"?"<span></span>":`<label><input type="checkbox" id="wn-${k}"${pos.includes(k)?" checked":""}> Needed</label>`}</div>`).join("");
+  if(canEdit)fillWorkerNames().then(()=>{ POS.forEach(([k])=>{ const el=$("wk-"+k); if(el)el.innerHTML=wkOptions(k,el.value); }); });
+  $("wkSlots").innerHTML=POS.map(([k,L])=>`<div class="wrow${k!=="nurse"&&!pos.includes(k)?" off":""}" data-k="${k}"><span class="n">${L}${cur[k]&&cur[k].declined?'<small class="wcf">✗ Can\'t make it</small>':cur[k]&&cur[k].confirmed?'<small class="wcf">✓ Confirmed</small>':""}</span><select id="wk-${k}" aria-label="${L}">${wkOptions(k,cur[k]&&cur[k].name)}</select>${k==="nurse"?"<span></span>":`<label><input type="checkbox" id="wn-${k}"${pos.includes(k)?" checked":""}> Needed</label>`}</div>`).join("");
   syncWkWrap();
 }
 function syncAllDay(){ const on=$("g-allday").checked; if(on)$("g-time").value=ALLDAY; else if(isAllDay($("g-time").value))$("g-time").value=""; $("g-time").disabled=on; }
@@ -1873,7 +1873,23 @@ $("we-save").onclick=async()=>{
   catch(e){ $("weErr").textContent=denied(e)?"Saving was blocked. Publish the new Firebase rules first.":"Couldn't save. Check your connection."; }
   $("we-save").disabled=false;
 };
-async function fillWorkerNames(){ try{ const y=seasonOf(iso(new Date())); const ss=await suCol().where("date",">=",y+"-07-01").where("date","<=",(y+1)+"-06-30").get(); const n=[...new Set(ss.docs.map(d=>String(d.data().name||"").replace(/\s+/g," ").trim()).filter(Boolean))].sort(); $("workerNames").innerHTML=n.map(x=>`<option value="${esc(x)}">`).join(""); }catch(_){} }
+// Worker spots in the game form pick from approved people only (Andrew, Dec 20): approved workers, plus
+// administrators and the ADs for supervision. A name already on a spot that isn't approved stays, marked.
+let apNames=null;
+async function fillWorkerNames(){ try{
+  const [ap,as,wd,co]=await Promise.all([apCol().get(),fdb.collection("workerAccounts").get(),fdb.collection("workerDirectory").get(),coachCol().get()]);
+  const byUid={}, byEm={}; as.docs.forEach(d=>{ const x=d.data(); byUid[d.id]=x.name||""; if(x.email)byEm[String(x.email).toLowerCase()]=x.name||""; });
+  wd.docs.forEach(d=>{ const x=d.data(); if(x.email&&x.name&&!byEm[String(x.email).toLowerCase()])byEm[String(x.email).toLowerCase()]=x.name; });
+  const n=new Set(); ap.docs.forEach(d=>{ const x=d.data(), nm=x.name||byUid[d.id]||byEm[d.id.toLowerCase()]||(x.email&&byEm[String(x.email).toLowerCase()]); if(nm)n.add(String(nm).replace(/\s+/g," ").trim()); });
+  const adm=new Set(["Andrew Cunningham","Ryan Hargis"]); co.docs.forEach(d=>{ const x=d.data(); if(x.role==="admin"&&x.name)adm.add(String(x.name).trim()); });
+  apNames={workers:[...n].filter(Boolean).sort(),admin:[...adm].sort()};
+}catch(_){ apNames=apNames||{workers:[],admin:[]}; } }
+function wkOptions(k,curName){
+  const L=apNames?(k==="admin"?[...new Set(apNames.admin.concat(apNames.workers))]:apNames.workers):[];
+  const cur=String(curName||"").trim(), has=L.some(x=>x.toLowerCase()===cur.toLowerCase());
+  return `<option value="">${k==="nurse"?"Not assigned":"Open"}</option>`+(cur&&!has?`<option value="${esc(cur)}" selected>${esc(cur)} (not on approved list)</option>`:"")+
+    L.map(x=>`<option value="${esc(x)}"${x.toLowerCase()===cur.toLowerCase()?" selected":""}>${esc(x)}</option>`).join("")+(apNames?"":`<option disabled>Loading approved people…</option>`);
+}
 
 // ---- sign up to work ----
 let wkGames=[], wkSu={};
