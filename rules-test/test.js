@@ -39,5 +39,21 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   // --- practices unchanged
   { const db = as(COACH); await t("coach still adds a practice with no log", assertSucceeds(setDoc(doc(db, "practices", "p1"), { team: "JH Girls Basketball", date: "2026-12-22", start: "15:30", end: "17:00" }))); await t("coach still deletes own practice", assertSucceeds(deleteDoc(doc(db, "practices", "p1")))); }
   { const db = as(OTHER); await t("stranger can't add a game", assertFails(setDoc(doc(db, "games", "g9"), { team: "JH Girls Basketball", ha: "H" }))); }
+  // --- Administration tier (Dec 19): principals view officials and behavior reports, read only
+  { const PR = "principal@sandoval501.org";
+    await env.withSecurityRulesDisabled(async c => { const db = c.firestore();
+      await setDoc(doc(db, "coaches", PR), { teams: [], role: "admin", name: "Principal" });
+      await setDoc(doc(db, "refAssign", "g1"), { slots: [] }); await setDoc(doc(db, "refs", "r1"), { name: "Ref" });
+      await setDoc(doc(db, "reports", "rb"), { kind: "behavior", by: COACH, team: "JH Girls Basketball", status: "open" });
+      await setDoc(doc(db, "reports", "rm"), { kind: "medical", by: COACH, team: "JH Girls Basketball", status: "open" }); });
+    const db = as(PR);
+    await t("principal reads officials assignments", assertSucceeds(getDoc(doc(db, "refAssign", "g1"))));
+    await t("principal reads the officials list", assertSucceeds(getDoc(doc(db, "refs", "r1"))));
+    await t("principal can't change officials", assertFails(setDoc(doc(db, "refAssign", "g1"), { slots: [1] })));
+    await t("principal reads a behavior report", assertSucceeds(getDoc(doc(db, "reports", "rb"))));
+    await t("principal can't read a medical report", assertFails(getDoc(doc(db, "reports", "rm"))));
+    await t("principal can't mark a report reviewed", assertFails(updateDoc(doc(db, "reports", "rb"), { status: "reviewed" })));
+    await t("principal can't edit a game", assertFails(updateDoc(doc(db, "games", "g1"), { time: "1:00 PM" })));
+    await t("stranger still can't read officials", assertFails(getDoc(doc(as(OTHER), "refAssign", "g1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

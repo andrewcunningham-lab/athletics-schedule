@@ -8,6 +8,8 @@ service cloud.firestore {
     function isGameCoachFor(team) { return isCoachFor(team) && get(coachDoc()).data.get('games', false) == true; }
     function isSchoolAdmin() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'admin'; }
     function isNurse() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'nurse'; }
+    // Administration tier (Andrew, Dec 19): principals (role 'admin') view officials and behavior reports, read only.
+    function seesRefsView() { return seesRefs() || isSchoolAdmin(); }
     function isEventEditor() { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('role', '') == 'events'; }
     // Tracker #9 rules part: a coach can only set Home/Away to H or A (an existing odd value may stay as it is).
     function haOk() { return request.resource.data.get('ha', 'H') in ['H', 'A'] || (resource != null && request.resource.data.get('ha', '') == resource.data.get('ha', '')); }
@@ -30,8 +32,8 @@ service cloud.firestore {
     // Games: only the AD deletes (Andrew, Dec 16); coaches' adds/edits must be logged.
     match /games/{id} { allow read: if true; allow create: if isAD() || (isGameCoachFor(request.resource.data.team) && haOk() && logged(id)); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk() && logged(id)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart', 'logId']) && logged(id)); allow delete: if isAD(); }
     match /meta/{id} { allow read: if true; allow write: if isAD(); }
-    match /refs/{id} { allow read: if seesRefs(); allow write: if isAD(); }
-    match /refAssign/{id} { allow read: if seesRefs(); allow write: if isAD(); }
+    match /refs/{id} { allow read: if seesRefsView(); allow write: if isAD(); }
+    match /refAssign/{id} { allow read: if seesRefsView(); allow write: if isAD(); }
     match /schools/{id} { allow read, write: if isAD(); }
     match /mailcfg/{id} { allow read, write: if isAD(); }
     match /confSent/{id} { allow read, write: if isAD(); }
@@ -67,7 +69,7 @@ service cloud.firestore {
     // submitted: only the AD can change the review status, and nobody can delete. Medical reports are also visible to
     // the school nurse (coaches entry with role 'nurse'); behavior reports only to the ADs. The filer always sees his own.
     match /reports/{id} {
-      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (request.auth != null && request.auth.token.email_verified == true && resource.data.by == request.auth.token.email);
+      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (resource.data.kind == 'behavior' && isSchoolAdmin()) || (request.auth != null && request.auth.token.email_verified == true && resource.data.by == request.auth.token.email);
       // Security audit round 2 #2: a new report can't arrive already marked alerted or reviewed.
       allow create: if request.auth != null && request.resource.data.by == request.auth.token.email
         && request.resource.data.kind in ['medical', 'behavior'] && request.resource.data.status == 'open'
@@ -79,7 +81,7 @@ service cloud.firestore {
     // Follow-ups and concussion-protocol step marks: append-only. Each copies its report's kind and filer (owner) so reads
     // can be checked; creation verifies both against the report. Step marks are AD or nurse only.
     match /reportNotes/{id} {
-      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (request.auth != null && request.auth.token.email_verified == true && resource.data.owner == request.auth.token.email);
+      allow read: if isAD() || (resource.data.kind == 'medical' && isNurse()) || (resource.data.kind == 'behavior' && isSchoolAdmin()) || (request.auth != null && request.auth.token.email_verified == true && resource.data.owner == request.auth.token.email);
       allow create: if request.auth != null && request.resource.data.by == request.auth.token.email
         && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
         && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.kind == request.resource.data.kind
