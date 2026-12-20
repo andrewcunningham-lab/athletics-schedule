@@ -17,7 +17,7 @@
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
-<link rel="stylesheet" href="shell.css?v=20261219d">
+<link rel="stylesheet" href="shell.css?v=20261220a">
 <style>
 html,body{margin:0}
 
@@ -2588,7 +2588,7 @@ $("undoBtn").onclick=async()=>{
 };
 // Bridge for the new layout (shell.js, Andrew Dec 19): read-only view of who's signed in plus the helpers it reuses.
 window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb}),
-  openSheet:g=>openSheet(g), render:()=>render(),
+  openSheet:g=>openSheet(g), closeSheet:()=>closeSheet(), render:()=>render(),
   h:{todayIso,iso,sortGames,isEvents,FAC,vs,mins,isAllDay,MN,needsRefs,refLabel,posFor,hasWork,POSL,slotsFor,canGameFor,fmtDate} };
 })();
 </script>
@@ -2612,6 +2612,6 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
     <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
   </form>
 </dialog>
-<script src="shell.js?v=20261219d"></script>
+<script src="shell.js?v=20261220a"></script>
 </body>
 </html>

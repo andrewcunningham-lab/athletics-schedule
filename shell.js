@@ -59,7 +59,7 @@
       NAV.map(function(n){ return '<button class="nv" data-p="'+n[0]+'"'+(n[0]==="inbox"?' id="shInboxNav"':'')+'><i aria-hidden="true">'+n[1]+'</i>'+n[2]+'</button>'; }).join("")+
       '<div class="rail-tools"></div>';
     document.body.appendChild(nav);
-    nav.addEventListener("click",function(e){ var b=e.target.closest(".nv"); if(b)setPanel(b.dataset.p); });
+    nav.addEventListener("click",function(e){ var b=e.target.closest(".nv, .rail-tools [data-tool]"); if(!b)return; if(window.Sched)Sched.closeSheet(); if(b.classList.contains("nv"))setPanel(b.dataset.p); });
     var panels='<section class="sh-panel" id="shToday"></section><section class="sh-panel" id="shTools"></section>'+
       '<section class="sh-panel" id="shInbox"><h2 class="sh-h">AD Inbox</h2><div class="sh-card"><h3>Coming in the next build</h3>'+
       '<p class="sh-muted">The shared ad@ inbox goes here: claim an email, mark it waiting with a come-back date, and link it to a game. Until then, use Gmail as usual.</p></div></section>';
