@@ -1379,6 +1379,11 @@ $("delBtn").addEventListener("click",async()=>{
 });
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
+  // Show that Save was tapped, and surface any error instead of failing silently (Andrew, Dec 20: "I tap save and nothing happens")
+  $("ferr").textContent="Saving…";
+  try{ await saveGameForm(); }catch(err){ console.error(err); $("ferr").textContent="Couldn't save ("+String(err&&err.message||err).slice(0,160)+"). Send Claude a screenshot of this."; $("saveBtn").disabled=false; }
+});
+async function saveGameForm(){
   const g={date:$("g-date").value,time:$("g-time").value.trim(),team:$("g-team").value.trim(),ha:$("g-ha").value,
     facility:$("g-fac").value,opp:$("g-opp").value.trim(),depart:$("g-ha").value==="A"?$("g-depart").value.trim():"",tent:$("g-tent").checked,cancelled:$("g-cancel").checked};
   if(!g.date||!g.team||!g.opp){ $("ferr").textContent="Date, team, and opponent are required."; return; }
@@ -1387,7 +1392,9 @@ $("form").addEventListener("submit",async e=>{
     if(g.ha==="H"&&(pos.length!==def.length||pos.some(k=>!def.includes(k))))g.pos=pos; else if(g.ha!=="H"&&oldG&&Array.isArray(oldG.pos))g.pos=oldG.pos; }
   if(isAllDay(g.time))g.time=ALLDAY;
   if(g.ha==="H"&&!g.cancelled){ // an all-day home game blocks every other home game that date (any venue)
-    let same=[]; try{ same=(await gamesCol().where("date","==",g.date).get()).docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x.id!==editingId&&x.ha==="H"&&!x.cancelled); }catch(e){}
+    let same=[]; try{ const q=gamesCol().where("date","==",g.date).get(), to=new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),8000));
+      same=(await Promise.race([q,to])).docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x.id!==editingId&&x.ha==="H"&&!x.cancelled); }
+    catch(e){ if(String(e&&e.message)==="timeout"){ $("ferr").textContent="Not saved. Couldn't reach the schedule to check that day. Check the connection and tap Save again."; return; } }
     const ad=same.find(x=>isAllDay(x.time));
     if(ad){ $("ferr").textContent="Not saved. "+fmtDate(g.date)+" is blocked all day by "+evTeam(ad.team)+" vs "+ad.opp+". No other home games can be added that day."; return; }
     if(isAllDay(g.time)&&same.length){ $("ferr").textContent="Not saved. An all-day entry blocks every home game that day, and "+fmtDate(g.date)+" already has: "+same.slice(0,4).map(x=>evTeam(x.team)+" vs "+x.opp+" ("+(x.time||"TBA")+")").join("; ")+(same.length>4?"…":"")+"."; return; }
@@ -1422,9 +1429,9 @@ $("form").addEventListener("submit",async e=>{
     if(canEdit)await record((editingId?"edit ":"add ")+g.team+" "+vs(g)+" "+fmtDate(g.date),[{id:ref.id,d:old?clean(old):null}].concat(asgBefore?[asgBefore]:[],suBefore)); toast(editingId?"Game saved":"Game added"); closeSheet();
     if(canEdit&&old&&!old.cancelled&&g.cancelled)offerCancelEmail(ref.id,g); // only when the AD cancels by hand here (Dec 14)
     if(canEdit&&old&&g.ha==="H"&&!g.cancelled&&(old.date!==g.date||(old.time||"")!==(g.time||""))&&window.Texting)Texting.onGameTimeChange(ref.id,{date:old.date,time:old.time||""});
-  }catch(err){ $("ferr").textContent=denied(err)?"You don't have permission to change the schedule.":"Couldn't save. Check your connection and try again."; }
+  }catch(err){ console.error(err); $("ferr").textContent=denied(err)?"You don't have permission to change the schedule.":"Couldn't save ("+String(err&&err.message||err).slice(0,160)+"). Check your connection and try again."; }
   $("saveBtn").disabled=false;
-});
+}
 
 // ---- practices ----
 function pracCol(){ return fdb.collection("practices"); }
