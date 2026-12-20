@@ -17,6 +17,7 @@
 <script src="forms.js?v=20261212a"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
+<link rel="stylesheet" href="shell.css?v=20261219a">
 <style>
 html,body{margin:0}
 
@@ -24,16 +25,16 @@ html,body{margin:0}
 :root{
   --bg:#f6f4f4; --surface:#ffffff; --ink:#171516; --muted:#6c6466; --line:#ddd6d7;
   --scarlet:#c8102e; --scarlet-ink:#ffffff; --black:#121112;
-  --gym:#0067a5; --field:#c46a00; --park:#a2457e; --gsg:#007a5a; --away:#4b4547; --tent:#9a7b12;
+  --gym:#1d4ed8; --field:#c2410c; --park:#8a6d1a; --gsg:#44403c; --away:#4b4547; --tent:#9a7b12;
   --display:"Oswald","Arial Narrow",Impact,sans-serif;
   --body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#121011; --surface:#1c191a; --ink:#f1eded; --muted:#a59c9e; --line:#3a3335;
-  --scarlet:#e3263f; --black:#000; --gym:#56b4e9; --field:#e69f00; --park:#cc79a7; --gsg:#2fbf95; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}}
+  --scarlet:#e3263f; --black:#000; --gym:#7aa7ff; --field:#fb923c; --park:#d4b25a; --gsg:#a8a29e; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#121011; --surface:#1c191a; --ink:#f1eded; --muted:#a59c9e; --line:#3a3335;
-  --scarlet:#e3263f; --black:#000; --gym:#56b4e9; --field:#e69f00; --park:#cc79a7; --gsg:#2fbf95; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}
+  --scarlet:#e3263f; --black:#000; --gym:#7aa7ff; --field:#fb923c; --park:#d4b25a; --gsg:#a8a29e; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
@@ -454,7 +455,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
       <button class="btn" id="next" aria-label="Next month" title="Next month">›</button>
       <button class="btn" id="nextY" aria-label="Forward one year" title="Forward one year">»</button>
       <button class="btn" id="todayBtn">Today</button>
-      <div class="key" id="calKey"><span><i style="background:var(--gym)"></i>HS gym booked</span><span><i style="background:var(--gsg)"></i>GS gym booked</span><span><i style="background:var(--field)"></i>School field booked</span><span><i style="background:var(--park)"></i>Park field booked</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
+      <div class="key" id="calKey"><span><span class="ha H">H</span>Home</span><span><span class="ha A">A</span>Away</span><span>⌖ Venue booked (name shown)</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
     </div>
   <div id="calView">
     <div class="gridwrap"><div class="grid" id="grid"></div></div>
@@ -869,7 +870,8 @@ const ALLDAY="All day", isAllDay=t=>/^all[\s-]*day$/i.test(String(t||"").trim())
 function mins(t){ const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); if(!m)return 9999; let h=+m[1]%12; if(m[3].toUpperCase()==="P")h+=12; return h*60+ +m[2]; }
 function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-mins(b.time))||String(a.team).localeCompare(b.team); }
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
-function colorFor(g){ const f=FAC[g.facility]; return f?"var(--"+f.c+")":g.ha==="A"?"var(--away)":"var(--muted)"; }
+function colorFor(g){ if(isEvents(g.team))return "var(--muted)"; return g.ha==="A"?"var(--awayc)":"var(--homec)"; } // Home blue H / Away orange A (Andrew, Dec 19)
+const haTag=g=>isEvents(g.team)?"":`<span class="ha ${g.ha==="A"?"A":"H"}" aria-label="${g.ha==="A"?"Away":"Home"}">${g.ha==="A"?"A":"H"}</span>`;
 function fmtDate(s){ const d=new Date(s+"T12:00:00"); return DN[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2); }
 function vs(g){ return isEvents(g.team)?g.opp:(g.ha==="A"?"@ ":"vs ")+g.opp; } // an Events entry shows just its name
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2600); }
@@ -893,6 +895,7 @@ const tmin=t=>{ const m=String(t||"").match(/^(\d{1,2}):(\d{2})/); return m?(+m[
 const pLoc=x=>x.facility==="Other"?(x.other||"Other"):(x.facility||"Location not set");
 const sortP=(a,b)=>a.date<b.date?-1:a.date>b.date?1:tmin(a.start)-tmin(b.start)||String(a.team).localeCompare(b.team);
 function render(){
+  if(window.__shAfter)queueMicrotask(window.__shAfter); // new layout re-syncs after each draw (Andrew, Dec 19)
   const P=mode==="practices";
   $("m-games").setAttribute("aria-pressed",!P); $("m-prac").setAttribute("aria-pressed",P);
   $("pGamesWrap").hidden=!(P&&canPractice()); $("addBtn").hidden=!((canEdit||gameTeams.length)&&!P); $("addPBtn").hidden=!(P&&canPractice()); $("addEBtn").hidden=!(P&&(canEdit||canEvents));
@@ -923,7 +926,7 @@ function renderPCal(){
     const gs=(gDay[key]||[]).filter(g=>(fac==="all"||g.facility===fac)&&(!team||g.team===team)).sort(sortGames);
     const es=team?[]:(eDay[key]||[]).filter(x=>fac==="all"||x.facility===fac).sort(sortE);
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${canPractice()?`<button class="add" data-padd="${key}" aria-label="Add practice on ${MN[m]} ${d}">+</button>`:canEvents?`<button class="add" data-eadd="${key}" aria-label="Add event on ${MN[m]} ${d}">+</button>`:""}</div>`+es.map(eChip).join("")+
-      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span><b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
+      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span>${haTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
       ps.map(pChip).join("")+`</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -953,7 +956,7 @@ function renderCal(){
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${(canEdit||gameTeams.length)?`<button class="add" data-add="${key}" aria-label="Add game on ${MN[m]} ${d}">+</button>`:""}</div>`+
       `<div class="fac">${used.map(k=>`<span class="flag ${FAC[k].c}">${FAC[k].l}</span>`).join("")}</div>`+
       evd.map(eChip).join("")+
-      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who"><b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
+      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who">${haTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha!=="A"&&FAC[g.facility]?" · ⌖ "+esc(FAC[g.facility].l):""}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
       `</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -1100,7 +1103,8 @@ function mobileDays(){
   if(!selDay||!cells.some(c=>c.dataset.day===selDay)){ const t=cells.find(c=>c.dataset.day===todayIso); selDay=t?todayIso:(cells.find(c=>c.querySelector(".ev"))||cells[0]).dataset.day; }
   let pick=null;
   cells.forEach(c=>{ const n=c.querySelectorAll(".ev").length; const nb=c.querySelector(".n"); const old=nb.querySelector(".cnt"); if(old)old.remove();
-    if(n)nb.insertAdjacentHTML("beforeend",`<span class="cnt" aria-label="${n} on this day">${n}</span>`);
+    if(n){ const evs=[...c.querySelectorAll(".ev")], hl=evs.slice(0,3).map(e=>{ const h=e.querySelector(".ha"); return h?`<span class="ha ${h.textContent}">${h.textContent}</span>`:`<span class="ha E">•</span>`; }).join("")+(n>3?`<small>+${n-3}</small>`:"");
+      nb.insertAdjacentHTML("beforeend",`<span class="cnt hal" aria-label="${n} on this day">${hl}</span>`); } // H/A letters, not dots (Andrew, Dec 19)
     c.classList.toggle("sel",c.dataset.day===selDay); if(c.dataset.day===selDay)pick=c; });
   const evs=[...pick.querySelectorAll(".fac .flag, .ev")].map(x=>x.outerHTML).join("");
   const add=pick.querySelector("[data-add],[data-padd],[data-eadd]");
@@ -2579,6 +2583,10 @@ $("undoBtn").onclick=async()=>{
   }catch(e){ toast(denied(e)?"You don't have permission to change the schedule.":"Couldn't undo. Try again."); }
   b.disabled=false; renderUndo();
 };
+// Bridge for the new layout (shell.js, Andrew Dec 19): read-only view of who's signed in plus the helpers it reuses.
+window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,games,asg,fdb}),
+  openSheet:g=>openSheet(g), render:()=>render(),
+  h:{todayIso,iso,sortGames,isEvents,FAC,vs,mins,isAllDay,MN,needsRefs,refLabel} };
 })();
 </script>
 
@@ -2601,5 +2609,6 @@ $("undoBtn").onclick=async()=>{
     <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
   </form>
 </dialog>
+<script src="shell.js?v=20261219a"></script>
 </body>
 </html>

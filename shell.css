@@ -1,0 +1,96 @@
+/* New layout (Andrew, Dec 19): Eden's Command Deck design. Phone: Today / Schedule / Inbox / Tools at the bottom.
+   Laptop: the same four on a left rail, with the tools listed under them. Signed-out visitors get the month calendar
+   and one big Sign Up to Work button. Home vs away is told by the letter H or A, never by blue vs purple. */
+:root{--homec:#1d4ed8;--awayc:#c2410c;--slate:#475569;--slatebg:#eef0f3;--chalk:#f7f6f3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--homec:#7aa7ff;--awayc:#fb923c;--slate:#cbd5e1;--slatebg:#2a2e35;--chalk:#121011}}
+:root[data-theme="dark"]{--homec:#7aa7ff;--awayc:#fb923c;--slate:#cbd5e1;--slatebg:#2a2e35;--chalk:#121011}
+
+/* Home / away letter on every game */
+.ha{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;border-radius:4px;font-size:11px;font-weight:800;margin-right:5px;vertical-align:1px;color:#fff;font-family:var(--body)}
+.ha.H{background:var(--homec)} .ha.A{background:var(--awayc)}
+/* Venue badges: one quiet slate style, the name is the label */
+.flag,.flag.gym,.flag.field,.flag.park,.flag.gsg{background:var(--slatebg)!important;color:var(--slate)!important;border:1px solid color-mix(in srgb,var(--slate) 35%,transparent);text-transform:none;letter-spacing:0;font-size:11px}
+.flag::before{content:"⌖ ";font-weight:400}
+
+/* Public: one big button, no clutter */
+.sh-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:var(--scarlet);color:#fff;border:0;border-radius:14px;padding:16px 20px;margin:14px 0 6px;cursor:pointer;font:inherit}
+.sh-cta b{display:block;font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:.01em;line-height:1.1}
+.sh-cta small{display:block;font-size:14px;opacity:.92;margin-top:3px}
+.sh-cta span.arr{font-size:28px;line-height:1}
+body.sh-public .tools{display:none}
+
+/* Panels */
+.sh-panel{display:none;padding:16px 0 10px}
+body[data-sh="today"] #shToday, body[data-sh="tools"] #shTools, body[data-sh="inbox"] #shInbox{display:block}
+body.sh-staff:not([data-sh="schedule"]) .tools, body.sh-staff:not([data-sh="schedule"]) .mhead,
+body.sh-staff:not([data-sh="schedule"]) #calView, body.sh-staff:not([data-sh="schedule"]) #listView{display:none!important}
+body.sh-staff #moreBtn, body.sh-staff #attBtn, body.sh-staff #eqCoachBtn, body.sh-staff #fmCoachBtn,
+body.sh-staff #admBoardsBtn, body.sh-staff #admSpendBtn, body.sh-staff #exportBtn{display:none!important}
+.sh-h{font-family:var(--display);font-weight:600;font-size:24px;margin:0 0 12px}
+.sh-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.sh-card h3{margin:0 0 8px;font-size:15px}
+.sh-muted{color:var(--muted);font-size:13px}
+
+/* Weather */
+.wx-now{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 22px}
+.wx-big{font-family:var(--display);font-size:42px;font-weight:600;line-height:1}
+.wx-wbgt{border:2px solid var(--ink);border-radius:10px;padding:6px 12px}
+.wx-wbgt b{font-family:var(--display);font-size:30px;font-weight:600;line-height:1}
+.wx-wbgt span{display:block;font-size:12px;font-weight:700}
+.wx-hours,.wx-days{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:2px}
+.wx-hours div,.wx-days div{flex:none;min-width:70px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;text-align:center}
+.wx-hours b,.wx-days b{display:block;font-size:15px}
+.wx-note{margin-top:10px;font-size:12.5px;color:var(--muted)}
+
+/* Today's games */
+.tg{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c,var(--muted));border-radius:10px;padding:10px 12px;margin:0 0 8px;cursor:pointer}
+.tg .r1{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.tg .r2{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:4px;font-size:13px;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.pill.shH{background:color-mix(in srgb,var(--homec) 14%,transparent);color:var(--homec)}
+.pill.shA{background:color-mix(in srgb,var(--awayc) 14%,transparent);color:var(--awayc)}
+.pill.ven{background:var(--slatebg);color:var(--slate)}
+.pill.ven::before{content:"⌖ "}
+
+/* Tools */
+.tl-group{margin:0 0 18px}
+.tl-group h3{font-family:var(--display);font-weight:600;font-size:17px;margin:0 0 8px}
+.tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.tl-item{text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.tl-item b{display:block;font-size:14.5px}
+.tl-item small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.tl-item:hover{border-color:var(--scarlet)}
+
+/* Navigation */
+.sh-nav{display:none}
+body.sh-staff .sh-nav{display:flex}
+.sh-nav button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
+@media (max-width:900px){
+  body.sh-staff{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .sh-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around}
+  .sh-nav .nv{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;font-size:12px;font-weight:700;color:var(--muted)}
+  .sh-nav .nv i{font-style:normal;font-size:20px;line-height:1}
+  .sh-nav .nv[aria-current="page"]{color:var(--scarlet)}
+  .sh-nav .rail-tools,.sh-nav .rail-logo{display:none}
+}
+@media (min-width:901px){
+  body.sh-staff{padding-left:252px}
+  .sh-nav{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:40;flex-direction:column;gap:2px;background:var(--black);color:#fff;
+    border-right:4px solid var(--scarlet);padding:18px 12px;overflow-y:auto}
+  .sh-nav .nv{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-weight:700;font-size:15px;text-align:left;color:#e7e2e3}
+  .sh-nav .nv i{font-style:normal;width:22px;text-align:center}
+  .sh-nav .nv:hover{background:#2a2627}
+  .sh-nav .nv[aria-current="page"]{background:var(--scarlet);color:#fff}
+  .sh-nav .rail-tools{margin-top:14px;border-top:1px solid #3a3536;padding-top:12px}
+  .sh-nav .rail-tools h4{margin:10px 12px 4px;font-size:12px;font-weight:700;color:#a8a0a2}
+  .sh-nav .rail-tools button{display:block;width:100%;text-align:left;padding:6px 12px;border-radius:6px;font-size:13.5px;color:#e7e2e3}
+  .sh-nav .rail-tools button:hover{background:#2a2627}
+  .sh-nav .rail-logo{display:flex;align-items:center;gap:10px;padding:0 8px 14px;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+  .sh-nav .rail-logo img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
+}
+/* phone month grid: H / A letters under each date instead of a count */
+.cnt.hal{border:0!important;background:none!important;width:auto!important;height:auto!important;display:inline-flex;gap:2px;align-items:center;padding:0!important}
+.cnt.hal .ha{min-width:14px;height:14px;font-size:9.5px;margin:0;border-radius:3px}
+.ha.E{background:var(--muted)}
+.cnt.hal small{font-size:10px;color:var(--muted)}
