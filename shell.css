@@ -166,3 +166,4 @@ body.sh-staff.sh-drawer .sh-drawer-col{display:block}
 }
 /* signed out: header link reads "Staff sign in" (Andrew, Dec 19) */
 body.sh-public .bar #authBtn{background:transparent;border:0;color:#fff;text-decoration:underline;font-weight:700;padding:4px 0}
+#authBtn{white-space:nowrap}

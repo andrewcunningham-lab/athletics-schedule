@@ -1328,7 +1328,7 @@ function setEditor(user){
   canEdit=!!(user&&user.email&&user.email.toLowerCase()===EDITOR_EMAIL);
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
-  $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
+  $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("chBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
