@@ -64,6 +64,7 @@
       '<section class="sh-panel" id="shInbox"><h2 class="sh-h">AD Inbox</h2><div class="sh-card"><h3>Coming in the next build</h3>'+
       '<p class="sh-muted">The shared ad@ inbox goes here: claim an email, mark it waiting with a come-back date, and link it to a game. Until then, use Gmail as usual.</p></div></section>';
     wrap.insertAdjacentHTML("afterbegin",panels);
+    var dr=document.createElement("aside"); dr.id="shDrawer"; dr.className="sh-drawer-col"; dr.setAttribute("aria-label","Game page"); document.body.appendChild(dr);
     var mh=document.querySelector(".mhead");
     var cta=document.createElement("button"); cta.className="sh-cta"; cta.id="shCta"; cta.type="button";
     cta.innerHTML='<span><b>Sign Up to Work a Game</b><small>Gate, book, clock &amp; concessions • Approved worker email</small></span><span class="arr" aria-hidden="true">→</span>';
@@ -74,6 +75,7 @@
   // ---------- role sync (runs after every render) ----------
   var lastRole="";
   function sync(){
+    if(drawerId)try{ drawDrawer(); }catch(_){}
     var staff=signedIn();
     document.body.classList.toggle("sh-staff",staff);
     document.body.classList.toggle("sh-public",!staff);
@@ -158,9 +160,9 @@
   function loadTodayGames(cb){
     if(tgBusy)return; tgBusy=true;
     try{
-      var h=H(), t0=h.todayIso, d1=new Date(); d1.setDate(d1.getDate()+1); var t1=h.iso(d1);
+      var h=H(), t0=h.todayIso, d1=new Date(); d1.setDate(d1.getDate()+13); var t1=h.iso(d1);
       S().fdb.collection("games").where("date",">=",t0).where("date","<=",t1).get().then(function(s){
-        todayGames=s.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).sort(H().sortGames); tgBusy=false; cb(); })
+        todayGames=s.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).filter(function(x){ return x.date>=t0&&x.date<=t1; }).sort(H().sortGames); tgBusy=false; cb(); })
         .catch(function(){ tgBusy=false; todayGames=todayGames||[]; cb(); });
     }catch(_){ tgBusy=false; todayGames=[]; cb(); }
   }
@@ -173,28 +175,84 @@
     if(g.tent)bits.push('May change');
     try{ if(st.canSeeRefs&&h.needsRefs(g)&&st.asg&&st.asg[g.id]!==undefined)bits.push(escH(h.refLabel(g))); }catch(_){}
     if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var i=hourAt(g.date,h.mins(g.time)); if(i>=0)bits.push('WBGT at start ≈ '+Math.round(wbgtAtIndex(i))+'°F (estimate)'); }
-    return '<button class="tg" data-gid="'+escH(g.id)+'" style="--c:'+(ev?"var(--muted)":ha==="A"?"var(--awayc)":"var(--homec)")+'">'+
+    return '<button class="tg'+(g.id===drawerId?' sel':'')+'" data-gid="'+escH(g.id)+'" style="--c:'+(ev?"var(--muted)":ha==="A"?"var(--awayc)":"var(--homec)")+'">'+
       '<div class="r1"><span>'+(g.cancelled?'CANCELLED • ':'')+escH(g.team)+' <span style="font-weight:400">'+escH(h.vs(g))+'</span></span><span>'+escH(g.time||"TBA")+'</span></div>'+
       '<div class="r2">'+bits.join(" ")+'</div></button>';
   }
   function drawToday(){
     var el=$("shToday"); if(!el)return;
     var h=H(), d=new Date(), title=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]+", "+h.MN[d.getMonth()]+" "+d.getDate();
-    var t0=h.todayIso, gt=(todayGames||[]).filter(function(g){ return g.date===t0; }), gm=(todayGames||[]).filter(function(g){ return g.date!==t0; });
-    var list=todayGames==null?'<p class="sh-muted">Loading games…</p>':
-      (gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
+    var t0=h.todayIso, d1=new Date(); d1.setDate(d1.getDate()+1); var t1=h.iso(d1), all=todayGames||[];
+    var gt=all.filter(function(g){ return g.date===t0; }), gm=all.filter(function(g){ return g.date===t1; });
+    var list;
+    if(todayGames==null)list='<p class="sh-muted">Loading games…</p>';
+    else if(wide()){ // laptop Command Deck: the next two weeks, grouped by day
+      var days={}; all.forEach(function(g){ (days[g.date]=days[g.date]||[]).push(g); });
+      list=Object.keys(days).sort().map(function(dt){ return '<h3 class="deck-day">'+(dt===t0?"Today":dt===t1?"Tomorrow":escH(h.fmtDate(dt)))+'</h3>'+days[dt].map(gameCard).join(""); }).join("")||'<p class="sh-muted">No games in the next two weeks.</p>';
+    } else list=(gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
-    el.innerHTML='<h2 class="sh-h">Today • '+escH(title)+'</h2>'+wxHtml()+'<div class="sh-card"><h3>Games today</h3>'+list+'</div>';
+    el.innerHTML='<h2 class="sh-h">Today • '+escH(title)+'</h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
+    if(wide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
     if(todayGames==null)loadTodayGames(drawToday);
     if(!wx)loadWx(drawToday);
   }
   document.addEventListener("click",function(e){
     var b=e.target.closest(".tg[data-gid]"); if(!b)return;
     var g=(S().games||[]).find(function(x){ return x.id===b.dataset.gid; })||(todayGames||[]).find(function(x){ return x.id===b.dataset.gid; });
-    if(g&&window.Sched)Sched.openSheet(g);
+    if(g)openDrawer(g);
   });
   document.addEventListener("visibilitychange",function(){ if(!document.hidden&&document.body.dataset.sh==="today"){ todayGames=null; wxAt=0; drawToday(); } });
 
+
+  // ---------- One Game, One Place (laptop: right column; phone: full page) ----------
+  var drawerId=null, drawerGame=null;
+  function wide(){ return window.matchMedia("(min-width:1200px)").matches; }
+  function canEditGame(g){ var st=S(), h=H(); return !!st.canEdit||!!(st.gameTeams&&st.gameTeams.length&&h.canGameFor&&h.canGameFor(g.team)); }
+  function pillSt(kind,txt){ return '<span class="dpill '+kind+'">'+(kind==="ok"?"✓ ":kind==="need"?"! ":"")+escH(txt)+'</span>'; }
+  function openDrawer(g,quiet){
+    drawerId=g.id; drawerGame=g;
+    var el=$("shDrawer"); if(!el)return;
+    document.body.classList.add("sh-drawer");
+    drawDrawer(); if(!quiet&&!wide())window.scrollTo(0,0);
+    document.querySelectorAll(".tg[data-gid]").forEach(function(b){ b.classList.toggle("sel",b.dataset.gid===g.id); });
+    var st=S();
+    // fetch what this month's watchers may not have loaded (games outside the month on screen)
+    if(st.fdb&&!(st.su&&st.su[g.id])) st.fdb.collection("signups").where("gameId","==",g.id).get().then(function(sn){ var m={}; sn.docs.forEach(function(d){ var x=d.data(); m[x.slot]=x; }); drawerExtra.su[g.id]=m; if(drawerId===g.id)drawDrawer(); }).catch(function(){});
+    if(st.fdb&&st.canSeeRefs&&!(st.asg&&st.asg[g.id])) st.fdb.collection("refAssign").doc(g.id).get().then(function(d){ drawerExtra.asg[g.id]=d.exists?d.data():{slots:[]}; if(drawerId===g.id)drawDrawer(); }).catch(function(){});
+    if(st.fdb&&st.canEdit&&g.ha==="H"===false||st.fdb&&st.canEdit) st.fdb.collection("confSent").doc(g.id).get().then(function(d){ drawerExtra.cf[g.id]=d.exists?d.data():null; if(drawerId===g.id)drawDrawer(); }).catch(function(){ drawerExtra.cf[g.id]="?"; });
+  }
+  var drawerExtra={su:{},asg:{},cf:{}};
+  function closeDrawer(){ drawerId=null; drawerGame=null; document.body.classList.remove("sh-drawer"); var el=$("shDrawer"); if(el)el.innerHTML=""; }
+  function drawDrawer(){
+    var el=$("shDrawer"), g=drawerGame; if(!el||!g)return;
+    var h=H(), st=S(), FAC=h.FAC, ev=h.isEvents(g.team), home=g.ha!=="A";
+    var fresh=(st.games||[]).find(function(x){ return x.id===g.id; }); if(fresh){ g=fresh; drawerGame=fresh; }
+    var ven=home&&!ev?(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set"):"";
+    var head='<div class="dhead"><div class="deyebrow">One game, one place</div><h2>'+(g.cancelled?"CANCELLED • ":"")+escH(g.team)+' '+escH(h.vs(g))+'</h2>'+
+      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div></div>';
+    var cards=[];
+    if(st.canEdit&&!ev){ var c=drawerExtra.cf[g.id];
+      var cs=c===undefined?pillSt("wait","Checking…"):c==="?"?pillSt("wait","Couldn't check"):!c?pillSt("need","Not sent"):c.status==="confirmed"?pillSt("ok","Confirmed"):c.status==="sent"?pillSt("wait","Sent, waiting"):pillSt("wait",String(c.status||"Sent"));
+      cards.push('<div class="dcard"><div class="dt"><b>✉ Confirmation email</b>'+cs+'</div>'+(c&&c.to?'<div class="sh-muted">To '+escH(c.to)+'</div>':'')+'<button class="dlink" data-tool="cfBtn">Open Game confirmations</button></div>'); }
+    if(st.canSeeRefs&&h.needsRefs(g)){ var a=(st.asg&&st.asg[g.id])||drawerExtra.asg[g.id], n=h.slotsFor(g), sl=(a&&a.slots)||[];
+      var rows=""; for(var i=0;i<n;i++){ var x=sl[i]; rows+='<div class="drow"><span>'+(x&&x.name?'<b>'+escH(x.name)+'</b>':'<span class="sh-muted">Open slot</span>')+'</span>'+(x&&x.name?(x.confirmed?pillSt("ok","Confirmed"):pillSt("need","Needs confirm")):pillSt("need","Open"))+'</div>'; }
+      cards.push('<div class="dcard"><div class="dt"><b>Officials & crew</b>'+(a?"":pillSt("wait","Loading…"))+'</div>'+rows+(st.canEdit?'<button class="dlink" data-tool="refBtn">Open Officials</button>':'')+'</div>'); }
+    if(!home&&!ev) cards.push('<div class="dcard"><div class="dt"><b>Bus departure</b>'+(g.depart?pillSt("ok",g.depart):pillSt("need","Not set"))+'</div></div>');
+    if(h.hasWork(g)){ var m=(st.su&&st.su[g.id])||drawerExtra.su[g.id]||{}, ps=h.posFor(g).concat(m.nurse?["nurse"]:[]), open=0;
+      var cells=ps.map(function(k){ var w=m[k], nm=w&&String(w.name||"").trim(); if(!nm)open++; return '<div class="wcell'+(nm?"":" open")+'"><small>'+escH(h.POSL[k]||k)+'</small><b>'+(nm?escH(nm):"Open")+'</b></div>'; }).join("");
+      cards.push('<div class="dcard"><div class="dt"><b>Game workers</b>'+(open?pillSt("need",open+" open"):pillSt("ok","All filled"))+'</div><div class="wgrid">'+cells+'</div></div>'); }
+    if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var wi=hourAt(g.date,h.mins(g.time)); if(wi>=0)cards.push('<div class="dcard"><div class="dt"><b>Heat at start time</b><span class="dpill wait">WBGT ≈ '+Math.round(wbgtAtIndex(wi))+'°F</span></div><div class="sh-muted">Estimate from the forecast. Take the on-site reading.</div></div>'); }
+    el.innerHTML=head+cards.join("")+'<div class="dact">'+(canEditGame(g)?'<button class="btn primary" id="shEdit">Edit game</button>':'<button class="btn" id="shEdit">Game details</button>')+'<button class="btn" id="shClose">Close</button></div>';
+    $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
+    $("shClose").onclick=closeDrawer;
+  }
+  // Calendar and list clicks on a game open this page instead of the old form (staff only)
+  document.addEventListener("click",function(e){
+    if(!signedIn())return;
+    var c=e.target.closest(".ev[data-id], tr[data-id]"); if(!c||e.target.closest("#shDrawer"))return;
+    var g=(S().games||[]).find(function(x){ return x.id===c.dataset.id; }); if(!g)return;
+    e.stopPropagation(); e.preventDefault(); openDrawer(g);
+  },true);
   // ---------- hook in ----------
   function start(){
     build();
