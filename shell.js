@@ -168,7 +168,7 @@
     var h=H(), st=S(), FAC=h.FAC, ha=g.ha==="A"?"A":"H", ev=h.isEvents(g.team);
     var bits=[];
     if(!ev)bits.push('<span class="pill sh'+ha+'">'+(ha==="H"?"H • Home":"A • Away")+'</span>');
-    if(g.facility&&FAC[g.facility])bits.push('<span class="pill ven">'+escH(FAC[g.facility].l)+'</span>');
+    if(ha==="H"&&!ev)bits.push('<span class="pill ven">'+escH(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")+'</span>');
     if(ha==="A"&&g.depart)bits.push('Bus departs '+escH(g.depart));
     if(g.tent)bits.push('May change');
     try{ if(st.canSeeRefs&&h.needsRefs(g)&&st.asg&&st.asg[g.id]!==undefined)bits.push(escH(h.refLabel(g))); }catch(_){}

@@ -17,7 +17,7 @@
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
-<link rel="stylesheet" href="shell.css?v=20261219a">
+<link rel="stylesheet" href="shell.css?v=20261219b">
 <style>
 html,body{margin:0}
 
@@ -872,6 +872,8 @@ function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-m
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
 function colorFor(g){ if(isEvents(g.team))return "var(--muted)"; return g.ha==="A"?"var(--awayc)":"var(--homec)"; } // Home blue H / Away orange A (Andrew, Dec 19)
 const haTag=g=>isEvents(g.team)?"":`<span class="ha ${g.ha==="A"?"A":"H"}" aria-label="${g.ha==="A"?"Away":"Home"}">${g.ha==="A"?"A":"H"}</span>`;
+// Home games lead with their venue, right after the H (Andrew, Dec 19)
+const venTag=g=>g.ha==="A"||isEvents(g.team)?"":`<span class="ven">⌖ ${esc(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")}</span>`;
 function fmtDate(s){ const d=new Date(s+"T12:00:00"); return DN[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2); }
 function vs(g){ return isEvents(g.team)?g.opp:(g.ha==="A"?"@ ":"vs ")+g.opp; } // an Events entry shows just its name
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2600); }
@@ -926,7 +928,7 @@ function renderPCal(){
     const gs=(gDay[key]||[]).filter(g=>(fac==="all"||g.facility===fac)&&(!team||g.team===team)).sort(sortGames);
     const es=team?[]:(eDay[key]||[]).filter(x=>fac==="all"||x.facility===fac).sort(sortE);
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${canPractice()?`<button class="add" data-padd="${key}" aria-label="Add practice on ${MN[m]} ${d}">+</button>`:canEvents?`<button class="add" data-eadd="${key}" aria-label="Add event on ${MN[m]} ${d}">+</button>`:""}</div>`+es.map(eChip).join("")+
-      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span>${haTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
+      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span>${haTag(g)}${venTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
       ps.map(pChip).join("")+`</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -956,7 +958,7 @@ function renderCal(){
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${(canEdit||gameTeams.length)?`<button class="add" data-add="${key}" aria-label="Add game on ${MN[m]} ${d}">+</button>`:""}</div>`+
       `<div class="fac">${used.map(k=>`<span class="flag ${FAC[k].c}">${FAC[k].l}</span>`).join("")}</div>`+
       evd.map(eChip).join("")+
-      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who">${haTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha!=="A"&&FAC[g.facility]?" · ⌖ "+esc(FAC[g.facility].l):""}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
+      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who">${haTag(g)}${venTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
       `</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -2610,6 +2612,6 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
     <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
   </form>
 </dialog>
-<script src="shell.js?v=20261219a"></script>
+<script src="shell.js?v=20261219b"></script>
 </body>
 </html>

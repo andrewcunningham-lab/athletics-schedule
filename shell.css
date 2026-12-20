@@ -94,3 +94,4 @@ body.sh-staff .sh-nav{display:flex}
 .cnt.hal .ha{min-width:14px;height:14px;font-size:9.5px;margin:0;border-radius:3px}
 .ha.E{background:var(--muted)}
 .cnt.hal small{font-size:10px;color:var(--muted)}
+.ev .ven{display:inline-block;background:var(--slatebg);color:var(--slate);border:1px solid color-mix(in srgb,var(--slate) 35%,transparent);border-radius:4px;font-size:11px;font-weight:700;padding:0 5px;margin-right:5px;vertical-align:1px}
