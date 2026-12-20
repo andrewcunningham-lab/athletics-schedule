@@ -474,7 +474,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 <div class="scrim" id="scrim" hidden></div>
 <aside class="sheet" id="sheet" hidden aria-labelledby="sheetTitle" role="dialog">
   <h3 id="sheetTitle">Game</h3>
-  <form class="form" id="form" autocomplete="off" hidden>
+  <form class="form" id="form" autocomplete="off" novalidate hidden>
     <div class="two">
       <label><span class="lbl">Date</span><input type="date" id="g-date" required></label>
       <label><span class="lbl">Time</span><input type="text" id="g-time" placeholder="6:00 PM or TBA"><span class="chk" style="margin-top:6px"><input type="checkbox" id="g-allday"> All day</span></label>
@@ -1377,6 +1377,8 @@ $("delBtn").addEventListener("click",async()=>{
   if(!canEdit){ $("ferr").textContent="Only the AD can delete a game. Check Cancelled instead, or ask the AD."; return; }
   try{ const old=games.find(x=>x.id===editingId); await logOnly("games",editingId,"delete",old,null); const oa=asg[editingId]?JSON.parse(JSON.stringify(asg[editingId])):null; await gamesCol().doc(editingId).delete(); if(oa)await asgCol().doc(editingId).delete(); const os=su[editingId]||{}; const sb=Object.keys(os).map(k=>({col:"signups",id:editingId+"_"+k,d:JSON.parse(JSON.stringify(os[k]))})); if(sb.length){ const bt=fdb.batch(); sb.forEach(x=>bt.delete(suCol().doc(x.id))); await bt.commit(); } if(old)await record("delete "+old.team+" "+vs(old)+" "+fmtDate(old.date),[{id:editingId,d:clean(old)}].concat(oa?[{col:"refAssign",id:editingId,d:oa}]:[],sb)); toast("Game deleted"); closeSheet(); }catch(e){ $("ferr").textContent="Couldn't delete. Check your connection and try again."; }
 });
+// Phones: the form's own checks run instead of the browser's, which can block Save silently on iPhone (Andrew, Dec 20)
+$("saveBtn").addEventListener("pointerdown",()=>{ const a=document.activeElement; if(a&&a!==$("saveBtn")&&a.blur)a.blur(); });
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
   // Show that Save was tapped, and surface any error instead of failing silently (Andrew, Dec 20: "I tap save and nothing happens")
