@@ -122,20 +122,15 @@
     var tst=date.getUTCHours()*60+date.getUTCMinutes()+eq+4*LON, ha=(tst/4-180)*Math.PI/180, lat=LAT*Math.PI/180;
     return Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(ha);
   }
-  // Outdoor WBGT estimate: 0.7 x natural wet bulb + 0.2 x globe + 0.1 x air. Globe temperature from sun, wind and
-  // humidity (Dimiceli et al. 2011). Inputs: air F, humidity %, wind m/s at 10 m, sunlight W/m2 (total, direct, diffuse).
-  function wbgtF(tF,rh,wind10,sw,dir,dif,date){
-    var ta=fToC(tF), tw=wetBulb(ta,rh), TaK=ta+273.15, sigma=5.67e-8;
-    var ws=Math.max(0.5,(wind10||0)*0.75), cz=cosZenith(date), tg=ta;
-    if(sw>1&&cz>0.02){
-      var czc=Math.max(cz,0.1), fdb=Math.min(1,Math.max(0,(dir||0)/sw)), fdif=Math.min(1,Math.max(0,(dif||0)/sw));
-      var ea=(rh/100)*6.112*Math.exp(17.67*ta/(ta+243.5)), epsA=0.575*Math.pow(ea,1/7);
-      var B=sw*(fdb/(4*sigma*czc)+1.2/sigma*fdif)+epsA*Math.pow(TaK,4), C=0.315*Math.pow(ws,0.58)/5.3865e-8;
-      tg=(B+C*TaK+7680000)/(C+256000)-273.15;
-      // natural wet bulb runs a little above the shaded one in sun
-      tw=tw+Math.min(2,Math.max(0,(tg-ta)*0.1));
-    }
-    return cToF(0.7*tw+0.2*tg+0.1*ta);
+  // Outdoor WBGT estimate (fixed Dec 21: the earlier globe-temperature math blew up to 300+ degrees).
+  // Ono & Tonouchi (2014), the formula Japan's Ministry of the Environment uses for its heat index:
+  // WBGT(C) = 0.735 Ta + 0.0374 RH + 0.00292 Ta*RH + 7.619 SR - 4.557 SR^2 - 0.0572 WS - 4.064
+  // Ta air C, RH %, SR sunlight in kW/m2, WS wind m/s. Inputs: air F, humidity %, wind m/s at 10 m, sunlight W/m2.
+  function wbgtF(tF,rh,wind10,sw){
+    var ta=fToC(tF), sr=Math.min(1.2,Math.max(0,(sw||0)/1000)), ws=Math.max(0,wind10||0), h=Math.max(0,Math.min(100,rh||0));
+    var w=0.735*ta+0.0374*h+0.00292*ta*h+7.619*sr-4.557*sr*sr-0.0572*ws-4.064;
+    w=Math.min(w,ta+8); // guard against bad inputs: never more than 8 C above the air temperature
+    return cToF(w);
   }
   function loadWx(cb){
     if(wx&&Date.now()-wxAt<20*60e3){ cb(); return; }
