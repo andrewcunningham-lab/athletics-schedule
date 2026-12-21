@@ -17,7 +17,7 @@
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
-<link rel="stylesheet" href="shell.css?v=20261221b">
+<link rel="stylesheet" href="shell.css?v=20261221c">
 <style>
 html,body{margin:0}
 
@@ -1105,7 +1105,7 @@ function mobileDays(){
   if(!selDay||!cells.some(c=>c.dataset.day===selDay)){ const t=cells.find(c=>c.dataset.day===todayIso); selDay=t?todayIso:(cells.find(c=>c.querySelector(".ev"))||cells[0]).dataset.day; }
   let pick=null;
   cells.forEach(c=>{ const n=c.querySelectorAll(".ev").length; const nb=c.querySelector(".n"); const old=nb.querySelector(".cnt"); if(old)old.remove();
-    if(n){ const evs=[...c.querySelectorAll(".ev")], hl=evs.slice(0,3).map(e=>{ const h=e.querySelector(".ha"); return h?`<span class="ha ${h.textContent}">${h.textContent}</span>`:e.classList.contains("pr")?`<span class="ha P">P</span>`:`<span class="ha E">•</span>`; }).join("")+(n>3?`<small>+${n-3}</small>`:"");
+    if(n){ const evs=[...c.querySelectorAll(".ev")], hl=evs.slice(0,3).map(e=>{ const h=e.querySelector(".ha"); return h?`<span class="ha ${h.textContent}">${h.textContent}</span>`:(e.querySelector(".tag")||{}).textContent==="PRACTICE"?`<span class="ha P">P</span>`:`<span class="ha E">•</span>`; }).join("")+(n>3?`<small>+${n-3}</small>`:"");
       nb.insertAdjacentHTML("beforeend",`<span class="cnt hal" aria-label="${n} on this day">${hl}</span>`); } // H/A letters, not dots (Andrew, Dec 19)
     c.classList.toggle("sel",c.dataset.day===selDay); if(c.dataset.day===selDay)pick=c; });
   const evs=[...pick.querySelectorAll(".fac .flag, .ev")].map(x=>x.outerHTML).join("");
