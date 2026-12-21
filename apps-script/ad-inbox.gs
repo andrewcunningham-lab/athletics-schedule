@@ -8,7 +8,7 @@
  * Setup (one time), signed in as ad@sandoval501.org:
  *  1. script.google.com -> New project. Name it "Sandoval AD inbox sync".
  *  2. Replace Code.gs with this file. Project Settings -> "Show appsscript.json", replace it with ad-inbox.appsscript.json.
- * *  3. ad@sandoval501.org needs Editor access to both Firebase projects in PROJECTS (sandoval-schedule-dev and sandoval-schedule).
+ *  3. ad@sandoval501.org needs Editor access to both Firebase projects in PROJECTS (sandoval-schedule-dev and sandoval-schedule).
  *  4. Pick "setup" and click Run. Approve the permissions. This creates the 5-minute timer.
  *  5. Optional check: pick "preview" and click Run, then read the Execution log (writes nothing).
  */
