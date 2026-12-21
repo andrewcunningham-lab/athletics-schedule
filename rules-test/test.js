@@ -63,5 +63,15 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     }
     await t("ad@ still edits a game", assertSucceeds(updateDoc(doc(as(AD), "games", "pg1"), { time: "6:30 PM" })));
     await t("a look-alike address can't edit", assertFails(updateDoc(doc(as("andrew.cunningham@sandoval501.org.evil.com"), "games", "pg1"), { time: "1:00 PM" }))); }
+  // --- AD inbox (Dec 21)
+  { await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "inboxMail", "t1"), { subject: "Volleyball 9/1", fromEmail: "x@salem.org", inInbox: true }); });
+    const A = as("ryan.hargis@sandoval501.org");
+    await t("AD reads the inbox", assertSucceeds(getDoc(doc(A, "inboxMail", "t1"))));
+    await t("AD claims an email", assertSucceeds(updateDoc(doc(A, "inboxMail", "t1"), { claimedBy: "ryan.hargis@sandoval501.org", claimedAt: 1 })));
+    await t("AD can't change the email itself", assertFails(updateDoc(doc(A, "inboxMail", "t1"), { subject: "changed" })));
+    await t("AD can't create inbox items", assertFails(setDoc(doc(A, "inboxMail", "t2"), { subject: "fake" })));
+    await t("AD can't delete inbox items", assertFails(deleteDoc(doc(A, "inboxMail", "t1"))));
+    await t("coach can't read the inbox", assertFails(getDoc(doc(as(COACH), "inboxMail", "t1"))));
+    await t("principal can't read the inbox", assertFails(getDoc(doc(as("principal@sandoval501.org"), "inboxMail", "t1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

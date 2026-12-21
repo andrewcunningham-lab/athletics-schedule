@@ -44,6 +44,7 @@
     try{ localStorage.setItem(PANEL_KEY,p); }catch(_){}
     if(p==="today")drawToday();
     if(p==="tools")drawTools();
+    if(p==="inbox")drawInbox();
     if(p==="schedule"&&window.Sched)Sched.render();
     window.scrollTo(0,0);
   }
@@ -61,8 +62,7 @@
     document.body.appendChild(nav);
     nav.addEventListener("click",function(e){ var b=e.target.closest(".nv, .rail-tools [data-tool]"); if(!b)return; if(window.Sched)Sched.closeSheet(); if(b.classList.contains("nv"))setPanel(b.dataset.p); });
     var panels='<section class="sh-panel" id="shToday"></section><section class="sh-panel" id="shTools"></section>'+
-      '<section class="sh-panel" id="shInbox"><h2 class="sh-h">AD Inbox</h2><div class="sh-card"><h3>Coming in the next build</h3>'+
-      '<p class="sh-muted">The shared ad@ inbox goes here: claim an email, mark it waiting with a come-back date, and link it to a game. Until then, use Gmail as usual.</p></div></section>';
+      '<section class="sh-panel" id="shInbox"></section>';
     wrap.insertAdjacentHTML("afterbegin",panels);
     var dr=document.createElement("aside"); dr.id="shDrawer"; dr.className="sh-drawer-col"; dr.setAttribute("aria-label","Game page"); document.body.appendChild(dr);
     var mh=document.querySelector(".mhead");
@@ -94,7 +94,7 @@
     var cta=$("shCta"); if(cta)cta.hidden=staff;
     var psw=$("shPubSwitch"); if(psw)psw.hidden=staff; syncPubSwitch();
     if(!staff)try{ drawNext(); }catch(_){}
-    var ib=$("shInboxNav"); if(ib)ib.hidden=!isAD();
+    var ib=$("shInboxNav"); if(ib)ib.hidden=!isAD(); if(isAD())watchInbox();
     var ab=$("authBtn"); if(ab&&!staff&&ab.textContent==="Sign in")ab.textContent="Staff sign in";
     var role=(staff?"s":"p")+(isAD()?"a":"")+visibleTools().map(function(g){ return g[1].length; }).join(",");
     if(role!==lastRole){
@@ -317,6 +317,103 @@
     el.innerHTML='<div class="sh-next"><div class="deyebrow">Next up</div><h2>'+escH(g.team)+' '+escH(h.vs(g))+'</h2><div>'+escH(g.date===t0?"Today":h.fmtDate(g.date))+' • '+escH(g.time||"TBA")+(ven(g)?' • '+escH(ven(g)):'')+(g.ha==="A"&&g.depart?' • Bus '+escH(g.depart):'')+'</div></div>'+
       (up.length>1?'<div class="sh-card"><h3>Coming up</h3>'+up.slice(1).map(function(x){ var ha=x.ha==="A"?"A":"H"; return '<div class="sh-up" style="--c:'+(ha==="A"?"var(--awayc)":"var(--homec)")+'"><div><span class="ha '+ha+'">'+ha+'</span>'+(ven(x)?'<span class="ven">⌖ '+escH(ven(x))+'</span>':'')+'<b>'+escH(x.team)+'</b></div><div class="sh-muted">'+escH(h.vs(x))+' • '+escH(h.fmtDate(x.date))+', '+escH(x.time||"TBA")+'</div></div>'; }).join("")+'</div>':'');
   }
+
+  // ---------- AD Inbox (Andrew, Dec 21) ----------
+  // The ad@ inbox sync script copies a summary of each inbox thread into inboxMail every 5 minutes.
+  // Here the ADs claim, mark waiting, link a game, leave a note, and mark done. The email itself stays in Gmail.
+  var NAMES={"ad@sandoval501.org":"AD account","andrew.cunningham@sandoval501.org":"Andrew","ryan.hargis@sandoval501.org":"Ryan"};
+  var inbox=null, inboxErr="", inboxUnsub=null, inboxTab="unclaimed", inboxOpen=null;
+  function meEmail(){ var m=S().me; return m&&m.email?String(m.email).toLowerCase():""; }
+  function nm(e){ return NAMES[e]||e; }
+  function todayStr(){ return H().todayIso; }
+  function waiting(x){ return !!(x.waitUntil&&x.waitUntil>todayStr()&&!x.doneAt); }
+  function inTab(x,t){ var me=meEmail();
+    if(t==="all")return true; if(x.doneAt)return false;
+    if(t==="waiting")return waiting(x);
+    if(t==="mine")return x.claimedBy===me&&!waiting(x);
+    return !x.claimedBy&&!waiting(x); }
+  function watchInbox(){
+    if(inboxUnsub||!isAD()||!S().fdb)return;
+    inboxUnsub=S().fdb.collection("inboxMail").where("inInbox","==",true).onSnapshot(function(sn){
+      inbox=sn.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+      inboxErr=""; badge(); if(document.body.dataset.sh==="inbox")drawInbox();
+    },function(err){ inboxErr=String(err&&err.message||err); inbox=inbox||[]; if(document.body.dataset.sh==="inbox")drawInbox(); });
+  }
+  function badge(){ var b=$("shInboxNav"); if(!b||!inbox)return; var n=inbox.filter(function(x){ return inTab(x,"unclaimed"); }).length;
+    var l=b.querySelector(".nv-count"); if(!l){ l=document.createElement("span"); l.className="nv-count"; b.appendChild(l); } l.textContent=n?String(n):""; l.hidden=!n; }
+  function when(iso){ var d=new Date(iso); if(isNaN(d))return ""; var now=new Date(), same=d.toDateString()===now.toDateString();
+    var y=new Date(now); y.setDate(y.getDate()-1);
+    if(same)return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); if(d.toDateString()===y.toDateString())return "Yesterday";
+    return (d.getMonth()+1)+"/"+d.getDate(); }
+  function gmailLink(id){ return "https://mail.google.com/mail/u/ad@sandoval501.org/#inbox/"+encodeURIComponent(id); }
+  function upd(id,data){ var st=S(); if(!st.fdb)return Promise.reject(new Error("Not signed in"));
+    return st.fdb.collection("inboxMail").doc(id).update(data).catch(function(e){ alert("Couldn't save that ("+(e&&e.message||e)+")."); }); }
+  function gameOptions(cur){
+    var h=H(), seen={}, list=[].concat(todayGames||[],S().games||[]).filter(function(g){ if(seen[g.id])return false; seen[g.id]=1; return g.date>=todayStr(); }).sort(h.sortGames).slice(0,60);
+    return '<option value="">No game linked</option>'+list.map(function(g){ return '<option value="'+escH(g.id)+'"'+(g.id===cur?" selected":"")+'>'+escH(g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date))+'</option>'; }).join("");
+  }
+  function findGame(id){ return (S().games||[]).find(function(g){ return g.id===id; })||(todayGames||[]).find(function(g){ return g.id===id; }); }
+  function drawInbox(){
+    var el=$("shInbox"); if(!el)return;
+    if(!isAD()){ el.innerHTML=""; return; }
+    watchInbox(); if(todayGames==null)loadTodayGames(function(){ if(document.body.dataset.sh==="inbox")drawInbox(); });
+    var me=meEmail(), all=inbox||[];
+    var tabs=[["unclaimed","Unclaimed"],["mine","Mine"],["waiting","Waiting"],["all","All"]].map(function(t){
+      var n=t[0]==="all"?0:all.filter(function(x){ return inTab(x,t[0]); }).length;
+      return '<button type="button" data-itab="'+t[0]+'" aria-pressed="'+(inboxTab===t[0])+'">'+t[1]+(n?' <span>'+n+'</span>':'')+'</button>'; }).join("");
+    var rows=all.filter(function(x){ return inTab(x,inboxTab); });
+    var list=inbox==null?'<p class="sh-muted" style="padding:14px">Loading the inbox…</p>':
+      inboxErr?'<p class="sh-muted" style="padding:14px">The inbox couldn\'t load ('+escH(inboxErr)+').</p>':
+      !all.length?'<p class="sh-muted" style="padding:14px">Nothing here yet. Emails show up within 5 minutes once the ad@ inbox sync is turned on.</p>':
+      !rows.length?'<p class="sh-muted" style="padding:14px">'+({unclaimed:"Nothing unclaimed. Nice.",mine:"Nothing claimed by you.",waiting:"Nothing waiting.",all:"Empty."})[inboxTab]+'</p>':
+      rows.map(function(x){ return row(x,me); }).join("");
+    el.innerHTML='<div class="ib-head"><h2 class="sh-h">AD Inbox</h2><span class="sh-muted">ad@sandoval501.org</span></div><div class="ib-tabs" role="group" aria-label="Inbox view">'+tabs+'</div><div class="ib-list">'+list+'</div>';
+  }
+  function row(x,me){
+    var open=inboxOpen===x.id, opened=(x.openedBy||[]).filter(function(e){ return e!==me; }).map(nm);
+    var pills=[];
+    pills.push(x.claimedBy?'<span class="dpill '+(x.claimedBy===me?"ok":"wait")+'">'+(x.claimedBy===me?"✓ Claimed by you":"Claimed by "+escH(nm(x.claimedBy)))+'</span>':'<span class="dpill need">! Unclaimed</span>');
+    if(waiting(x))pills.push('<span class="dpill wait">Waiting until '+escH(H().fmtDate(x.waitUntil))+'</span>');
+    if(x.doneAt)pills.push('<span class="dpill ok">✓ Done</span>');
+    pills.push('<span class="dpill wait">'+(opened.length?"Opened by "+escH(opened.join(", ")):(x.openedBy||[]).length?"Opened by you":"Not opened")+'</span>');
+    if(x.gameId)pills.push('<span class="dpill ok">Linked: '+escH(x.gameLabel||"game")+'</span>');
+    var head='<button type="button" class="ib-row'+(open?" open":"")+(x.unread?" unread":"")+'" data-iid="'+escH(x.id)+'"><div class="ib-top"><b>'+escH(x.fromName||x.fromEmail)+'</b><span>'+escH(when(x.date))+'</span></div><div class="ib-subj">'+escH(x.subject)+(x.count>1?' <span class="sh-muted">('+x.count+')</span>':'')+'</div><div class="ib-pills">'+pills.join("")+'</div></button>';
+    if(!open)return '<div class="ib-item">'+head+'</div>';
+    var g=x.gameId&&findGame(x.gameId);
+    var det='<div class="ib-detail"><p class="ib-snip">'+escH(x.snippet||"")+'…</p><p class="sh-muted">From '+escH(x.fromEmail)+'</p>'+
+      (x.note?'<p class="ib-note"><b>Note'+(x.noteBy?" from "+escH(nm(x.noteBy)):"")+':</b> '+escH(x.note)+'</p>':'')+
+      '<div class="ib-acts">'+(x.claimedBy===me?'<button type="button" class="btn" data-ia="release">Release</button>':'<button type="button" class="btn primary" data-ia="claim">'+(x.claimedBy?"Take it over":"Claim")+'</button>')+
+      '<a class="btn" href="'+gmailLink(x.id)+'" target="_blank" rel="noopener">Open in Gmail</a>'+
+      (x.doneAt?'<button type="button" class="btn" data-ia="undone">Not done</button>':'<button type="button" class="btn" data-ia="done">Done</button>')+'</div>'+
+      '<label class="ib-field"><span>Waiting until</span><span class="ib-inline"><input type="date" data-if="wait" value="'+escH(x.waitUntil||"")+'"><button type="button" class="btn" data-ia="wait">Set</button>'+(x.waitUntil?'<button type="button" class="btn" data-ia="nowait">Clear</button>':'')+'</span></label>'+
+      '<label class="ib-field"><span>Linked game</span><span class="ib-inline"><select data-if="game">'+gameOptions(x.gameId)+'</select>'+(g?'<button type="button" class="btn" data-ia="opengame">Open game</button>':'')+'</span></label>'+
+      '<label class="ib-field"><span>Note for each other</span><span class="ib-inline"><input type="text" data-if="note" maxlength="300" value="'+escH(x.note||"")+'" placeholder="e.g. Called them, waiting on bus time"><button type="button" class="btn" data-ia="note">Save note</button></span></label></div>';
+    return '<div class="ib-item">'+head+det+'</div>';
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target.closest("[data-itab]"); if(t){ inboxTab=t.dataset.itab; inboxOpen=null; drawInbox(); return; }
+    var r=e.target.closest(".ib-row[data-iid]"); if(r){ var id=r.dataset.iid; inboxOpen=inboxOpen===id?null:id;
+      var x=(inbox||[]).find(function(y){ return y.id===id; }), me=meEmail();
+      if(inboxOpen&&x&&me&&(x.openedBy||[]).indexOf(me)<0&&window.firebase)upd(id,{openedBy:firebase.firestore.FieldValue.arrayUnion(me)});
+      drawInbox(); return; }
+    var a=e.target.closest("[data-ia]"); if(!a||!inboxOpen)return;
+    var id=inboxOpen, me=meEmail(), item=a.closest(".ib-item"), FV=window.firebase&&firebase.firestore.FieldValue, now=Date.now();
+    var v=function(k){ var f=item&&item.querySelector('[data-if="'+k+'"]'); return f?f.value:""; };
+    ({ claim:function(){ upd(id,{claimedBy:me,claimedAt:now}); },
+       release:function(){ upd(id,{claimedBy:FV.delete(),claimedAt:FV.delete()}); },
+       done:function(){ upd(id,{doneBy:me,doneAt:now}); },
+       undone:function(){ upd(id,{doneBy:FV.delete(),doneAt:FV.delete()}); },
+       wait:function(){ var d=v("wait"); if(!d){ alert("Pick the date to come back to it."); return; } upd(id,{waitUntil:d}); },
+       nowait:function(){ upd(id,{waitUntil:FV.delete()}); },
+       note:function(){ var n=v("note").trim(); upd(id,n?{note:n,noteBy:me}:{note:FV.delete(),noteBy:FV.delete()}); },
+       opengame:function(){ var x=(inbox||[]).find(function(y){ return y.id===id; }), g=x&&findGame(x.gameId); if(g)openDrawer(g); }
+    }[a.dataset.ia]||function(){})();
+  });
+  document.addEventListener("change",function(e){
+    var s=e.target.closest('[data-if="game"]'); if(!s||!inboxOpen)return;
+    var g=findGame(s.value), h=H(), FV=firebase.firestore.FieldValue;
+    upd(inboxOpen,s.value&&g?{gameId:g.id,gameLabel:g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date)}:{gameId:FV.delete(),gameLabel:FV.delete()});
+  });
   // ---------- hook in ----------
   function start(){
     build();
