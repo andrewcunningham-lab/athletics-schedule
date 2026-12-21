@@ -170,3 +170,13 @@ body.sh-public .bar #authBtn{background:transparent;border:0;color:#fff;text-dec
 /* Tool windows sit above the menu bar so their Close button is always reachable (Andrew, Dec 20) */
 .scrim{z-index:44!important}
 .sheet{z-index:45!important}
+/* Public Games | Practices switch (Andrew, Dec 21); practices show as P on the phone grid */
+.sh-pubsw{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:10px 0 4px;max-width:420px}
+.sh-pubsw[hidden]{display:none}
+.sh-pubsw button{flex:1;font:inherit;font-weight:700;font-size:15px;padding:8px 0;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.sh-pubsw button[aria-pressed="true"]{background:var(--black);color:#fff}
+:root[data-theme="dark"] .sh-pubsw button[aria-pressed="true"]{background:#fff;color:#000}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sh-pubsw button[aria-pressed="true"]{background:#fff;color:#000}}
+.ha.P{background:var(--black)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ha.P{background:#e7e2e3;color:#000}}
+:root[data-theme="dark"] .ha.P{background:#e7e2e3;color:#000}

@@ -70,6 +70,11 @@
     cta.innerHTML='<span><b>Sign Up to Work a Game</b><small>Gate, book, clock &amp; concessions • Approved worker email</small></span><span class="arr" aria-hidden="true">→</span>';
     cta.addEventListener("click",function(){ var w=$("wkBtn"); if(w)w.click(); });
     if(mh)mh.parentNode.insertBefore(cta,mh);
+    // Public: Games | Practices switch above the month (Andrew, Dec 21). It drives the scheduler's own switch.
+    var ps=document.createElement("div"); ps.id="shPubSwitch"; ps.className="sh-pubsw"; ps.setAttribute("role","group"); ps.setAttribute("aria-label","Show");
+    ps.innerHTML='<button type="button" data-m="m-games">Games</button><button type="button" data-m="m-prac">Practices</button>';
+    ps.addEventListener("click",function(e){ var b=e.target.closest("[data-m]"); if(!b)return; var t=$(b.dataset.m); if(t)t.click(); syncPubSwitch(); });
+    if(mh)mh.parentNode.insertBefore(ps,mh);
     // phone: the old toolbar folds behind one button (Add game stays out)
     var tb=document.querySelector(".tools");
     if(tb){ var tg=document.createElement("button"); tg.type="button"; tg.className="btn sh-tg"; tg.textContent="Filters & options";
@@ -77,6 +82,7 @@
       tb.insertBefore(tg,tb.firstChild); }
   }
 
+  function syncPubSwitch(){ var ps=$("shPubSwitch"); if(!ps)return; ps.querySelectorAll("[data-m]").forEach(function(b){ var t=$(b.dataset.m); b.setAttribute("aria-pressed",t&&t.getAttribute("aria-pressed")==="true"?"true":"false"); }); }
   // ---------- role sync (runs after every render) ----------
   var lastRole="";
   function sync(){
@@ -85,6 +91,7 @@
     document.body.classList.toggle("sh-staff",staff);
     document.body.classList.toggle("sh-public",!staff);
     var cta=$("shCta"); if(cta)cta.hidden=staff;
+    var psw=$("shPubSwitch"); if(psw)psw.hidden=staff; syncPubSwitch();
     var ib=$("shInboxNav"); if(ib)ib.hidden=!isAD();
     var ab=$("authBtn"); if(ab&&!staff&&ab.textContent==="Sign in")ab.textContent="Staff sign in";
     var role=(staff?"s":"p")+(isAD()?"a":"")+visibleTools().map(function(g){ return g[1].length; }).join(",");
