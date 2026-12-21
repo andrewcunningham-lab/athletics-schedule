@@ -84,6 +84,8 @@ const fmtWhen=t=>{ const v=ms(t); if(!v)return ""; return new Date(v).toLocaleSt
 const me=()=>(ctx.me()||"").toLowerCase();
 const yn=v=>v==="yes"?"Yes":v==="no"?"No":v==="na"?"Not participating":"";
 const isAD=()=>!!ctx.isAD(), isNurse=()=>!!(ctx.isNurse&&ctx.isNurse());
+// Administration (superintendent and principals, role "admin"): view-only medical and behavior reports (Andrew, Dec 19). Never files, reviews or adds notes.
+const isAdmView=()=>!isAD()&&!isNurse()&&!!(ctx.isSchoolAdmin&&ctx.isSchoolAdmin());
 function canFile(){ return isAD()||ctx.coachTeams().length>0; }
 function canReviewTracker(r){ return isAD()||(isNurse()&&r.kind==="medical"); }
 
@@ -125,10 +127,10 @@ function row(r){
 let filter="open";
 function home(){
   const all=visible();
-  const list=isAD()||isNurse()?all.filter(r=>filter==="all"||(filter==="open"?r.status!=="reviewed":filter==="conc"?(r.med&&r.med.concussion==="yes"):r.kind===filter)):all;
-  const title=isAD()?"Incident reports":isNurse()?"Medical reports":"My incident reports";
-  const sub=isAD()?"Medical incidents and behavior reports from coaches. Medical ones also go to the school nurse.":isNurse()?"Every medical incident a coach or the AD files. You get an email for each new one.":"Reports you've filed. Once you submit, a report is locked; add anything later as a follow-up.";
-  const tabs=isAD()?[["open","Needs review"],["all","All"],["medical","Medical"],["behavior","Behavior"],["conc","Concussion protocol"]]:isNurse()?[["open","Needs review"],["all","All"],["conc","Concussion protocol"]]:[];
+  const list=isAD()||isNurse()||isAdmView()?all.filter(r=>filter==="all"||(filter==="open"?r.status!=="reviewed":filter==="conc"?(r.med&&r.med.concussion==="yes"):r.kind===filter)):all;
+  const title=isAD()?"Incident reports":isNurse()?"Medical reports":isAdmView()?"Incident reports (view only)":"My incident reports";
+  const sub=isAD()?"Medical incidents and behavior reports from coaches. Medical ones also go to the school nurse.":isNurse()?"Every medical incident a coach or the AD files. You get an email for each new one.":isAdmView()?"Medical incidents and behavior reports from coaches and the ADs. View only.":"Reports you've filed. Once you submit, a report is locked; add anything later as a follow-up.";
+  const tabs=isAD()?[["open","Needs review"],["all","All"],["medical","Medical"],["behavior","Behavior"],["conc","Concussion protocol"]]:isNurse()?[["open","Needs review"],["all","All"],["conc","Concussion protocol"]]:isAdmView()?[["open","Needs review"],["all","All"],["medical","Medical"],["behavior","Behavior"],["conc","Concussion protocol"]]:[];
   sheet(`<h3 id="fmTitle">${title}</h3><p class="sub">${sub}</p>
     ${canFile()?'<button class="fmBig" id="fm-new">Report an incident</button>':""}
     ${tabs.length?`<div class="fmSeg" style="margin:8px 0">${tabs.map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l}</button>`).join("")}</div>`:""}
@@ -262,7 +264,8 @@ function detail(id){
   if(!r){ sheet(`${back()}<p style="margin-top:10px">This report isn't available to you, or it's still loading.</p>`); bindBack(home); return; }
   if(unsubN)unsubN();
   let q=C("reportNotes").where("reportId","==",id);
-  if(!isAD()&&!(isNurse()&&r.kind==="medical"))q=q.where("owner","==",me());
+  if(isAdmView()){} // sees all follow-ups, read only
+  else if(!isAD()&&!(isNurse()&&r.kind==="medical"))q=q.where("owner","==",me());
   else if(!isAD())q=q.where("kind","==","medical");
   unsubN=q.onSnapshot(sn=>{ notes=sn.docs.map(x=>Object.assign({id:x.id},x.data())); if(openId===id&&$("fmRep"))drawDetail(r); },e=>{ console.error(e); notes=[]; drawDetail(r); });
   notes=[]; drawDetail(r);
@@ -294,6 +297,7 @@ function drawDetail(r){
       ${isAD()?(r.status==="reviewed"?'<button class="btn" id="fm-reopen">Mark needs review</button>':'<button class="btn primary" id="fm-review">Mark reviewed</button>'):""}
       <button class="btn" id="fm-print">Print / save PDF</button></div></div>`);
   bindBack(()=>{ if(unsubN){unsubN();unsubN=null;} openId=null; home(); });
+  if(isAdmView()){ $("fm-note").closest("label").hidden=true; $("fm-addNote").hidden=true; } // view only
   $("fm-addNote").onclick=async()=>{ const t=$("fm-note").value.trim(); if(!t)return; try{ await addNote(r,{type:"note",text:t}); $("fm-note").value=""; ctx.toast("Follow-up added"); }catch(e){ console.error(e); ctx.toast("Couldn't add it. Check your connection."); } };
   $("fm-print").onclick=()=>printReport(r);
   if($("fm-review"))$("fm-review").onclick=()=>setStatus(r,"reviewed");
@@ -358,6 +362,7 @@ function watch(){
   let q=C("reports");
   if(isAD())q=q.orderBy("at","desc").limit(300);
   else if(isNurse())q=q.where("kind","==","medical");
+  else if(isAdmView())q=q.orderBy("at","desc").limit(300);
   else q=q.where("by","==",me());
   unsub=q.onSnapshot(sn=>{ reports=sn.docs.map(d=>Object.assign({id:d.id},d.data())); if($("fmSheet").hidden)return; if(openId){ const r=reports.find(x=>x.id===openId); if(r&&$("fmRep"))drawDetail(r); } else if($("fmTitle"))home(); },
     e=>{ console.error(e); sheet('<h3>Incident reports</h3><p>Couldn\'t load reports. The Firestore rules for incident reports need publishing first.</p>'+(canFile()?'':'')+'<button class="btn" id="fm-close">Close</button>'); $("fm-close").onclick=ctx.closeSheet; });
@@ -366,7 +371,7 @@ const api={TRACK,KIND,trackerState,nextStep,canStartRtp4,validate,printHtml:(r,n
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 else root.Forms=Object.assign(api,{
   init(c){ ctx=c; if(!document.getElementById("fmCss")){ const st=document.createElement("style"); st.id="fmCss"; st.textContent=CSS; document.head.appendChild(st); } },
-  allowed(){ return !!ctx&&(isAD()||isNurse()||ctx.coachTeams().length>0); },
+  allowed(){ return !!ctx&&(isAD()||isNurse()||isAdmView()||ctx.coachTeams().length>0); },
   open(reportId){ if(!ctx)return; ctx.showSheet("fmSheet");
     if(!this.allowed()){ sheet('<h3>Incident reports</h3><p>Incident reports are for coaches, the AD and the school nurse. Sign in with your school account.</p><button class="btn" id="fm-close">Close</button>'); $("fm-close").onclick=ctx.closeSheet; return; }
     openId=null; sheet('<h3 id="fmTitle">Incident reports</h3><p class="small muted">Loading…</p>'); watch();

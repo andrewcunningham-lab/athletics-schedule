@@ -14,9 +14,10 @@
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
 <script src="equipment.js?v=20261130b"></script>
-<script src="forms.js?v=20261212a"></script>
+<script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
+<link rel="stylesheet" href="shell.css?v=20261221e">
 <style>
 html,body{margin:0}
 
@@ -24,16 +25,16 @@ html,body{margin:0}
 :root{
   --bg:#f6f4f4; --surface:#ffffff; --ink:#171516; --muted:#6c6466; --line:#ddd6d7;
   --scarlet:#c8102e; --scarlet-ink:#ffffff; --black:#121112;
-  --gym:#0067a5; --field:#c46a00; --park:#a2457e; --gsg:#007a5a; --away:#4b4547; --tent:#9a7b12;
+  --gym:#1d4ed8; --field:#c2410c; --park:#8a6d1a; --gsg:#44403c; --away:#4b4547; --tent:#9a7b12;
   --display:"Oswald","Arial Narrow",Impact,sans-serif;
   --body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#121011; --surface:#1c191a; --ink:#f1eded; --muted:#a59c9e; --line:#3a3335;
-  --scarlet:#e3263f; --black:#000; --gym:#56b4e9; --field:#e69f00; --park:#cc79a7; --gsg:#2fbf95; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}}
+  --scarlet:#e3263f; --black:#000; --gym:#7aa7ff; --field:#fb923c; --park:#d4b25a; --gsg:#a8a29e; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#121011; --surface:#1c191a; --ink:#f1eded; --muted:#a59c9e; --line:#3a3335;
-  --scarlet:#e3263f; --black:#000; --gym:#56b4e9; --field:#e69f00; --park:#cc79a7; --gsg:#2fbf95; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}
+  --scarlet:#e3263f; --black:#000; --gym:#7aa7ff; --field:#fb923c; --park:#d4b25a; --gsg:#a8a29e; --away:#b3aaac; --tent:#e0be52; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
@@ -173,7 +174,7 @@ textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px
 .slot .slotcf{font-size:11.5px;font-weight:700;white-space:nowrap}
 .wrow .wcf{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
 .wrow label{flex-direction:row;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
-.wrow.off input[type=text]{opacity:.45}
+.wrow.off input[type=text],.wrow.off select{opacity:.45}
 .wg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .wg .t{font-weight:700}
 .wg .t small{font-weight:400;color:var(--muted)}
@@ -454,7 +455,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
       <button class="btn" id="next" aria-label="Next month" title="Next month">›</button>
       <button class="btn" id="nextY" aria-label="Forward one year" title="Forward one year">»</button>
       <button class="btn" id="todayBtn">Today</button>
-      <div class="key" id="calKey"><span><i style="background:var(--gym)"></i>HS gym booked</span><span><i style="background:var(--gsg)"></i>GS gym booked</span><span><i style="background:var(--field)"></i>School field booked</span><span><i style="background:var(--park)"></i>Park field booked</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
+      <div class="key" id="calKey"><span><span class="ha H">H</span>Home</span><span><span class="ha A">A</span>Away</span><span>⌖ Venue booked (name shown)</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
     </div>
   <div id="calView">
     <div class="gridwrap"><div class="grid" id="grid"></div></div>
@@ -473,7 +474,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 <div class="scrim" id="scrim" hidden></div>
 <aside class="sheet" id="sheet" hidden aria-labelledby="sheetTitle" role="dialog">
   <h3 id="sheetTitle">Game</h3>
-  <form class="form" id="form" autocomplete="off" hidden>
+  <form class="form" id="form" autocomplete="off" novalidate hidden>
     <div class="two">
       <label><span class="lbl">Date</span><input type="date" id="g-date" required></label>
       <label><span class="lbl">Time</span><input type="text" id="g-time" placeholder="6:00 PM or TBA"><span class="chk" style="margin-top:6px"><input type="checkbox" id="g-allday"> All day</span></label>
@@ -825,8 +826,9 @@ const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const pad=n=>String(n).padStart(2,"0");
 const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const todayIso=iso(new Date());
-const EDITOR_EMAIL="ad@sandoval501.org";
-const REF_VIEWERS=["ad@sandoval501.org","cara.garner@sandoval501.org"];
+// ADs (Andrew, Dec 21): personal sign-ins for Andrew and Ryan; ad@ stays an AD account as a backup. Keep in step with adEmails() in firestore.rules.
+const AD_EMAILS=["ad@sandoval501.org","andrew.cunningham@sandoval501.org","ryan.hargis@sandoval501.org"];
+const REF_VIEWERS=AD_EMAILS.concat(["cara.garner@sandoval501.org"]);
 const POS=[["admin","Admin"],["book","Scorebook"],["clock","Main Clock"],["clock2","Clock 2"],["gate","Gate"],["conc","Concessions"],["nurse","Nurse"]];
 const POSL=Object.fromEntries(POS);
 const SIGNABLE=["admin","book","clock","clock2","gate","conc"];
@@ -869,7 +871,10 @@ const ALLDAY="All day", isAllDay=t=>/^all[\s-]*day$/i.test(String(t||"").trim())
 function mins(t){ const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); if(!m)return 9999; let h=+m[1]%12; if(m[3].toUpperCase()==="P")h+=12; return h*60+ +m[2]; }
 function sortGames(a,b){ return a.date<b.date?-1:a.date>b.date?1:(mins(a.time)-mins(b.time))||String(a.team).localeCompare(b.team); }
 const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School field":{c:"field",l:"School field"},"Park field":{c:"park",l:"Park field"}};
-function colorFor(g){ const f=FAC[g.facility]; return f?"var(--"+f.c+")":g.ha==="A"?"var(--away)":"var(--muted)"; }
+function colorFor(g){ if(isEvents(g.team))return "var(--muted)"; return g.ha==="A"?"var(--awayc)":"var(--homec)"; } // Home blue H / Away orange A (Andrew, Dec 19)
+const haTag=g=>isEvents(g.team)?"":`<span class="ha ${g.ha==="A"?"A":"H"}" aria-label="${g.ha==="A"?"Away":"Home"}">${g.ha==="A"?"A":"H"}</span>`;
+// Home games lead with their venue, right after the H (Andrew, Dec 19)
+const venTag=g=>g.ha==="A"||isEvents(g.team)?"":`<span class="ven">⌖ ${esc(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")}</span>`;
 function fmtDate(s){ const d=new Date(s+"T12:00:00"); return DN[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2); }
 function vs(g){ return isEvents(g.team)?g.opp:(g.ha==="A"?"@ ":"vs ")+g.opp; } // an Events entry shows just its name
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2600); }
@@ -893,6 +898,7 @@ const tmin=t=>{ const m=String(t||"").match(/^(\d{1,2}):(\d{2})/); return m?(+m[
 const pLoc=x=>x.facility==="Other"?(x.other||"Other"):(x.facility||"Location not set");
 const sortP=(a,b)=>a.date<b.date?-1:a.date>b.date?1:tmin(a.start)-tmin(b.start)||String(a.team).localeCompare(b.team);
 function render(){
+  if(window.__shAfter)queueMicrotask(window.__shAfter); // new layout re-syncs after each draw (Andrew, Dec 19)
   const P=mode==="practices";
   $("m-games").setAttribute("aria-pressed",!P); $("m-prac").setAttribute("aria-pressed",P);
   $("pGamesWrap").hidden=!(P&&canPractice()); $("addBtn").hidden=!((canEdit||gameTeams.length)&&!P); $("addPBtn").hidden=!(P&&canPractice()); $("addEBtn").hidden=!(P&&(canEdit||canEvents));
@@ -923,7 +929,7 @@ function renderPCal(){
     const gs=(gDay[key]||[]).filter(g=>(fac==="all"||g.facility===fac)&&(!team||g.team===team)).sort(sortGames);
     const es=team?[]:(eDay[key]||[]).filter(x=>fac==="all"||x.facility===fac).sort(sortE);
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${canPractice()?`<button class="add" data-padd="${key}" aria-label="Add practice on ${MN[m]} ${d}">+</button>`:canEvents?`<button class="add" data-eadd="${key}" aria-label="Add event on ${MN[m]} ${d}">+</button>`:""}</div>`+es.map(eChip).join("")+
-      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span><b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
+      gs.map(g=>`<button class="ev gov${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}"><span class="who"><span class="tag">GAME</span>${haTag(g)}${venTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.facility?" · "+esc(g.facility):""}</span></button>`).join("")+
       ps.map(pChip).join("")+`</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -953,7 +959,7 @@ function renderCal(){
     h+=`<div data-day="${key}" class="day${key===todayIso?" today":""}"><div class="n"><b>${d}</b>${(canEdit||gameTeams.length)?`<button class="add" data-add="${key}" aria-label="Add game on ${MN[m]} ${d}">+</button>`:""}</div>`+
       `<div class="fac">${used.map(k=>`<span class="flag ${FAC[k].c}">${FAC[k].l}</span>`).join("")}</div>`+
       evd.map(eChip).join("")+
-      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who"><b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
+      shown.map(g=>`<button class="ev${g.tent?" tent":""}${g.cancelled?" cancel":""}" data-id="${esc(g.id)}" style="--c:${colorFor(g)}">${g.cancelled?'<span class="cx">CANCELLED</span>':""}<span class="who">${haTag(g)}${venTag(g)}<b>${esc(g.team)}</b> ${esc(vs(g))}</span><span class="t">${esc(g.time||"TBA")}${g.ha==="A"&&g.depart?" · bus "+esc(g.depart):""}${g.tent?" · may change":""}${canSeeRefs&&needsRefs(g)?" · "+refLabel(g):""}</span></button>`).join("")+
       `</div>`;
   }
   const tail=(7-((start+days)%7))%7; for(let i=0;i<tail;i++)h+=`<div class="day out"></div>`;
@@ -1012,8 +1018,8 @@ let wkTouched=false;
 function drawWork(g){
   wkTouched=!!(g&&Array.isArray(g.pos));
   const pos=g?posFor(g):defaultPos({team:""}); const cur=(g&&su[g.id])||{};
-  if(canEdit)fillWorkerNames();
-  $("wkSlots").innerHTML=POS.map(([k,L])=>`<div class="wrow${k!=="nurse"&&!pos.includes(k)?" off":""}" data-k="${k}"><span class="n">${L}${cur[k]&&cur[k].declined?'<small class="wcf">✗ Can\'t make it</small>':cur[k]&&cur[k].confirmed?'<small class="wcf">✓ Confirmed</small>':""}</span><input type="text" id="wk-${k}" list="workerNames" autocomplete="off" value="${esc((cur[k]&&cur[k].name)||"")}" placeholder="${k==="nurse"?"Assigned by you":"Open"}">${k==="nurse"?"<span></span>":`<label><input type="checkbox" id="wn-${k}"${pos.includes(k)?" checked":""}> Needed</label>`}</div>`).join("");
+  if(canEdit)fillWorkerNames().then(()=>{ POS.forEach(([k])=>{ const el=$("wk-"+k); if(el)el.innerHTML=wkOptions(k,el.value); }); });
+  $("wkSlots").innerHTML=POS.map(([k,L])=>`<div class="wrow${k!=="nurse"&&!pos.includes(k)?" off":""}" data-k="${k}"><span class="n">${L}${cur[k]&&cur[k].declined?'<small class="wcf">✗ Can\'t make it</small>':cur[k]&&cur[k].confirmed?'<small class="wcf">✓ Confirmed</small>':""}</span><select id="wk-${k}" aria-label="${L}">${wkOptions(k,cur[k]&&cur[k].name)}</select>${k==="nurse"?"<span></span>":`<label><input type="checkbox" id="wn-${k}"${pos.includes(k)?" checked":""}> Needed</label>`}</div>`).join("");
   syncWkWrap();
 }
 function syncAllDay(){ const on=$("g-allday").checked; if(on)$("g-time").value=ALLDAY; else if(isAllDay($("g-time").value))$("g-time").value=""; $("g-time").disabled=on; }
@@ -1100,7 +1106,8 @@ function mobileDays(){
   if(!selDay||!cells.some(c=>c.dataset.day===selDay)){ const t=cells.find(c=>c.dataset.day===todayIso); selDay=t?todayIso:(cells.find(c=>c.querySelector(".ev"))||cells[0]).dataset.day; }
   let pick=null;
   cells.forEach(c=>{ const n=c.querySelectorAll(".ev").length; const nb=c.querySelector(".n"); const old=nb.querySelector(".cnt"); if(old)old.remove();
-    if(n)nb.insertAdjacentHTML("beforeend",`<span class="cnt" aria-label="${n} on this day">${n}</span>`);
+    if(n){ const evs=[...c.querySelectorAll(".ev")], hl=evs.slice(0,3).map(e=>{ const h=e.querySelector(".ha"); return h?`<span class="ha ${h.textContent}">${h.textContent}</span>`:(e.querySelector(".tag")||{}).textContent==="PRACTICE"?`<span class="ha P">P</span>`:`<span class="ha E">•</span>`; }).join("")+(n>3?`<small>+${n-3}</small>`:"");
+      nb.insertAdjacentHTML("beforeend",`<span class="cnt hal" aria-label="${n} on this day">${hl}</span>`); } // H/A letters, not dots (Andrew, Dec 19)
     c.classList.toggle("sel",c.dataset.day===selDay); if(c.dataset.day===selDay)pick=c; });
   const evs=[...pick.querySelectorAll(".fac .flag, .ev")].map(x=>x.outerHTML).join("");
   const add=pick.querySelector("[data-add],[data-padd],[data-eadd]");
@@ -1131,7 +1138,7 @@ const firebaseConfig=IS_DEV?{
   appId:"1:581579377659:web:958f7fc2b8b909b8a0595e"
 };
 if(IS_DEV){ document.title="[DEV] "+document.title;
-  document.body.insertAdjacentHTML("afterbegin",'<div role="note" style="position:sticky;top:0;z-index:9999;background:#111;color:#fff;border-bottom:4px solid #C8102E;text-align:center;font:700 15px/1.3 system-ui,sans-serif;padding:8px 12px;letter-spacing:.04em">DEV - TEST COPY. Changes here do not touch the real schedule. Nothing here sends emails or texts.</div>'); }
+  document.body.insertAdjacentHTML("afterbegin",'<div role="note" style="position:sticky;top:0;z-index:43;background:#111;color:#fff;border-bottom:4px solid #C8102E;text-align:center;font:700 15px/1.3 system-ui,sans-serif;padding:8px 12px;letter-spacing:.04em">DEV - TEST COPY. Changes here do not touch the real schedule. Nothing here sends emails or texts.</div>'); }
 const STARTER=[{"id":"g001","date":"2026-10-17","time":"TBA","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Mike Shaffer Shootout","depart":"","tent":false},{"id":"g002","date":"2026-10-17","time":"TBA","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Mike Shaffer Shootout","depart":"","tent":false},{"id":"g003","date":"2026-10-19","time":"TBA","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Central City Tournament","depart":"","tent":false},{"id":"g004","date":"2026-10-20","time":"TBA","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Central City Tournament","depart":"","tent":false},{"id":"g005","date":"2026-10-21","time":"TBA","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Central City Tournament","depart":"","tent":false},{"id":"g006","date":"2026-10-22","time":"TBA","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Central City Tournament","depart":"","tent":false},{"id":"g007","date":"2026-10-23","time":"TBA","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Central City Tournament","depart":"","tent":false},{"id":"g008","date":"2026-10-26","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Hoffman Trinity Lutheran","depart":"","tent":false},{"id":"g009","date":"2026-10-26","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Ramsey","depart":"","tent":false},{"id":"g010","date":"2026-10-28","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Selmaville","depart":"","tent":false},{"id":"g011","date":"2026-11-02","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Mary's Tournament","depart":"","tent":false},{"id":"g012","date":"2026-11-02","time":"5:30 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Opdyke-Belle Rive","depart":"","tent":false},{"id":"g013","date":"2026-11-03","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Mary's Tournament","depart":"","tent":false},{"id":"g014","date":"2026-11-04","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Mary's Tournament","depart":"","tent":false},{"id":"g015","date":"2026-11-04","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"South Central","depart":"","tent":false},{"id":"g016","date":"2026-11-05","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Mary's Tournament","depart":"","tent":false},{"id":"g017","date":"2026-11-05","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Iuka","depart":"","tent":false},{"id":"g018","date":"2026-11-06","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Mary's Tournament","depart":"","tent":false},{"id":"g019","date":"2026-11-09","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"North Wamac","depart":"","tent":false},{"id":"g020","date":"2026-11-09","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Ramsey","depart":"","tent":false},{"id":"g021","date":"2026-11-10","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Central City","depart":"","tent":false},{"id":"g022","date":"2026-11-12","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Pocahontas","depart":"","tent":false},{"id":"g023","date":"2026-11-13","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"New Horizon Christian","depart":"","tent":false},{"id":"g024","date":"2026-11-16","time":"6:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Ramsey","depart":"","tent":false},{"id":"g025","date":"2026-11-19","time":"6:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"St. Anthony (V/JV)","depart":"","tent":false},{"id":"g026-1","date":"2026-11-20","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Meet the Blackhawks","depart":"","tent":false},{"id":"g026-2","date":"2026-11-20","time":"6:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Meet the Blackhawks","depart":"","tent":false},{"id":"g026-3","date":"2026-11-20","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Meet the Blackhawks","depart":"","tent":false},{"id":"g026-4","date":"2026-11-20","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Meet the Blackhawks","depart":"","tent":false},{"id":"g027","date":"2026-11-23","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Mulberry Grove (multi-day)","depart":"","tent":false},{"id":"g028","date":"2026-11-23","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Cowden-Herrick Thanksgiving Tournament","depart":"","tent":false},{"id":"g029","date":"2026-11-23","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Raccoon","depart":"","tent":false},{"id":"g030","date":"2026-11-23","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Odin","depart":"","tent":false},{"id":"g031","date":"2026-11-24","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Mulberry Grove (multi-day)","depart":"","tent":false},{"id":"g032","date":"2026-11-24","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Cowden-Herrick Thanksgiving Tournament","depart":"","tent":false},{"id":"g033","date":"2026-11-24","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Odin","depart":"","tent":false},{"id":"g034","date":"2026-11-24","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Hoyleton Trinity Lutheran","depart":"","tent":false},{"id":"g035","date":"2026-11-25","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Mulberry Grove (multi-day)","depart":"","tent":false},{"id":"g036","date":"2026-11-27","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Mulberry Grove (multi-day)","depart":"","tent":false},{"id":"g037","date":"2026-11-27","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Cowden-Herrick Thanksgiving Tournament","depart":"","tent":false},{"id":"g038","date":"2026-11-28","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Mulberry Grove (multi-day)","depart":"","tent":false},{"id":"g039","date":"2026-11-28","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Cowden-Herrick Thanksgiving Tournament","depart":"","tent":false},{"id":"g040","date":"2026-11-30","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Ramsey","depart":"","tent":false},{"id":"g041","date":"2026-12-01","time":"TBA","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Willow Grove","depart":"","tent":true},{"id":"g042","date":"2026-12-01","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Mulberry Grove","depart":"","tent":false},{"id":"g043","date":"2026-12-03","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Webber Co-op (at Webber)","depart":"","tent":false},{"id":"g044","date":"2026-12-03","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Hoffman Trinity Lutheran","depart":"","tent":false},{"id":"g045","date":"2026-12-04","time":"12:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Christ Our Rock Lutheran","depart":"","tent":false},{"id":"g046","date":"2026-12-04","time":"1:30 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Christ Our Rock Lutheran","depart":"","tent":false},{"id":"g047","date":"2026-12-04","time":"5:30 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Rome (Dix)","depart":"","tent":false},{"id":"g048","date":"2026-12-05","time":"2:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Red Hill","depart":"","tent":false},{"id":"g049","date":"2026-12-05","time":"2:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Red Hill","depart":"","tent":false},{"id":"g050","date":"2026-12-07","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Webber (at Bluford GS)","depart":"","tent":false},{"id":"g051","date":"2026-12-07","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"Webber","depart":"","tent":false},{"id":"g052","date":"2026-12-08","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Elverado","depart":"","tent":false},{"id":"g053","date":"2026-12-08","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"New Horizon Christian","depart":"","tent":false},{"id":"g054","date":"2026-12-08","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Trinity-St. John Lutheran","depart":"","tent":false},{"id":"g055","date":"2026-12-09","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Patoka","depart":"","tent":false},{"id":"g056","date":"2026-12-09","time":"6:15 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Waltonville","depart":"","tent":false},{"id":"g057","date":"2026-12-10","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Bartelso","depart":"","tent":false},{"id":"g058","date":"2026-12-11","time":"6:15 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Grayville","depart":"","tent":false},{"id":"g059","date":"2026-12-14","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"All Saints Academy","depart":"","tent":false},{"id":"g060","date":"2026-12-15","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Pocahontas","depart":"","tent":false},{"id":"g061","date":"2026-12-16","time":"6:00 PM","team":"Events","ha":"H","facility":"HS gym","opp":"Grade School Christmas Program","depart":"","tent":false},{"id":"g062","date":"2026-12-17","time":"5:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"St. Mary's-Mt. Vernon","depart":"","tent":false},{"id":"g063","date":"2026-12-17","time":"6:15 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Wayne City","depart":"","tent":false},{"id":"g064","date":"2026-12-18","time":"6:15 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Galatia","depart":"","tent":false},{"id":"g065","date":"2026-12-21","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Edwards County","depart":"","tent":false},{"id":"g066","date":"2026-12-22","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"South Central (V/JV)","depart":"","tent":false},{"id":"g067","date":"2026-12-26","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Christ Our Rock Tournament","depart":"","tent":false},{"id":"g068","date":"2026-12-28","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Wayne City (multi-day)","depart":"","tent":false},{"id":"g069","date":"2026-12-28","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Christ Our Rock Tournament","depart":"","tent":false},{"id":"g070","date":"2026-12-29","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Wayne City (multi-day)","depart":"","tent":false},{"id":"g071","date":"2026-12-29","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Christ Our Rock Tournament","depart":"","tent":false},{"id":"g072","date":"2026-12-30","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Wayne City (multi-day)","depart":"","tent":false},{"id":"g073","date":"2026-12-30","time":"TBA","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Christ Our Rock Lutheran","depart":"","tent":false},{"id":"g074","date":"2027-01-05","time":"6:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Cisne","depart":"","tent":false},{"id":"g075","date":"2027-01-05","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Trinity-St. John Lutheran","depart":"","tent":false},{"id":"g076","date":"2027-01-06","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"St. Rose","depart":"","tent":false},{"id":"g077","date":"2027-01-06","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"H","facility":"HS gym","opp":"St. Rose","depart":"","tent":false},{"id":"g078","date":"2027-01-07","time":"6:00 PM","team":"Jr. High Girls Basketball","ha":"A","facility":"","opp":"Odin (at Patoka gym)","depart":"","tent":false},{"id":"g079","date":"2027-01-07","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"H","facility":"HS gym","opp":"Odin","depart":"","tent":false},{"id":"g080","date":"2027-01-11","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Woodlawn","depart":"","tent":false},{"id":"g081","date":"2027-01-11","time":"6:15 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Zeigler-Royalton","depart":"","tent":false},{"id":"g082","date":"2027-01-12","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"North Wamac","depart":"","tent":false},{"id":"g083","date":"2027-01-12","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Brownstown","depart":"","tent":false},{"id":"g084","date":"2027-01-13","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"South Central","depart":"","tent":false},{"id":"g085","date":"2027-01-14","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"North Wamac","depart":"","tent":false},{"id":"g087","date":"2027-01-14","time":"7:30 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"First Baptist Academy","depart":"","tent":false},{"id":"g088","date":"2027-01-15","time":"TBA","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"North Wamac","depart":"","tent":false},{"id":"g089","date":"2027-01-15","time":"6:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Webber","depart":"","tent":false},{"id":"g090","date":"2027-01-16","time":"2:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Beecher City","depart":"","tent":false},{"id":"g091","date":"2027-01-19","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Patoka","depart":"","tent":false},{"id":"g092","date":"2027-01-19","time":"6:00 PM","team":"Jr. High Boys Basketball","ha":"A","facility":"","opp":"Iuka","depart":"","tent":false},{"id":"g093","date":"2027-01-19","time":"6:15 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Ramsey","depart":"","tent":false},{"id":"g094","date":"2027-01-21","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Maryville Christian","depart":"","tent":false},{"id":"g095","date":"2027-01-22","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"FBA Tournament","depart":"","tent":false},{"id":"g096","date":"2027-01-23","time":"TBA","team":"HS Boys Basketball","ha":"A","facility":"","opp":"FBA Tournament","depart":"","tent":false},{"id":"g097","date":"2027-01-25","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Maryville Christian","depart":"","tent":false},{"id":"g098","date":"2027-01-26","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Martinsville","depart":"","tent":false},{"id":"g099","date":"2027-01-26","time":"6:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Martinsville","depart":"","tent":false},{"id":"g100","date":"2027-01-27","time":"6:15 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"North Clay","depart":"","tent":false},{"id":"g101","date":"2027-01-30","time":"1:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Greenville","depart":"","tent":false},{"id":"g102","date":"2027-02-01","time":"6:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Edwards County","depart":"","tent":false},{"id":"g103","date":"2027-02-01","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Red Hill","depart":"","tent":false},{"id":"g104","date":"2027-02-02","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"Cowden-Herrick","depart":"","tent":false},{"id":"g105","date":"2027-02-03","time":"6:00 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Woodlawn","depart":"","tent":false},{"id":"g106","date":"2027-02-04","time":"6:15 PM","team":"HS Girls Basketball","ha":"H","facility":"HS gym","opp":"Webber Co-op","depart":"","tent":false},{"id":"g107","date":"2027-02-09","time":"6:15 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"St. Elmo","depart":"","tent":false},{"id":"g108","date":"2027-02-11","time":"6:00 PM","team":"HS Girls Basketball","ha":"A","facility":"","opp":"South Central (V/JV)","depart":"","tent":false},{"id":"g109","date":"2027-02-12","time":"6:00 PM","team":"HS Boys Basketball","ha":"H","facility":"HS gym","opp":"Wayne City","depart":"","tent":false},{"id":"g110","date":"2027-02-19","time":"6:00 PM","team":"HS Boys Basketball","ha":"A","facility":"","opp":"Woodlawn","depart":"","tent":false}];
 let fdb=null, fauth=null, unsubMonth=null;
 const gamesCol=()=>fdb.collection("games");
@@ -1195,6 +1202,7 @@ async function ensureSignedIn(){
 const apCol=()=>fdb.collection("workerApproved");
 // Approval docs are keyed by sign-in uid, or by email (lowercase) for people approved from the Worker emails list.
 async function workerApproval(u){
+  if(isSchoolAdmin||canSeeRefs)return "yes"; // Administration signs up for supervision with no approval step (Andrew, Dec 19)
   try{ const d=await apCol().doc(u.uid).get(); if(d.exists)return "yes";
     if(u.email){ const e=await apCol().doc(u.email.toLowerCase()).get(); if(e.exists)return "yes"; }
     return "no"; }
@@ -1318,10 +1326,10 @@ async function checkSetup(){
 }
 function setEditor(user){
   me=user||null;
-  canEdit=!!(user&&user.email&&user.email.toLowerCase()===EDITOR_EMAIL);
+  canEdit=!!(user&&user.email&&AD_EMAILS.includes(user.email.toLowerCase()));
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
-  $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Sign in";
+  $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("chBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
@@ -1330,13 +1338,13 @@ function setEditor(user){
   if(window.Attendance&&fdb)Attendance.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams});
   if(window.Equipment&&fdb)Equipment.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&!isEvents(t)).sort()});
   if(window.Finance&&fdb)Finance.init({onMoney:m=>renderSpLower(m),fdb,toast,me:()=>fauth.currentUser&&fauth.currentUser.email});
-  if(window.Forms&&fdb)Forms.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,isNurse:()=>isNurse,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",idToken:()=>fauth.currentUser.getIdToken(),games:()=>games,practices:()=>practices,teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&!isEvents(t)).sort()});
+  if(window.Forms&&fdb)Forms.init({fdb,toast,showSheet,closeSheet,coachTeams:()=>coachTeams,isAD:()=>canEdit,isNurse:()=>isNurse,isSchoolAdmin:()=>isSchoolAdmin,me:()=>fauth.currentUser&&fauth.currentUser.email,myName:()=>(fauth.currentUser&&fauth.currentUser.displayName)||"",idToken:()=>fauth.currentUser.getIdToken(),games:()=>games,practices:()=>practices,teams:()=>[...new Set(teamList.concat(games.map(g=>g.team)))].filter(t=>t&&!isEvents(t)).sort()});
   loadCoach(user).then(openReportLink);
   checkSetup(); fixNames(); render();
 }
 async function loadCoach(user){
   if(!user||!user.email||canEdit||!fdb)return;
-  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else if(x.role==="nurse"){ isNurse=true; $("who").textContent="School nurse: "+user.email; $("fmCoachBtn").textContent="Medical reports"; $("fmCoachBtn").hidden=false; } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; $("fmCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
+  try{ const d=await fdb.collection("coaches").doc(user.email.toLowerCase()).get(); if(d.exists){ const x=d.data(); if(x.role==="admin"){ isSchoolAdmin=true; $("who").textContent=(x.title||"Administrator")+": "+user.email; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=false; canSeeRefs=true; watchRefs(); $("fmCoachBtn").textContent="Incident reports (view only)"; $("fmCoachBtn").hidden=false; /* Administration tier (Andrew, Dec 19): view-only officials and all incident reports */ if(window.Boards)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } else if(x.role==="events"){ canEvents=true; $("who").textContent="Events: "+user.email; if(mode!=="practices"){ mode="practices"; } } else if(x.role==="nurse"){ isNurse=true; $("who").textContent="School nurse: "+user.email; $("fmCoachBtn").textContent="Medical reports"; $("fmCoachBtn").hidden=false; } else { coachTeams=(x.teams||[]).slice(); if(x.games)gameTeams=coachTeams.slice(); $("who").textContent="Coach: "+user.email; $("attBtn").hidden=!coachTeams.length; $("eqCoachBtn").hidden=!coachTeams.length; $("fmCoachBtn").hidden=!coachTeams.length; } render(); } }catch(_){}
 }
 if(!window.firebase){
   $("who").textContent="Not connected"; status("This schedule couldn't reach its database. Check the internet connection and reload.");
@@ -1370,8 +1378,15 @@ $("delBtn").addEventListener("click",async()=>{
   if(!canEdit){ $("ferr").textContent="Only the AD can delete a game. Check Cancelled instead, or ask the AD."; return; }
   try{ const old=games.find(x=>x.id===editingId); await logOnly("games",editingId,"delete",old,null); const oa=asg[editingId]?JSON.parse(JSON.stringify(asg[editingId])):null; await gamesCol().doc(editingId).delete(); if(oa)await asgCol().doc(editingId).delete(); const os=su[editingId]||{}; const sb=Object.keys(os).map(k=>({col:"signups",id:editingId+"_"+k,d:JSON.parse(JSON.stringify(os[k]))})); if(sb.length){ const bt=fdb.batch(); sb.forEach(x=>bt.delete(suCol().doc(x.id))); await bt.commit(); } if(old)await record("delete "+old.team+" "+vs(old)+" "+fmtDate(old.date),[{id:editingId,d:clean(old)}].concat(oa?[{col:"refAssign",id:editingId,d:oa}]:[],sb)); toast("Game deleted"); closeSheet(); }catch(e){ $("ferr").textContent="Couldn't delete. Check your connection and try again."; }
 });
+// Phones: the form's own checks run instead of the browser's, which can block Save silently on iPhone (Andrew, Dec 20)
+$("saveBtn").addEventListener("pointerdown",()=>{ const a=document.activeElement; if(a&&a!==$("saveBtn")&&a.blur)a.blur(); });
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
+  // Show that Save was tapped, and surface any error instead of failing silently (Andrew, Dec 20: "I tap save and nothing happens")
+  $("ferr").textContent="Saving…";
+  try{ await saveGameForm(); }catch(err){ console.error(err); $("ferr").textContent="Couldn't save ("+String(err&&err.message||err).slice(0,160)+"). Send Claude a screenshot of this."; $("saveBtn").disabled=false; }
+});
+async function saveGameForm(){
   const g={date:$("g-date").value,time:$("g-time").value.trim(),team:$("g-team").value.trim(),ha:$("g-ha").value,
     facility:$("g-fac").value,opp:$("g-opp").value.trim(),depart:$("g-ha").value==="A"?$("g-depart").value.trim():"",tent:$("g-tent").checked,cancelled:$("g-cancel").checked};
   if(!g.date||!g.team||!g.opp){ $("ferr").textContent="Date, team, and opponent are required."; return; }
@@ -1380,7 +1395,9 @@ $("form").addEventListener("submit",async e=>{
     if(g.ha==="H"&&(pos.length!==def.length||pos.some(k=>!def.includes(k))))g.pos=pos; else if(g.ha!=="H"&&oldG&&Array.isArray(oldG.pos))g.pos=oldG.pos; }
   if(isAllDay(g.time))g.time=ALLDAY;
   if(g.ha==="H"&&!g.cancelled){ // an all-day home game blocks every other home game that date (any venue)
-    let same=[]; try{ same=(await gamesCol().where("date","==",g.date).get()).docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x.id!==editingId&&x.ha==="H"&&!x.cancelled); }catch(e){}
+    let same=[]; try{ const q=gamesCol().where("date","==",g.date).get(), to=new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),8000));
+      same=(await Promise.race([q,to])).docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x.id!==editingId&&x.ha==="H"&&!x.cancelled); }
+    catch(e){ if(String(e&&e.message)==="timeout"){ $("ferr").textContent="Not saved. Couldn't reach the schedule to check that day. Check the connection and tap Save again."; return; } }
     const ad=same.find(x=>isAllDay(x.time));
     if(ad){ $("ferr").textContent="Not saved. "+fmtDate(g.date)+" is blocked all day by "+evTeam(ad.team)+" vs "+ad.opp+". No other home games can be added that day."; return; }
     if(isAllDay(g.time)&&same.length){ $("ferr").textContent="Not saved. An all-day entry blocks every home game that day, and "+fmtDate(g.date)+" already has: "+same.slice(0,4).map(x=>evTeam(x.team)+" vs "+x.opp+" ("+(x.time||"TBA")+")").join("; ")+(same.length>4?"…":"")+"."; return; }
@@ -1415,9 +1432,9 @@ $("form").addEventListener("submit",async e=>{
     if(canEdit)await record((editingId?"edit ":"add ")+g.team+" "+vs(g)+" "+fmtDate(g.date),[{id:ref.id,d:old?clean(old):null}].concat(asgBefore?[asgBefore]:[],suBefore)); toast(editingId?"Game saved":"Game added"); closeSheet();
     if(canEdit&&old&&!old.cancelled&&g.cancelled)offerCancelEmail(ref.id,g); // only when the AD cancels by hand here (Dec 14)
     if(canEdit&&old&&g.ha==="H"&&!g.cancelled&&(old.date!==g.date||(old.time||"")!==(g.time||""))&&window.Texting)Texting.onGameTimeChange(ref.id,{date:old.date,time:old.time||""});
-  }catch(err){ $("ferr").textContent=denied(err)?"You don't have permission to change the schedule.":"Couldn't save. Check your connection and try again."; }
+  }catch(err){ console.error(err); $("ferr").textContent=denied(err)?"You don't have permission to change the schedule.":"Couldn't save ("+String(err&&err.message||err).slice(0,160)+"). Check your connection and try again."; }
   $("saveBtn").disabled=false;
-});
+}
 
 // ---- practices ----
 function pracCol(){ return fdb.collection("practices"); }
@@ -1866,7 +1883,23 @@ $("we-save").onclick=async()=>{
   catch(e){ $("weErr").textContent=denied(e)?"Saving was blocked. Publish the new Firebase rules first.":"Couldn't save. Check your connection."; }
   $("we-save").disabled=false;
 };
-async function fillWorkerNames(){ try{ const y=seasonOf(iso(new Date())); const ss=await suCol().where("date",">=",y+"-07-01").where("date","<=",(y+1)+"-06-30").get(); const n=[...new Set(ss.docs.map(d=>String(d.data().name||"").replace(/\s+/g," ").trim()).filter(Boolean))].sort(); $("workerNames").innerHTML=n.map(x=>`<option value="${esc(x)}">`).join(""); }catch(_){} }
+// Worker spots in the game form pick from approved people only (Andrew, Dec 20): approved workers, plus
+// administrators and the ADs for supervision. A name already on a spot that isn't approved stays, marked.
+let apNames=null;
+async function fillWorkerNames(){ try{
+  const [ap,as,wd,co]=await Promise.all([apCol().get(),fdb.collection("workerAccounts").get(),fdb.collection("workerDirectory").get(),coachCol().get()]);
+  const byUid={}, byEm={}; as.docs.forEach(d=>{ const x=d.data(); byUid[d.id]=x.name||""; if(x.email)byEm[String(x.email).toLowerCase()]=x.name||""; });
+  wd.docs.forEach(d=>{ const x=d.data(); if(x.email&&x.name&&!byEm[String(x.email).toLowerCase()])byEm[String(x.email).toLowerCase()]=x.name; });
+  const n=new Set(); ap.docs.forEach(d=>{ const x=d.data(), nm=x.name||byUid[d.id]||byEm[d.id.toLowerCase()]||(x.email&&byEm[String(x.email).toLowerCase()]); if(nm)n.add(String(nm).replace(/\s+/g," ").trim()); });
+  const adm=new Set(["Andrew Cunningham","Ryan Hargis"]); co.docs.forEach(d=>{ const x=d.data(); if(x.role==="admin"&&x.name)adm.add(String(x.name).trim()); });
+  apNames={workers:[...n].filter(Boolean).sort(),admin:[...adm].sort()};
+}catch(_){ apNames=apNames||{workers:[],admin:[]}; } }
+function wkOptions(k,curName){
+  const L=apNames?(k==="admin"?[...new Set(apNames.admin.concat(apNames.workers))]:apNames.workers):[];
+  const cur=String(curName||"").trim(), has=L.some(x=>x.toLowerCase()===cur.toLowerCase());
+  return `<option value="">${k==="nurse"?"Not assigned":"Open"}</option>`+(cur&&!has?`<option value="${esc(cur)}" selected>${esc(cur)} (not on approved list)</option>`:"")+
+    L.map(x=>`<option value="${esc(x)}"${x.toLowerCase()===cur.toLowerCase()?" selected":""}>${esc(x)}</option>`).join("")+(apNames?"":`<option disabled>Loading approved people…</option>`);
+}
 
 // ---- sign up to work ----
 let wkGames=[], wkSu={};
@@ -2579,6 +2612,10 @@ $("undoBtn").onclick=async()=>{
   }catch(e){ toast(denied(e)?"You don't have permission to change the schedule.":"Couldn't undo. Try again."); }
   b.disabled=false; renderUndo();
 };
+// Bridge for the new layout (shell.js, Andrew Dec 19): read-only view of who's signed in plus the helpers it reuses.
+window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb}),
+  openSheet:g=>openSheet(g), closeSheet:()=>closeSheet(), render:()=>render(),
+  h:{todayIso,iso,sortGames,isEvents,FAC,vs,mins,isAllDay,MN,needsRefs,refLabel,posFor,hasWork,POSL,slotsFor,canGameFor,fmtDate} };
 })();
 </script>
 
@@ -2601,5 +2638,6 @@ $("undoBtn").onclick=async()=>{
     <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
   </form>
 </dialog>
+<script src="shell.js?v=20261221e"></script>
 </body>
 </html>
