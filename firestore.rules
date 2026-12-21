@@ -1,8 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAD() { return request.auth != null && request.auth.token.email == 'ad@sandoval501.org' && request.auth.token.email_verified == true; }
-    function seesRefs() { return request.auth != null && request.auth.token.email_verified == true && request.auth.token.email in ['ad@sandoval501.org', 'cara.garner@sandoval501.org']; }
+    // ADs (Andrew, Dec 21): Andrew and Ryan sign in with their own accounts; ad@ stays an AD account as a backup.
+    function adEmails() { return ['ad@sandoval501.org', 'andrew.cunningham@sandoval501.org', 'ryan.hargis@sandoval501.org']; }
+    function isAD() { return request.auth != null && request.auth.token.email_verified == true && request.auth.token.email in adEmails(); }
+    function seesRefs() { return isAD() || (request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'cara.garner@sandoval501.org'); }
     function coachDoc() { return /databases/$(database)/documents/coaches/$(request.auth.token.email); }
     function isCoachFor(team) { return request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && team in get(coachDoc()).data.teams; }
     function isGameCoachFor(team) { return isCoachFor(team) && get(coachDoc()).data.get('games', false) == true; }
@@ -20,7 +22,7 @@ service cloud.firestore {
       && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.docId == id
       && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.by == request.auth.token.email.lower()
       && getAfter(/databases/$(database)/documents/changeLog/$(request.resource.data.logId)).data.at == request.time; }
-    // Only ad@ reads the history; anyone signed in writes their own entry; nobody edits or erases one.
+    // Only the ADs read the history; anyone signed in writes their own entry; nobody edits or erases one.
     match /changeLog/{id} { allow read: if isAD(); allow update, delete: if false;
       allow create: if request.auth != null && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'col', 'docId', 'action', 'before', 'after', 'what'])

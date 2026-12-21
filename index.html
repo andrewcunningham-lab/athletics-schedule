@@ -826,8 +826,9 @@ const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const pad=n=>String(n).padStart(2,"0");
 const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const todayIso=iso(new Date());
-const EDITOR_EMAIL="ad@sandoval501.org";
-const REF_VIEWERS=["ad@sandoval501.org","cara.garner@sandoval501.org"];
+// ADs (Andrew, Dec 21): personal sign-ins for Andrew and Ryan; ad@ stays an AD account as a backup. Keep in step with adEmails() in firestore.rules.
+const AD_EMAILS=["ad@sandoval501.org","andrew.cunningham@sandoval501.org","ryan.hargis@sandoval501.org"];
+const REF_VIEWERS=AD_EMAILS.concat(["cara.garner@sandoval501.org"]);
 const POS=[["admin","Admin"],["book","Scorebook"],["clock","Main Clock"],["clock2","Clock 2"],["gate","Gate"],["conc","Concessions"],["nurse","Nurse"]];
 const POSL=Object.fromEntries(POS);
 const SIGNABLE=["admin","book","clock","clock2","gate","conc"];
@@ -1325,7 +1326,7 @@ async function checkSetup(){
 }
 function setEditor(user){
   me=user||null;
-  canEdit=!!(user&&user.email&&user.email.toLowerCase()===EDITOR_EMAIL);
+  canEdit=!!(user&&user.email&&AD_EMAILS.includes(user.email.toLowerCase()));
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";

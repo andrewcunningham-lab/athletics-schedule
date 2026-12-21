@@ -55,5 +55,13 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("principal can't mark a report reviewed", assertFails(updateDoc(doc(db, "reports", "rb"), { status: "reviewed" })));
     await t("principal can't edit a game", assertFails(updateDoc(doc(db, "games", "g1"), { time: "1:00 PM" })));
     await t("stranger still can't read officials", assertFails(getDoc(doc(as(OTHER), "refAssign", "g1")))); }
+  // --- Personal AD sign-ins (Dec 21): Andrew and Ryan act as ADs; others don't
+  { await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "games", "pg1"), { date: "2027-01-05", team: "HS Boys Basketball", ha: "H", opp: "Odin" }); });
+    for (const em of ["andrew.cunningham@sandoval501.org", "ryan.hargis@sandoval501.org"]) {
+      await t(em + " edits a game", assertSucceeds(updateDoc(doc(as(em), "games", "pg1"), { time: "6:00 PM" })));
+      await t(em + " reads officials", assertSucceeds(getDoc(doc(as(em), "refAssign", "g1"))));
+    }
+    await t("ad@ still edits a game", assertSucceeds(updateDoc(doc(as(AD), "games", "pg1"), { time: "6:30 PM" })));
+    await t("a look-alike address can't edit", assertFails(updateDoc(doc(as("andrew.cunningham@sandoval501.org.evil.com"), "games", "pg1"), { time: "1:00 PM" }))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
