@@ -75,6 +75,7 @@
     ps.innerHTML='<button type="button" data-m="m-games">Games</button><button type="button" data-m="m-prac">Practices</button>';
     ps.addEventListener("click",function(e){ var b=e.target.closest("[data-m]"); if(!b)return; var t=$(b.dataset.m); if(t)t.click(); syncPubSwitch(); });
     if(mh)mh.parentNode.insertBefore(ps,mh);
+    var cv=$("calView"); if(cv){ var nx=document.createElement("aside"); nx.id="shNext"; nx.className="sh-nextcol"; nx.setAttribute("aria-label","Next up"); cv.appendChild(nx); }
     // phone: the old toolbar folds behind one button (Add game stays out)
     var tb=document.querySelector(".tools");
     if(tb){ var tg=document.createElement("button"); tg.type="button"; tg.className="btn sh-tg"; tg.textContent="Filters & options";
@@ -82,7 +83,7 @@
       tb.insertBefore(tg,tb.firstChild); }
   }
 
-  function syncPubSwitch(){ var ps=$("shPubSwitch"); if(!ps)return; ps.querySelectorAll("[data-m]").forEach(function(b){ var t=$(b.dataset.m); b.setAttribute("aria-pressed",t&&t.getAttribute("aria-pressed")==="true"?"true":"false"); }); }
+  function syncPubSwitch(){ var ps=$("shPubSwitch"); if(!ps)return; ps.querySelectorAll("[data-m]").forEach(function(b){ var t=$(b.dataset.m); b.setAttribute("aria-pressed",t&&t.getAttribute("aria-pressed")==="true"?"true":"false"); });  var mp=$("m-prac"); document.body.classList.toggle("sh-prac",!!(mp&&mp.getAttribute("aria-pressed")==="true")); }
   // ---------- role sync (runs after every render) ----------
   var lastRole="";
   function sync(){
@@ -92,6 +93,7 @@
     document.body.classList.toggle("sh-public",!staff);
     var cta=$("shCta"); if(cta)cta.hidden=staff;
     var psw=$("shPubSwitch"); if(psw)psw.hidden=staff; syncPubSwitch();
+    if(!staff)try{ drawNext(); }catch(_){}
     var ib=$("shInboxNav"); if(ib)ib.hidden=!isAD();
     var ab=$("authBtn"); if(ab&&!staff&&ab.textContent==="Sign in")ab.textContent="Staff sign in";
     var role=(staff?"s":"p")+(isAD()?"a":"")+visibleTools().map(function(g){ return g[1].length; }).join(",");
@@ -265,6 +267,56 @@
     var g=(S().games||[]).find(function(x){ return x.id===c.dataset.id; }); if(!g)return;
     e.stopPropagation(); e.preventDefault(); openDrawer(g);
   },true);
+
+  // ---------- Edit game form, Wonder look (Andrew, Dec 21) ----------
+  // The old controls stay and still do the saving; these buttons and dropdowns set them.
+  function setSel(sel,v){ if(!sel||sel.value===v)return; sel.value=v; sel.dispatchEvent(new Event("change",{bubbles:true})); sel.dispatchEvent(new Event("input",{bubbles:true})); }
+  function enhanceForm(){
+    var ha=$("g-ha"), fac=$("g-fac"); if(!ha||!fac)return;
+    if(!$("shHA")){
+      var w=document.createElement("div"); w.id="shHA"; w.className="sh-seg"; w.setAttribute("role","group"); w.setAttribute("aria-label","Home or away");
+      w.innerHTML='<button type="button" data-v="H"><b class="ha H">H</b> Home</button><button type="button" data-v="A"><b class="ha A">A</b> Away</button>';
+      w.addEventListener("click",function(e){ var b=e.target.closest("[data-v]"); if(b){ setSel(ha,b.dataset.v); syncForm(); } });
+      ha.parentNode.insertBefore(w,ha); ha.classList.add("sh-hide");
+      var f=document.createElement("div"); f.id="shFac"; f.className="sh-chips"; f.setAttribute("role","group"); f.setAttribute("aria-label","Venue");
+      f.innerHTML=["HS gym","GS gym","School field","Park field"].map(function(v){ return '<button type="button" data-v="'+v+'">⌖ '+v+'</button>'; }).join("")+'<button type="button" data-v="">No venue</button>';
+      f.addEventListener("click",function(e){ var b=e.target.closest("[data-v]"); if(b){ setSel(fac,b.dataset.v); syncForm(); } });
+      fac.parentNode.insertBefore(f,fac); fac.classList.add("sh-hide");
+      var lbl=fac.parentNode.querySelector(".lbl"); if(lbl)lbl.textContent="Venue";
+      var sb=$("saveBtn"); if(sb)sb.textContent="Save game";
+    }
+    syncForm();
+  }
+  function syncForm(){
+    var ha=$("g-ha"), fac=$("g-fac");
+    document.querySelectorAll("#shHA [data-v]").forEach(function(b){ b.setAttribute("aria-pressed",ha&&b.dataset.v===ha.value?"true":"false"); });
+    document.querySelectorAll("#shFac [data-v]").forEach(function(b){ b.setAttribute("aria-pressed",fac&&b.dataset.v===fac.value?"true":"false"); });
+    var fw=$("shFac"); if(fw)fw.parentNode.hidden=ha&&ha.value==="A"&&!fac.value;
+    // officials: a dropdown of the officials list for each slot; the typed box stays hidden and holds the value
+    var dl=$("refNames"), names=dl?Array.prototype.map.call(dl.options,function(o){ return o.value; }).filter(Boolean):[];
+    for(var i=0;i<3;i++){ var inp=$("of-"+i); if(!inp)continue;
+      var sel=$("shOf-"+i);
+      if(!sel){ sel=document.createElement("select"); sel.id="shOf-"+i; sel.setAttribute("aria-label","Official "+(i+1)); inp.parentNode.insertBefore(sel,inp); inp.classList.add("sh-hide");
+        (function(inp,sel){ sel.addEventListener("change",function(){ inp.value=sel.value; inp.dispatchEvent(new Event("input",{bubbles:true})); inp.dispatchEvent(new Event("change",{bubbles:true})); }); })(inp,sel); }
+      var cur=inp.value.trim(), has=names.some(function(n){ return n.toLowerCase()===cur.toLowerCase(); });
+      sel.innerHTML='<option value="">Open</option>'+(cur&&!has?'<option selected value="'+escH(cur)+'">'+escH(cur)+' (not on officials list)</option>':'')+names.map(function(n){ return '<option value="'+escH(n)+'"'+(n.toLowerCase()===cur.toLowerCase()?" selected":"")+'>'+escH(n)+'</option>'; }).join("");
+    }
+  }
+  (function(){ var sh=$("sheet"); if(!sh)return;
+    new MutationObserver(function(){ if(!sh.hidden)setTimeout(enhanceForm,0); }).observe(sh,{attributes:true,attributeFilter:["hidden"]});
+    var os=$("offSlots"); if(os)new MutationObserver(function(){ setTimeout(syncForm,0); }).observe(os,{childList:true});
+    document.addEventListener("change",function(e){ if(e.target&&(e.target.id==="g-ha"||e.target.id==="g-fac"))syncForm(); });
+  })();
+
+  // ---------- Laptop public: Next up beside the month (Andrew, Dec 21) ----------
+  function drawNext(){
+    var el=$("shNext"); if(!el)return; var h=H(), st=S(), t0=h.todayIso;
+    var up=(st.games||[]).filter(function(g){ return g.date>=t0&&!g.cancelled&&!h.isEvents(g.team); }).sort(h.sortGames).slice(0,6);
+    if(!up.length){ el.innerHTML='<div class="sh-card"><h3>Coming up</h3><p class="sh-muted">No more games this month. Use the arrows to see next month.</p></div>'; return; }
+    var g=up[0], FAC=h.FAC, ven=function(x){ return x.ha!=="A"&&x.facility?(FAC[x.facility]?FAC[x.facility].l:x.facility):""; };
+    el.innerHTML='<div class="sh-next"><div class="deyebrow">Next up</div><h2>'+escH(g.team)+' '+escH(h.vs(g))+'</h2><div>'+escH(g.date===t0?"Today":h.fmtDate(g.date))+' • '+escH(g.time||"TBA")+(ven(g)?' • '+escH(ven(g)):'')+(g.ha==="A"&&g.depart?' • Bus '+escH(g.depart):'')+'</div></div>'+
+      (up.length>1?'<div class="sh-card"><h3>Coming up</h3>'+up.slice(1).map(function(x){ var ha=x.ha==="A"?"A":"H"; return '<div class="sh-up" style="--c:'+(ha==="A"?"var(--awayc)":"var(--homec)")+'"><div><span class="ha '+ha+'">'+ha+'</span>'+(ven(x)?'<span class="ven">⌖ '+escH(ven(x))+'</span>':'')+'<b>'+escH(x.team)+'</b></div><div class="sh-muted">'+escH(h.vs(x))+' • '+escH(h.fmtDate(x.date))+', '+escH(x.time||"TBA")+'</div></div>'; }).join("")+'</div>':'');
+  }
   // ---------- hook in ----------
   function start(){
     build();
