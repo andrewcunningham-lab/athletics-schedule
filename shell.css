@@ -243,3 +243,10 @@ body.sh-prac #calKey{display:none}
 .nv-count{background:var(--scarlet);color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:0 6px;margin-left:4px}
 @media (max-width:900px){ .sh-nav .nv{position:relative} .nv-count{position:absolute;top:0;right:calc(50% - 22px);margin:0} }
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+/* Inbox: dismiss from the list (Andrew, Dec 21) */
+.ib-item{position:relative}
+.ib-row{padding-right:96px}
+.ib-dis{position:absolute;top:34px;right:12px;font:inherit;font-size:13px;font-weight:700;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.ib-row.open~.ib-dis{top:34px}
+.ib-bulk{margin:0 0 10px} .ib-hint{margin-top:8px;font-size:12.5px}

@@ -362,31 +362,39 @@
       !all.length?'<p class="sh-muted" style="padding:14px">Nothing here yet. Emails show up within 5 minutes once the ad@ inbox sync is turned on.</p>':
       !rows.length?'<p class="sh-muted" style="padding:14px">'+({unclaimed:"Nothing unclaimed. Nice.",mine:"Nothing claimed by you.",waiting:"Nothing waiting.",all:"Empty."})[inboxTab]+'</p>':
       rows.map(function(x){ return row(x,me); }).join("");
-    el.innerHTML='<div class="ib-head"><h2 class="sh-h">AD Inbox</h2><span class="sh-muted">ad@sandoval501.org</span></div><div class="ib-tabs" role="group" aria-label="Inbox view">'+tabs+'</div><div class="ib-list">'+list+'</div>';
+    var bulk=inboxTab!=="all"&&rows.length>1?'<div class="ib-bulk"><button type="button" class="btn" data-ibulk="1">Dismiss all '+rows.length+' here</button></div>':'';
+    el.innerHTML='<div class="ib-head"><h2 class="sh-h">AD Inbox</h2><span class="sh-muted">ad@sandoval501.org</span></div><div class="ib-tabs" role="group" aria-label="Inbox view">'+tabs+'</div>'+bulk+'<div class="ib-list">'+list+'</div><p class="sh-muted ib-hint">Dismissed emails stay in Gmail. Find them under All to bring one back.</p>';
   }
   function row(x,me){
     var open=inboxOpen===x.id, opened=(x.openedBy||[]).filter(function(e){ return e!==me; }).map(nm);
     var pills=[];
     pills.push(x.claimedBy?'<span class="dpill '+(x.claimedBy===me?"ok":"wait")+'">'+(x.claimedBy===me?"✓ Claimed by you":"Claimed by "+escH(nm(x.claimedBy)))+'</span>':'<span class="dpill need">! Unclaimed</span>');
     if(waiting(x))pills.push('<span class="dpill wait">Waiting until '+escH(H().fmtDate(x.waitUntil))+'</span>');
-    if(x.doneAt)pills.push('<span class="dpill ok">✓ Done</span>');
+    if(x.doneAt)pills.push('<span class="dpill ok">✓ Dismissed</span>');
     pills.push('<span class="dpill wait">'+(opened.length?"Opened by "+escH(opened.join(", ")):(x.openedBy||[]).length?"Opened by you":"Not opened")+'</span>');
     if(x.gameId)pills.push('<span class="dpill ok">Linked: '+escH(x.gameLabel||"game")+'</span>');
     var head='<button type="button" class="ib-row'+(open?" open":"")+(x.unread?" unread":"")+'" data-iid="'+escH(x.id)+'"><div class="ib-top"><b>'+escH(x.fromName||x.fromEmail)+'</b><span>'+escH(when(x.date))+'</span></div><div class="ib-subj">'+escH(x.subject)+(x.count>1?' <span class="sh-muted">('+x.count+')</span>':'')+'</div><div class="ib-pills">'+pills.join("")+'</div></button>';
-    if(!open)return '<div class="ib-item">'+head+'</div>';
+    var dis=x.doneAt?'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" data-undo="1" aria-label="Bring back">Bring back</button>':'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" aria-label="Dismiss">Dismiss</button>';
+    if(!open)return '<div class="ib-item">'+head+dis+'</div>';
     var g=x.gameId&&findGame(x.gameId);
     var det='<div class="ib-detail"><p class="ib-snip">'+escH(x.snippet||"")+'…</p><p class="sh-muted">From '+escH(x.fromEmail)+'</p>'+
       (x.note?'<p class="ib-note"><b>Note'+(x.noteBy?" from "+escH(nm(x.noteBy)):"")+':</b> '+escH(x.note)+'</p>':'')+
       '<div class="ib-acts">'+(x.claimedBy===me?'<button type="button" class="btn" data-ia="release">Release</button>':'<button type="button" class="btn primary" data-ia="claim">'+(x.claimedBy?"Take it over":"Claim")+'</button>')+
       '<a class="btn" href="'+gmailLink(x.id)+'" target="_blank" rel="noopener">Open in Gmail</a>'+
-      (x.doneAt?'<button type="button" class="btn" data-ia="undone">Not done</button>':'<button type="button" class="btn" data-ia="done">Done</button>')+'</div>'+
+      (x.doneAt?'<button type="button" class="btn" data-ia="undone">Bring back</button>':'<button type="button" class="btn" data-ia="done">Dismiss</button>')+'</div>'+
       '<label class="ib-field"><span>Waiting until</span><span class="ib-inline"><input type="date" data-if="wait" value="'+escH(x.waitUntil||"")+'"><button type="button" class="btn" data-ia="wait">Set</button>'+(x.waitUntil?'<button type="button" class="btn" data-ia="nowait">Clear</button>':'')+'</span></label>'+
       '<label class="ib-field"><span>Linked game</span><span class="ib-inline"><select data-if="game">'+gameOptions(x.gameId)+'</select>'+(g?'<button type="button" class="btn" data-ia="opengame">Open game</button>':'')+'</span></label>'+
       '<label class="ib-field"><span>Note for each other</span><span class="ib-inline"><input type="text" data-if="note" maxlength="300" value="'+escH(x.note||"")+'" placeholder="e.g. Called them, waiting on bus time"><button type="button" class="btn" data-ia="note">Save note</button></span></label></div>';
-    return '<div class="ib-item">'+head+det+'</div>';
+    return '<div class="ib-item">'+head+dis+det+'</div>';
   }
   document.addEventListener("click",function(e){
     var t=e.target.closest("[data-itab]"); if(t){ inboxTab=t.dataset.itab; inboxOpen=null; drawInbox(); return; }
+    var di=e.target.closest("[data-idis]"); if(di){ e.stopPropagation(); var FV0=firebase.firestore.FieldValue;
+      upd(di.dataset.idis,di.dataset.undo?{doneBy:FV0.delete(),doneAt:FV0.delete()}:{doneBy:meEmail(),doneAt:Date.now()}); if(inboxOpen===di.dataset.idis)inboxOpen=null; return; }
+    var bk=e.target.closest("[data-ibulk]"); if(bk){ var rs=(inbox||[]).filter(function(x){ return inTab(x,inboxTab); });
+      if(!rs.length||!confirm("Dismiss all "+rs.length+" emails in this list? They stay in Gmail, and you can bring any back from All."))return;
+      var b=S().fdb.batch(), me=meEmail(), now=Date.now(); rs.slice(0,450).forEach(function(x){ b.update(S().fdb.collection("inboxMail").doc(x.id),{doneBy:me,doneAt:now}); });
+      b.commit().catch(function(err){ alert("Couldn't dismiss those ("+(err&&err.message||err)+")."); }); inboxOpen=null; return; }
     var r=e.target.closest(".ib-row[data-iid]"); if(r){ var id=r.dataset.iid; inboxOpen=inboxOpen===id?null:id;
       var x=(inbox||[]).find(function(y){ return y.id===id; }), me=meEmail();
       if(inboxOpen&&x&&me&&(x.openedBy||[]).indexOf(me)<0&&window.firebase)upd(id,{openedBy:firebase.firestore.FieldValue.arrayUnion(me)});
