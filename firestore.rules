@@ -134,7 +134,9 @@ service cloud.firestore {
     // AD inbox (Dec 21): the ad@ inbox sync script writes the email summaries with ad@'s own access. In the scheduler the ADs
     // only read them and set the shared-inbox fields: who claimed it, waiting date, linked game, note, who opened it, done.
     match /inboxMail/{id} { allow read: if isAD();
-      allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt', 'waitUntil', 'gameId', 'gameLabel', 'note', 'noteBy', 'openedBy', 'doneBy', 'doneAt']); }
+      allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt', 'waitUntil', 'gameId', 'gameLabel', 'note', 'noteBy', 'openedBy', 'doneBy', 'doneAt', 'noSugg']); }
+    // Senders the ADs taught the inbox (Andrew, Dec 22): email address -> school, used for game suggestions.
+    match /inboxSenders/{email} { allow read, write: if isAD(); }
     match /signups/{id} { allow read: if true; allow write: if isAD();
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId))
         && request.resource.data.date == get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.date;

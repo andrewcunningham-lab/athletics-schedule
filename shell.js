@@ -344,14 +344,14 @@
   function upd(id,data){ var st=S(); if(!st.fdb)return Promise.reject(new Error("Not signed in"));
     return st.fdb.collection("inboxMail").doc(id).update(data).catch(function(e){ alert("Couldn't save that ("+(e&&e.message||e)+")."); }); }
   function gameOptions(cur){
-    var h=H(), seen={}, list=[].concat(todayGames||[],S().games||[]).filter(function(g){ if(seen[g.id])return false; seen[g.id]=1; return g.date>=todayStr(); }).sort(h.sortGames).slice(0,60);
+    var h=H(), seen={}, list=[].concat(todayGames||[],S().games||[],SG.games).filter(function(g){ if(seen[g.id])return false; seen[g.id]=1; return g.date>=todayStr(); }).sort(h.sortGames).slice(0,60);
     return '<option value="">No game linked</option>'+list.map(function(g){ return '<option value="'+escH(g.id)+'"'+(g.id===cur?" selected":"")+'>'+escH(g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date))+'</option>'; }).join("");
   }
-  function findGame(id){ return (S().games||[]).find(function(g){ return g.id===id; })||(todayGames||[]).find(function(g){ return g.id===id; }); }
+  function findGame(id){ return (S().games||[]).find(function(g){ return g.id===id; })||(todayGames||[]).find(function(g){ return g.id===id; })||SG.games.find(function(g){ return g.id===id; }); }
   function drawInbox(){
     var el=$("shInbox"); if(!el)return;
     if(!isAD()){ el.innerHTML=""; return; }
-    watchInbox(); if(todayGames==null)loadTodayGames(function(){ if(document.body.dataset.sh==="inbox")drawInbox(); });
+    watchInbox(); loadSugg(); if(todayGames==null)loadTodayGames(function(){ if(document.body.dataset.sh==="inbox")drawInbox(); });
     var me=meEmail(), all=inbox||[];
     var tabs=[["unclaimed","Unclaimed"],["mine","Mine"],["waiting","Waiting"],["all","All"]].map(function(t){
       var n=t[0]==="all"?0:all.filter(function(x){ return inTab(x,t[0]); }).length;
@@ -373,9 +373,10 @@
     if(x.doneAt)pills.push('<span class="dpill ok">✓ Dismissed</span>');
     pills.push('<span class="dpill wait">'+(opened.length?"Opened by "+escH(opened.join(", ")):(x.openedBy||[]).length?"Opened by you":"Not opened")+'</span>');
     if(x.gameId)pills.push('<span class="dpill ok">Linked: '+escH(x.gameLabel||"game")+'</span>');
+    var sg=suggest(x);
     var head='<button type="button" class="ib-row'+(open?" open":"")+(x.unread?" unread":"")+'" data-iid="'+escH(x.id)+'"><div class="ib-top"><b>'+escH(x.fromName||x.fromEmail)+'</b><span>'+escH(when(x.date))+'</span></div><div class="ib-subj">'+escH(x.subject)+(x.count>1?' <span class="sh-muted">('+x.count+')</span>':'')+'</div><div class="ib-pills">'+pills.join("")+'</div></button>';
     var dis=x.doneAt?'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" data-undo="1" aria-label="Bring back">Bring back</button>':'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" aria-label="Dismiss">Dismiss</button>';
-    if(!open)return '<div class="ib-item">'+head+dis+'</div>';
+    if(!open)return '<div class="ib-item">'+head+dis+suggHtml(x,sg)+'</div>';
     var g=x.gameId&&findGame(x.gameId);
     var det='<div class="ib-detail"><p class="ib-snip">'+escH(x.snippet||"")+'…</p><p class="sh-muted">From '+escH(x.fromEmail)+'</p>'+
       (x.note?'<p class="ib-note"><b>Note'+(x.noteBy?" from "+escH(nm(x.noteBy)):"")+':</b> '+escH(x.note)+'</p>':'')+
@@ -385,8 +386,91 @@
       '<label class="ib-field"><span>Waiting until</span><span class="ib-inline"><input type="date" data-if="wait" value="'+escH(x.waitUntil||"")+'"><button type="button" class="btn" data-ia="wait">Set</button>'+(x.waitUntil?'<button type="button" class="btn" data-ia="nowait">Clear</button>':'')+'</span></label>'+
       '<label class="ib-field"><span>Linked game</span><span class="ib-inline"><select data-if="game">'+gameOptions(x.gameId)+'</select>'+(g?'<button type="button" class="btn" data-ia="opengame">Open game</button>':'')+'</span></label>'+
       '<label class="ib-field"><span>Note for each other</span><span class="ib-inline"><input type="text" data-if="note" maxlength="300" value="'+escH(x.note||"")+'" placeholder="e.g. Called them, waiting on bus time"><button type="button" class="btn" data-ia="note">Save note</button></span></label></div>';
-    return '<div class="ib-item">'+head+dis+det+'</div>';
+    return '<div class="ib-item">'+head+dis+suggHtml(x,sg)+det+'</div>';
   }
+
+  // ---------- Game suggestions (Andrew, Dec 22: options 1, 2 and 4) ----------
+  // 1  A game code in the subject ("[Game 4K7Q2M]", added to confirmation emails) links the reply to that game.
+  // 2  Who sent it: a school AD (Schools list, or the school's email domain), an official, a Sandoval coach or a worker.
+  // 4  Learned senders: when an AD links an email from a new address to a game, that address is remembered for
+  //    that school (collection inboxSenders), so the next email from it gets a suggestion too.
+  // A suggestion is only a suggestion. It becomes a link when Andrew or Ryan taps Link it.
+  var SG={loading:false,ready:false,games:[],schools:[],refs:[],asg:[],coaches:[],dir:[],accts:[],su:[],senders:{},unsub:null};
+  var GENERIC=/^(gmail|yahoo|ymail|outlook|hotmail|live|msn|aol|icloud|me|mac|comcast|att|sbcglobal|charter|frontier|protonmail|proton)\.|^sandoval501\.org$/i;
+  function nkS(t){ return String(t||"").toLowerCase().replace(/\s*\(.*?\)\s*/g," ").replace(/[^a-z0-9/&]+/g," ").trim(); }
+  function addD(d,n){ var x=new Date(d+"T12:00:00"); x.setDate(x.getDate()+n); return H().iso(x); }
+  function loadSugg(){
+    if(SG.loading||!isAD()||!S().fdb)return; SG.loading=true;
+    var f=S().fdb, t=todayStr(), from=addD(t,-10), to=addD(t,90);
+    var q=function(p){ return p.then(function(sn){ return sn.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }); }).catch(function(){ return []; }); };
+    var rng=function(c){ return q(f.collection(c).where("date",">=",from).where("date","<=",to).get()); };
+    Promise.all([rng("games"),q(f.collection("schools").get()),q(f.collection("refs").get()),rng("refAssign"),q(f.collection("coaches").get()),
+      q(f.collection("workerDirectory").get()),q(f.collection("workerAccounts").get()),rng("signups")]).then(function(r){
+      SG.games=r[0].filter(function(g){ return !g.cancelled; }); SG.schools=r[1]; SG.refs=r[2]; SG.asg=r[3]; SG.coaches=r[4]; SG.dir=r[5]; SG.accts=r[6]; SG.su=r[7];
+      SG.ready=true; if(document.body.dataset.sh==="inbox")drawInbox(); });
+    SG.unsub=f.collection("inboxSenders").onSnapshot(function(sn){ SG.senders={}; sn.docs.forEach(function(d){ SG.senders[d.id]=d.data(); });
+      if(SG.ready&&document.body.dataset.sh==="inbox")drawInbox(); },function(){});
+  }
+  function allGames(){ var seen={}; return [].concat(SG.games,S().games||[],todayGames||[]).filter(function(g){ if(!g||seen[g.id])return false; seen[g.id]=1; return true; }); }
+  function gLabel(g){ var h=H(); return g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date); }
+  function schoolFor(opp){ var k=nkS(opp); if(!k)return null; return SG.schools.find(function(sc){ return [sc.name].concat(sc.aliases||[]).some(function(n){ return nkS(n)===k; }); })||null; }
+  function vsSchool(sc){ var names=[sc.name].concat(sc.aliases||[]).map(nkS); return allGames().filter(function(g){ return names.indexOf(nkS(g.opp))>=0; }); }
+  function codeGames(subj){ var m=String(subj||"").match(/\[Games? ([A-Za-z0-9]{6}(?:\s*,\s*[A-Za-z0-9]{6})*)\]/); if(!m)return [];
+    var codes=m[1].split(/\s*,\s*/), gs=allGames(); return codes.map(function(c){ var hit=gs.filter(function(g){ return g.id.slice(0,6)===c; }); return hit.length===1?hit[0]:null; }).filter(Boolean); }
+  // Who is this sender? Returns {why, games} or null.
+  function senderMatch(addr){
+    addr=String(addr||"").toLowerCase(); if(!addr)return null; var dom=addr.split("@")[1]||"";
+    var sc=SG.schools.find(function(x){ return String(x.email||"").toLowerCase()===addr; });
+    if(sc)return {why:sc.name+" AD on the Schools list", games:vsSchool(sc), known:true};
+    var ref=SG.refs.find(function(x){ return String(x.email||"").toLowerCase()===addr; });
+    if(ref){ var rn=nkS(ref.name); var ids=SG.asg.filter(function(a){ return (a.slots||[]).some(function(s){ return s&&nkS(s.name)===rn; }); }).map(function(a){ return a.id; });
+      return {why:ref.name+", official", games:allGames().filter(function(g){ return ids.indexOf(g.id)>=0; }), known:true}; }
+    var co=SG.coaches.find(function(x){ return String(x.id).toLowerCase()===addr; });
+    if(co&&(co.teams||[]).length)return {why:(co.name||"Sandoval coach")+", coach", games:allGames().filter(function(g){ return co.teams.indexOf(g.team)>=0; }), known:true};
+    var names=SG.dir.filter(function(d){ return String(d.email||"").toLowerCase()===addr; }).map(function(d){ return nkS(d.name); });
+    var uids=SG.accts.filter(function(a){ return String(a.email||"").toLowerCase()===addr; }).map(function(a){ return a.id; });
+    if(names.length||uids.length){ var gid=SG.su.filter(function(s){ return uids.indexOf(s.uid)>=0||names.indexOf(nkS(s.name))>=0; }).map(function(s){ return s.gameId; });
+      if(gid.length)return {why:"Signed up to work", games:allGames().filter(function(g){ return gid.indexOf(g.id)>=0; }), known:true}; }
+    var lr=SG.senders[addr]; if(lr&&lr.school){ var ls=schoolFor(lr.school)||{name:lr.school,aliases:[]};
+      return {why:ls.name+", remembered from "+nm(lr.by)+"'s earlier link", games:vsSchool(ls), known:true}; }
+    if(dom&&!GENERIC.test(dom)){ var ds=SG.schools.find(function(x){ return String(x.email||"").toLowerCase().split("@")[1]===dom; });
+      if(ds)return {why:ds.name+" email address", games:vsSchool(ds), known:false}; }
+    return null;
+  }
+  function pickSoon(gs,skip){ var t=todayStr(), ok=gs.filter(function(g){ return (skip||[]).indexOf(g.id)<0; }).sort(H().sortGames);
+    var up=ok.filter(function(g){ return g.date>=t; }), past=ok.filter(function(g){ return g.date<t&&g.date>=addD(t,-7); });
+    return (up.length?up:past.slice(-3)).slice(0,3); }
+  // What the row shows: {code:game} when the subject has a game code, else {why, list} suggestions.
+  function suggest(x){
+    if(!SG.ready)return null;
+    if(!x.gameId){ var cg=codeGames(x.subject); if(cg.length)return {code:cg}; }
+    if(x.gameId)return null;
+    var m=senderMatch(x.fromEmail); if(!m)return null;
+    var list=pickSoon(m.games,x.noSugg); return list.length?{why:m.why,list:list}:null;
+  }
+  // Remember a new sender's school when an AD links one of their emails to a game.
+  function learn(x,g){
+    var addr=String(x.fromEmail||"").toLowerCase(), dom=addr.split("@")[1]||""; if(!addr||!g||/^sandoval501\.org$/i.test(dom))return;
+    var m=senderMatch(addr); if(m&&m.known&&!SG.senders[addr])return;
+    var sc=schoolFor(g.opp), name=sc?sc.name:String(g.opp||"").trim(); if(!name)return;
+    if(SG.senders[addr]&&SG.senders[addr].school===name)return;
+    S().fdb.collection("inboxSenders").doc(addr).set({school:name,by:meEmail(),at:Date.now()}).catch(function(){});
+  }
+  function linkTo(x,g){ upd(x.id,{gameId:g.id,gameLabel:gLabel(g)}); learn(x,g); }
+  function suggHtml(x,sg,open){
+    if(!sg)return "";
+    if(sg.code)return '<div class="ib-sugg code"><span><b>Game code in the subject:</b> '+sg.code.map(function(g){ return escH(gLabel(g)); }).join("; ")+'</span>'+
+      sg.code.map(function(g){ return '<button type="button" class="btn primary" data-slink="'+escH(g.id)+'" data-sx="'+escH(x.id)+'">Link'+(sg.code.length>1?" "+escH(H().fmtDate(g.date)):" it")+'</button>'; }).join("")+'</div>';
+    return '<div class="ib-sugg"><span><b>Suggested</b> <span class="sh-muted">('+escH(sg.why)+')</span></span>'+sg.list.map(function(g){
+      return '<span class="ib-sg"><span>'+escH(gLabel(g))+'</span><button type="button" class="btn primary" data-slink="'+escH(g.id)+'" data-sx="'+escH(x.id)+'">Link it</button></span>'; }).join("")+
+      '<button type="button" class="btn" data-snot="'+escH(sg.list.map(function(g){ return g.id; }).join(","))+'" data-sx="'+escH(x.id)+'">'+(sg.list.length>1?"None of these":"Not this")+'</button></div>';
+  }
+  document.addEventListener("click",function(e){
+    var l=e.target.closest("[data-slink]"), n=e.target.closest("[data-snot]"); if(!l&&!n)return; e.stopPropagation();
+    var x=(inbox||[]).find(function(y){ return y.id===(l||n).dataset.sx; }); if(!x)return;
+    if(l){ var g=allGames().find(function(y){ return y.id===l.dataset.slink; }); if(g)linkTo(x,g); return; }
+    upd(x.id,{noSugg:firebase.firestore.FieldValue.arrayUnion.apply(null,n.dataset.snot.split(","))});
+  },true);
   document.addEventListener("click",function(e){
     var t=e.target.closest("[data-itab]"); if(t){ inboxTab=t.dataset.itab; inboxOpen=null; drawInbox(); return; }
     var di=e.target.closest("[data-idis]"); if(di){ e.stopPropagation(); var FV0=firebase.firestore.FieldValue;
@@ -414,8 +498,8 @@
   });
   document.addEventListener("change",function(e){
     var s=e.target.closest('[data-if="game"]'); if(!s||!inboxOpen)return;
-    var g=findGame(s.value), h=H(), FV=firebase.firestore.FieldValue;
-    upd(inboxOpen,s.value&&g?{gameId:g.id,gameLabel:g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date)}:{gameId:FV.delete(),gameLabel:FV.delete()});
+    var g=findGame(s.value)||allGames().find(function(y){ return y.id===s.value; }), FV=firebase.firestore.FieldValue, x=(inbox||[]).find(function(y){ return y.id===inboxOpen; });
+    if(s.value&&g&&x)linkTo(x,g); else upd(inboxOpen,{gameId:FV.delete(),gameLabel:FV.delete()});
   });
   // ---------- hook in ----------
   function start(){

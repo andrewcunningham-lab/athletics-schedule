@@ -73,5 +73,12 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("AD can't delete inbox items", assertFails(deleteDoc(doc(A, "inboxMail", "t1"))));
     await t("coach can't read the inbox", assertFails(getDoc(doc(as(COACH), "inboxMail", "t1"))));
     await t("principal can't read the inbox", assertFails(getDoc(doc(as("principal@sandoval501.org"), "inboxMail", "t1")))); }
+  // --- inbox game suggestions (Dec 22)
+  { const A = as(AD);
+    await t("AD hides a suggestion", assertSucceeds(updateDoc(doc(A, "inboxMail", "t1"), { noSugg: ["g1"] })));
+    await t("AD remembers a sender's school", assertSucceeds(setDoc(doc(A, "inboxSenders", "coach@salem.org"), { school: "Salem", by: AD, at: 1 })));
+    await t("Ryan reads remembered senders", assertSucceeds(getDoc(doc(as("ryan.hargis@sandoval501.org"), "inboxSenders", "coach@salem.org"))));
+    await t("coach can't read remembered senders", assertFails(getDoc(doc(as(COACH), "inboxSenders", "coach@salem.org"))));
+    await t("coach can't add a remembered sender", assertFails(setDoc(doc(as(COACH), "inboxSenders", "x@y.org"), { school: "X" }))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
