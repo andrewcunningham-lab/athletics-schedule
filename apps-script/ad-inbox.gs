@@ -3,7 +3,7 @@
  * Every 5 minutes it copies a short summary of each thread in the ad@sandoval501.org inbox into the scheduler
  * (collection inboxMail), so Andrew and Ryan can claim an email, mark it waiting, link it to a game and leave a note.
  * The email itself stays in Gmail: only the subject, sender, date and the first 240 characters of the newest message
- * are copied. Nothing is sent, labeled, archived or deleted. It only reads.
+ * are copied, plus (Dec 22) each message's text for the scheduler's thread view. Nothing is sent, labeled, archived or deleted. It only reads.
  *
  * Setup (one time), signed in as ad@sandoval501.org:
  *  1. script.google.com -> New project. Name it "Sandoval AD inbox sync".
@@ -38,12 +38,19 @@ function run_(dry) {
       var fm = String(msgs[i].getFrom() || ''), mm = fm.match(/<([^>]+)>/), e = (mm ? mm[1] : fm).trim().toLowerCase();
       if (e && !/@sandoval501\.org$/.test(e) && ext.indexOf(e) < 0) ext.push(e);
     }
+    // The whole thread for the scheduler's email view (Andrew, Dec 22): each message's sender, date and text,
+    // with the quoted earlier messages cut off so each one shows once. Newest 25 messages, 4,000 characters each.
+    var thread = msgs.slice(-25).map(function (mg) {
+      var f2 = String(mg.getFrom() || ''), m2 = f2.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>/);
+      return { name: (m2 ? m2[1].trim() : '') || (m2 ? m2[2] : f2).trim(), email: (m2 ? m2[2] : f2).trim().toLowerCase(),
+        date: mg.getDate().toISOString(), body: cleanBody_(mg.getPlainBody()).slice(0, 4000) };
+    });
     seen[t.getId()] = true;
     return { id: t.getId(), data: {
       subject: String(t.getFirstMessageSubject() || '(no subject)').slice(0, 200),
       fromName: (name || addr).slice(0, 120), fromEmail: addr.slice(0, 200),
       date: last.getDate().toISOString(), snippet: body.slice(0, SNIPPET), count: msgs.length,
-      extEmails: ext, unread: t.isUnread(), inInbox: true, syncedAt: now } };
+      extEmails: ext, thread: thread, unread: t.isUnread(), inInbox: true, syncedAt: now } };
   });
   PROJECTS.forEach(function (p) {
     var base = 'https://firestore.googleapis.com/v1/projects/' + p + '/databases/(default)/documents';
@@ -59,6 +66,18 @@ function run_(dry) {
     });
   });
   Logger.log('Threads in inbox: ' + rows.length);
+}
+
+// Drops the quoted earlier messages ("On Tue, Dec 22 ... wrote:" and "> " lines) and extra blank lines.
+function cleanBody_(t) {
+  var lines = String(t || '').replace(/\r/g, '').split('\n'), out = [];
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i], two = l + ' ' + (lines[i + 1] || '');
+    if (/^\s*On .*wrote:\s*$/.test(l) || /^\s*On .*wrote:\s*$/.test(two) || /^-{2,}\s*Original Message/i.test(l) || /^_{5,}/.test(l)) break;
+    if (/^\s*>/.test(l)) continue;
+    out.push(l);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // ---- Firestore REST (ad@'s own access to the Firebase project). Only the synced fields are written,
@@ -83,6 +102,7 @@ function call_(method, url, body) {
 }
 function enc_(v) {
   if (Array.isArray(v)) return { arrayValue: { values: v.map(enc_) } };
+  if (v && typeof v === 'object') { var mf = {}; Object.keys(v).forEach(function (k) { mf[k] = enc_(v[k]); }); return { mapValue: { fields: mf } }; }
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return { integerValue: String(Math.round(v)) };
   return { stringValue: String(v == null ? '' : v) };

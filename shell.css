@@ -258,3 +258,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .ib-sg{display:flex;align-items:center;gap:8px;flex:1 1 100%;justify-content:space-between}
 .ib-sugg .btn{padding:4px 10px;font-size:13px}
 .ib-sugg .btn{white-space:nowrap;flex:0 0 auto}
+
+/* Inbox thread view (Andrew, Dec 22) */
+.ib-thread{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ib-msg{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--surface)}
+.ib-mh{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.ib-me{font-size:12px;margin-top:1px}
+.ib-mb{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:6px;line-height:1.45}

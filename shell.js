@@ -378,7 +378,7 @@
     var dis=x.doneAt?'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" data-undo="1" aria-label="Bring back">Bring back</button>':'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" aria-label="Dismiss">Dismiss</button>';
     if(!open)return '<div class="ib-item">'+head+dis+suggHtml(x,sg)+'</div>';
     var g=x.gameId&&findGame(x.gameId);
-    var det='<div class="ib-detail"><p class="ib-snip">'+escH(x.snippet||"")+'…</p><p class="sh-muted">From '+escH(x.fromEmail)+'</p>'+
+    var det='<div class="ib-detail">'+threadHtml(x)+
       (x.note?'<p class="ib-note"><b>Note'+(x.noteBy?" from "+escH(nm(x.noteBy)):"")+':</b> '+escH(x.note)+'</p>':'')+
       '<div class="ib-acts">'+(x.claimedBy===me?'<button type="button" class="btn" data-ia="release">Release</button>':'<button type="button" class="btn primary" data-ia="claim">'+(x.claimedBy?"Take it over":"Claim")+'</button>')+
       '<a class="btn" href="'+gmailLink(x.id)+'" target="_blank" rel="noopener">Open in Gmail</a>'+
@@ -451,7 +451,7 @@
   // The newest message is often our own reply (from ad@), so also look at the other people on the thread:
   // extEmails from the sync script, and any address quoted in the preview ("Branden Wright <bw@school.org> wrote:").
   function senders(x){ var seen={}, out=[];
-    [x.fromEmail].concat(x.extEmails||[], String(x.snippet||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).forEach(function(e){
+    [x.fromEmail].concat(x.extEmails||[], (x.thread||[]).map(function(m){ return m.email; }).reverse(), String(x.snippet||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).forEach(function(e){
       e=String(e||"").toLowerCase(); if(!e||seen[e]||/@sandoval501\.org$/.test(e))return; seen[e]=1; out.push(e); });
     var own=String(x.fromEmail||"").toLowerCase(); if(/@sandoval501\.org$/.test(own)&&!/^(ad|andrew\.cunningham|ryan\.hargis)@/.test(own))out.unshift(own);
     return out; }
@@ -471,6 +471,15 @@
     return '<div class="ib-sugg"><span><b>Suggested</b> <span class="sh-muted">('+escH(sg.why)+')</span></span>'+sg.list.map(function(g){
       return '<span class="ib-sg"><span>'+escH(gLabel(g))+'</span><button type="button" class="btn primary" data-slink="'+escH(g.id)+'" data-sx="'+escH(x.id)+'">Link it</button></span>'; }).join("")+
       '<button type="button" class="btn" data-snot="'+escH(sg.list.map(function(g){ return g.id; }).join(","))+'" data-sx="'+escH(x.id)+'">'+(sg.list.length>1?"None of these":"Not this")+'</button></div>';
+  }
+  // Whole thread (Andrew, Dec 22), oldest first. Until the sync script saves threads, the preview shows instead.
+  function threadHtml(x){
+    var th=x.thread||[];
+    if(!th.length)return '<p class="ib-snip">'+escH(x.snippet||"")+'…</p><p class="sh-muted">From '+escH(x.fromEmail)+'</p>';
+    return '<div class="ib-thread">'+th.map(function(m){ var d=new Date(m.date);
+      return '<div class="ib-msg"><div class="ib-mh"><b>'+escH(m.name||m.email)+'</b><span class="sh-muted">'+escH(isNaN(d)?"":d.toLocaleString([], {month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}))+'</span></div>'+
+        (m.name&&m.email&&m.name!==m.email?'<div class="sh-muted ib-me">'+escH(m.email)+'</div>':'')+'<div class="ib-mb">'+escH(m.body||"(no text)")+'</div></div>'; }).join("")+
+      ((x.count||0)>th.length?'<p class="sh-muted">Showing the newest '+th.length+' of '+x.count+' messages. Open in Gmail for the rest.</p>':'')+'</div>';
   }
   document.addEventListener("click",function(e){
     var l=e.target.closest("[data-slink]"), n=e.target.closest("[data-snot]"); if(!l&&!n)return; e.stopPropagation();
