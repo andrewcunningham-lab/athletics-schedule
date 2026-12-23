@@ -67,7 +67,8 @@ function work_(dry) {
     }
     var updated = !!(prev && prev.status === 'sent' && !same);
     var v = { school: sc.name, date: longDate_(g.date), game: gameLine_(g) };
-    var subject = (updated ? 'UPDATED: ' : '') + fill_(subjT, v);
+    // Game code at the end of the subject, so the school's reply links to this game in the scheduler's AD Inbox (Dec 22).
+    var subject = (updated ? 'UPDATED: ' : '') + fill_(subjT, v) + ' [Game ' + String(id).slice(0, 6) + ']';
     var body = (updated ? 'This replaces our earlier confirmation for this game. It was ' + longDate_(prev.date) + ' at ' + (prev.time || 'TBA') + '.\n\n' : '') + fill_(bodyT, v);
     if (dry) { Logger.log('Would send to ' + sc.email + ': ' + subject); n++; return; }
     MailApp.sendEmail(sc.email, subject, body, { bcc: AD, replyTo: AD, name: 'Sandoval Athletics' });
