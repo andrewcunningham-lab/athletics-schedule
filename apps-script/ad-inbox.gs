@@ -32,12 +32,18 @@ function run_(dry) {
     var msgs = t.getMessages(), last = msgs[msgs.length - 1], from = String(last.getFrom() || '');
     var m = from.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>/), name = m ? m[1].trim() : '', addr = (m ? m[2] : from).trim().toLowerCase();
     var body = String(last.getPlainBody() || '').replace(/\s+/g, ' ').trim();
+    // Everyone outside Sandoval who wrote on the thread, newest first (Dec 22: our own reply is often the newest message).
+    var ext = [];
+    for (var i = msgs.length - 1; i >= 0 && ext.length < 5; i--) {
+      var fm = String(msgs[i].getFrom() || ''), mm = fm.match(/<([^>]+)>/), e = (mm ? mm[1] : fm).trim().toLowerCase();
+      if (e && !/@sandoval501\.org$/.test(e) && ext.indexOf(e) < 0) ext.push(e);
+    }
     seen[t.getId()] = true;
     return { id: t.getId(), data: {
       subject: String(t.getFirstMessageSubject() || '(no subject)').slice(0, 200),
       fromName: (name || addr).slice(0, 120), fromEmail: addr.slice(0, 200),
       date: last.getDate().toISOString(), snippet: body.slice(0, SNIPPET), count: msgs.length,
-      unread: t.isUnread(), inInbox: true, syncedAt: now } };
+      extEmails: ext, unread: t.isUnread(), inInbox: true, syncedAt: now } };
   });
   PROJECTS.forEach(function (p) {
     var base = 'https://firestore.googleapis.com/v1/projects/' + p + '/databases/(default)/documents';
@@ -76,6 +82,7 @@ function call_(method, url, body) {
   return JSON.parse(res.getContentText());
 }
 function enc_(v) {
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(enc_) } };
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return { integerValue: String(Math.round(v)) };
   return { stringValue: String(v == null ? '' : v) };

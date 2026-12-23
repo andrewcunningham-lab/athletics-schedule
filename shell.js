@@ -445,12 +445,19 @@
     if(!SG.ready)return null;
     if(!x.gameId){ var cg=codeGames(x.subject); if(cg.length)return {code:cg}; }
     if(x.gameId)return null;
-    var m=senderMatch(x.fromEmail); if(!m)return null;
+    var m=null; senders(x).some(function(e){ m=senderMatch(e); return !!m; }); if(!m)return null;
     var list=pickSoon(m.games,x.noSugg); return list.length?{why:m.why,list:list}:null;
   }
+  // The newest message is often our own reply (from ad@), so also look at the other people on the thread:
+  // extEmails from the sync script, and any address quoted in the preview ("Branden Wright <bw@school.org> wrote:").
+  function senders(x){ var seen={}, out=[];
+    [x.fromEmail].concat(x.extEmails||[], String(x.snippet||"").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).forEach(function(e){
+      e=String(e||"").toLowerCase(); if(!e||seen[e]||/@sandoval501\.org$/.test(e))return; seen[e]=1; out.push(e); });
+    var own=String(x.fromEmail||"").toLowerCase(); if(/@sandoval501\.org$/.test(own)&&!/^(ad|andrew\.cunningham|ryan\.hargis)@/.test(own))out.unshift(own);
+    return out; }
   // Remember a new sender's school when an AD links one of their emails to a game.
   function learn(x,g){
-    var addr=String(x.fromEmail||"").toLowerCase(), dom=addr.split("@")[1]||""; if(!addr||!g||/^sandoval501\.org$/i.test(dom))return;
+    var addr=senders(x)[0]||"", dom=addr.split("@")[1]||""; if(!addr||!g||/^sandoval501\.org$/i.test(dom))return;
     var m=senderMatch(addr); if(m&&m.known&&!SG.senders[addr])return;
     var sc=schoolFor(g.opp), name=sc?sc.name:String(g.opp||"").trim(); if(!name)return;
     if(SG.senders[addr]&&SG.senders[addr].school===name)return;
