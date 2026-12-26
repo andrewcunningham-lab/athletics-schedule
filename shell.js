@@ -165,15 +165,21 @@
   }
 
   // ---------- Today ----------
-  var todayGames=null, tgBusy=false;
+  // Live (Andrew, Dec 26): a time changed after the page opened ("6:30" showing as TBA) now shows right away.
+  var todayGames=null, tgBusy=false, tgUnsub=null, tgFrom="", tgCbs=[];
+  function inboxRedraw(){ if(document.body.dataset.sh==="inbox")drawInbox(); }
   function loadTodayGames(cb){
-    if(tgBusy)return; tgBusy=true;
+    if(cb&&tgCbs.indexOf(cb)<0)tgCbs.push(cb);
+    var h=H(), t0=H().iso(new Date()), d1=new Date(); d1.setDate(d1.getDate()+13); var t1=h.iso(d1);
+    if(tgUnsub&&tgFrom===t0)return;
+    if(tgUnsub){ tgUnsub(); tgUnsub=null; }
+    tgBusy=true; tgFrom=t0;
     try{
-      var h=H(), t0=h.todayIso, d1=new Date(); d1.setDate(d1.getDate()+13); var t1=h.iso(d1);
-      S().fdb.collection("games").where("date",">=",t0).where("date","<=",t1).get().then(function(s){
-        todayGames=s.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).filter(function(x){ return x.date>=t0&&x.date<=t1; }).sort(H().sortGames); tgBusy=false; cb(); })
-        .catch(function(){ tgBusy=false; todayGames=todayGames||[]; cb(); });
-    }catch(_){ tgBusy=false; todayGames=[]; cb(); }
+      tgUnsub=S().fdb.collection("games").where("date",">=",t0).where("date","<=",t1).onSnapshot(function(sn){
+        todayGames=sn.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).filter(function(x){ return x.date>=t0&&x.date<=t1; }).sort(H().sortGames);
+        tgBusy=false; tgCbs.forEach(function(f){ try{ f(); }catch(_){} }); },
+        function(){ tgBusy=false; todayGames=todayGames||[]; tgCbs.forEach(function(f){ try{ f(); }catch(_){} }); });
+    }catch(_){ tgBusy=false; todayGames=[]; cb&&cb(); }
   }
   function gameCard(g){
     var h=H(), st=S(), FAC=h.FAC, ha=g.ha==="A"?"A":"H", ev=h.isEvents(g.team);
@@ -202,7 +208,7 @@
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
     el.innerHTML='<h2 class="sh-h">Today • '+escH(title)+'</h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
     if(wide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
-    if(todayGames==null)loadTodayGames(drawToday);
+    loadTodayGames(drawToday);
     if(!wx)loadWx(drawToday);
   }
   document.addEventListener("click",function(e){
@@ -210,7 +216,7 @@
     var g=(S().games||[]).find(function(x){ return x.id===b.dataset.gid; })||(todayGames||[]).find(function(x){ return x.id===b.dataset.gid; });
     if(g)openDrawer(g);
   });
-  document.addEventListener("visibilitychange",function(){ if(!document.hidden&&document.body.dataset.sh==="today"){ todayGames=null; wxAt=0; drawToday(); } });
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden&&document.body.dataset.sh==="today"){ wxAt=0; loadTodayGames(drawToday); drawToday(); } });
 
 
   // ---------- One Game, One Place (laptop: right column; phone: full page) ----------
@@ -351,7 +357,7 @@
   function drawInbox(){
     var el=$("shInbox"); if(!el)return;
     if(!isAD()){ el.innerHTML=""; return; }
-    watchInbox(); loadSugg(); if(todayGames==null)loadTodayGames(function(){ if(document.body.dataset.sh==="inbox")drawInbox(); });
+    watchInbox(); loadSugg(); loadTodayGames(inboxRedraw);
     var me=meEmail(), all=inbox||[];
     var tabs=[["unclaimed","Unclaimed"],["mine","Mine"],["waiting","Waiting"],["all","All"]].map(function(t){
       var n=t[0]==="all"?0:all.filter(function(x){ return inTab(x,t[0]); }).length;
