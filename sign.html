@@ -30,7 +30,7 @@ h3{font-size:17px;margin:0 0 4px}
 .ack{display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:15px}
 .ack input,.consent input{width:22px;height:22px;flex:0 0 auto;margin-top:2px}
 label.f{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}
-input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1.5px solid #bdb4b6;border-radius:8px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;padding:10px;border:1.5px solid #bdb4b6;border-radius:8px}
 .tabs{display:flex;gap:6px;margin:10px 0}
 .tabs button{flex:1;font:inherit;font-weight:700;padding:9px;border-radius:999px;border:2px solid var(--black);background:#fff;cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--black);color:#fff}
@@ -75,7 +75,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LOGO=document.querySelector(".bar img").src;
 const k=(new URLSearchParams(location.search).get("k")||location.hash.replace(/^#/,"")).replace(/[^A-Za-z0-9]/g,"");
-let r=null, mode="drawn", drawn=false, upImg=null;
+let r=null, mode="drawn", drawn=false, upImg=null, SPORTS=[], nSp=1;
+// the school's own team list (public, same one the schedule uses), so every signer picks the same names and signatures group by sport
+fdb.collection("meta").doc("teams").get().then(d=>{ SPORTS=[...new Set(((d.exists&&d.data().list)||[]).map(String).filter(t=>t&&t!=="Events"&&t!=="Music"))].sort(); if(r&&$("spWrap"))spDraw(); }).catch(()=>{});
 const ref=k.length>=24?fdb.collection("signReqs").doc(k):null;
 if(!ref){ $("main").innerHTML='<div class="card"><h2>Link not found</h2><p>This signing link isn\'t complete. Open it again from the message you received, or ask the Athletic Director for a new one.</p></div>'; return; }
 ref.onSnapshot(s=>{ if(!s.exists){ $("main").innerHTML='<div class="card"><h2>Link not found</h2><p>Ask the Athletic Director for a new link.</p></div>'; return; }
@@ -99,14 +101,25 @@ function draw(){
     '<div class="card"><h2>Sign</h2>'+
     '<label class="f" for="nm">Your full name</label><input type="text" id="nm" maxlength="80" value="'+esc(r.signerName||"")+'" autocomplete="name">'+
     (r.role==="parent"?'<label class="f" for="ath">Your student-athlete\'s name</label><input type="text" id="ath" maxlength="80" value="'+esc(r.athlete||"")+'">':'')+
-    (r.role!=="coach"?'<label class="f" for="sp">Sport(s)</label><input type="text" id="sp" maxlength="80" value="'+esc(r.sports||"")+'">':'')+
+    (r.role!=="coach"?'<label class="f" for="sp0">Sport(s)</label><div id="spWrap"></div>':'')+
     '<label class="f">Your signature</label><div class="tabs" role="group" aria-label="How to sign"><button type="button" data-mode="drawn" aria-pressed="true">Draw</button><button type="button" data-mode="typed" aria-pressed="false">Type</button><button type="button" data-mode="uploaded" aria-pressed="false">Upload</button></div>'+
     '<div id="sigBox"></div>'+
     '<label class="consent"><input type="checkbox" id="consent"> <span>I agree to sign these documents electronically. My electronic signature counts the same as my handwritten signature. I can ask the school for paper copies instead, and I can download my signed copy after signing.</span></label>'+
     '<p class="err" id="err"></p><div class="row"><button class="btn primary" type="button" id="signBtn">Sign</button><button class="btn" type="button" id="decBtn">Decline to sign</button></div></div>';
-  sigBox(); $("signBtn").onclick=doSign; $("decBtn").onclick=doDecline;
+  if($("spWrap"))spDraw(); sigBox(); $("signBtn").onclick=doSign; $("decBtn").onclick=doDecline;
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{ mode=b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x===b)); sigBox(); });
 }
+function spPicked(){ return [...new Set([...document.querySelectorAll("[data-sp]")].map(x=>x.value.trim()).filter(Boolean))]; }
+function spDraw(){
+  const w=$("spWrap"), keep=spPicked(); if(!keep.length&&r.sports)keep.push(...String(r.sports).split(",").map(x=>x.trim()).filter(Boolean));
+  nSp=Math.max(nSp,keep.length,1);
+  if(!SPORTS.length){ w.innerHTML='<input type="text" id="sp0" data-sp="1" maxlength="80" value="'+esc(keep.join(", "))+'">'; return; } // team list didn't load: type it instead
+  w.innerHTML=[...Array(nSp).keys()].map(i=>'<div class="row" style="gap:6px;margin-bottom:6px"><select id="sp'+i+'" data-sp="1" style="flex:1"><option value="">'+(i?'Pick another sport':'Pick a sport')+'</option>'+SPORTS.map(t=>'<option'+(keep[i]===t?' selected':'')+'>'+esc(t)+'</option>').join("")+'</select>'+(i?'<button class="btn" type="button" data-sprm="'+i+'" aria-label="Remove this sport">Remove</button>':'')+'</div>').join("")+
+    (nSp<4?'<button class="btn" type="button" id="spAdd">+ Add another sport</button>':'');
+  if($("spAdd"))$("spAdd").onclick=()=>{ nSp++; spDraw(); };
+  w.querySelectorAll("[data-sprm]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.sprm; const l=[...document.querySelectorAll("[data-sp]")].map(x=>x.value); l.splice(i,1); nSp--; spDrawWith(l); });
+}
+function spDrawWith(l){ $("spWrap").innerHTML=""; const save=r.sports; r.sports=l.filter(Boolean).join(", "); spDraw(); r.sports=save; }
 function sigBox(){
   const b=$("sigBox"); drawn=false; upImg=null;
   if(mode==="drawn"){ b.innerHTML='<canvas id="pad" aria-label="Draw your signature here"></canvas><div class="row" style="justify-content:space-between;margin-top:6px"><span class="small muted">Sign with your finger or mouse.</span><button class="btn" type="button" id="clr" style="padding:6px 12px">Clear</button></div>'; pad(); }
@@ -144,7 +157,7 @@ async function doSign(){
     const seen=await Sign.fingerprint(r);
     if(seen!==r.fingerprint){ e.textContent="These documents don't match what the school sent, so they can't be signed. Ask the Athletic Director for a new link."; btn.disabled=false; btn.textContent="Sign"; return; }
     const sig={method:mode,name:name,image:sigImage()}; if(mode==="typed")sig.typed=$("typed").value.trim();
-    const fields={}; if($("ath"))fields.athlete=$("ath").value.trim(); if($("sp"))fields.sports=$("sp").value.trim();
+    const fields={}; if($("ath"))fields.athlete=$("ath").value.trim(); if($("spWrap")){ const l=spPicked(); fields.sports=l.join(", "); fields.sportList=l; }
     await ref.update(Sign.signPatch(r,sig,{acks:acks,fields:fields,ip:await ipNow(),ua:navigator.userAgent,fingerprintSeen:seen},FV));
   }catch(er){ e.textContent="Didn't sign: "+(er.message||er); btn.disabled=false; btn.textContent="Sign"; }
 }

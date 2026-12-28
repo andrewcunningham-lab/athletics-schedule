@@ -275,14 +275,18 @@ function signHtml(){
     '<label for="spWho">Signers, one per line: name, email, role (athlete, parent or coach)</label><textarea id="spWho" style="min-height:110px;font-family:inherit" placeholder="Pat Parent, pat.parent@gmail.com, parent&#10;Sam Student, sam@sandoval501.org, athlete"></textarea>'+
     '<label for="spDays">Links expire after (days)</label><input type="text" id="spDays" value="30" inputmode="numeric" style="max-width:120px">'+
     '<p class="err" id="spErr"></p><div class="row"><button class="btn primary" type="button" data-mklinks="1">Make signing links</button></div></div>';
-  const groups={}; sreqs.forEach(r=>{ (groups[r.packetId]=groups[r.packetId]||[]).push(r); });
+  // sport filter (Andrew, Dec 28): signers pick their sport from the school's team list, so the AD can see one sport at a time
+  const spOf=r=>((r.fields||{}).sportList)||String((r.fields||{}).sports||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const allSp=[...new Set([].concat(...sreqs.map(spOf)))].sort();
+  if(allSp.length)h+='<div class="card"><label for="spFilter">Show sport</label><select id="spFilter" data-spfilter="1"><option value="">All sports</option>'+allSp.map(t=>'<option'+(view.sport===t?' selected':'')+'>'+esc(t)+'</option>').join("")+'</select><div class="small muted">A signer\'s sport shows once they sign.</div></div>';
+  const groups={}; sreqs.filter(r=>!view.sport||spOf(r).includes(view.sport)).forEach(r=>{ (groups[r.packetId]=groups[r.packetId]||[]).push(r); });
   const latest=g=>Math.max.apply(null,g.map(r=>Sign.ms(r.sentAt)||0));
   const ids=Object.keys(groups).sort((a,b)=>latest(groups[b])-latest(groups[a]));
   const sb=(attr,id,label)=>'<button class="btn" style="padding:5px 9px;font-size:13px" type="button" '+attr+'="'+esc(id)+'">'+label+'</button>';
-  h+=ids.length?ids.map(pid=>{ const rs=groups[pid].sort((a,b)=>String(a.signerName).localeCompare(String(b.signerName))), done=rs.filter(r=>r.status==="signed").length;
+  h+=ids.length?ids.map(pid=>{ const rs=groups[pid].sort((a,b)=>String(spOf(a)[0]||"~").localeCompare(String(spOf(b)[0]||"~"))||String(a.signerName).localeCompare(String(b.signerName))), done=rs.filter(r=>r.status==="signed").length;
     return '<div class="card"><h2 style="font-size:19px">'+esc(rs[0].packetTitle)+'</h2><div class="small muted">'+done+' of '+rs.length+' signed · '+(rs[0].docs||[]).length+' documents · fingerprint '+esc(String(rs[0].fingerprint).slice(0,12))+'…</div>'+
       '<div style="overflow-x:auto"><table><thead><tr><th>Signer</th><th>Status</th><th>Last step</th><th></th></tr></thead><tbody>'+rs.map(r=>{ const st=Sign.statusOf(r), ev=Sign.events(r), last=ev[ev.length-1], open=st==="sent"||st==="opened";
-        return '<tr><td><b>'+esc(r.signerName)+'</b><div class="small muted">'+esc(r.signerEmail||"")+' · '+esc(Sign.ROLES[r.role]||"")+'</div></td><td><span class="chip '+SCHIP[st]+'">'+SLABEL[st]+'</span></td><td class="small">'+(last?esc(last.type)+'<br>'+esc(Sign.when(last.at)):'')+'</td>'+
+        return '<tr><td><b>'+esc(r.signerName)+'</b><div class="small muted">'+esc(r.signerEmail||"")+' · '+esc(Sign.ROLES[r.role]||"")+(spOf(r).length?' · '+esc(spOf(r).join(", ")):'')+'</div></td><td><span class="chip '+SCHIP[st]+'">'+SLABEL[st]+'</span></td><td class="small">'+(last?esc(last.type)+'<br>'+esc(Sign.when(last.at)):'')+'</td>'+
           '<td><div class="row" style="gap:4px">'+(open?sb("data-copy",r.id,"Copy link")+'<a class="btn" style="padding:5px 9px;font-size:13px" href="'+esc(mailto(r))+'">Email</a>':'')+
           sb("data-trail",r.id,"Audit trail")+(st==="signed"||st==="declined"?sb("data-spdf",r.id,"PDF"):'')+(open?sb("data-void",r.id,"Cancel link"):'')+'</div>'+
           (view.trail===r.id?trailHtml(r):'')+'</td></tr>'; }).join("")+'</tbody></table></div></div>'; }).join(""):'<div class="card"><p class="muted">No signing links yet.</p></div>';
@@ -331,6 +335,7 @@ function bindSeed(){
 async function confirmDocs(patch){
   await fdb.collection("hbReaders").doc(user.uid).set({email:user.email.toLowerCase(),confirms:patch,updatedAt:new Date().toISOString()},{merge:true});
 }
+document.addEventListener("change",e=>{ const f=e.target.closest&&e.target.closest("[data-spfilter]"); if(f){ view.sport=f.value; draw(); } });
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button,[data-doc]"); if(!t)return; const d=t.dataset;
   if(d.mklinks&&isAD){ t.disabled=true; await makeLinks(); t.disabled=false; return; }
