@@ -83,6 +83,8 @@ th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="handbook.js?v=20261228d"></script>
 <script src="handbook-print.js?v=20261228b"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="sign-core.js?v=20261228b"></script>
 <script>
 (function(){
 "use strict";
@@ -113,6 +115,7 @@ const CHIP={todo:"To confirm",done:"Confirmed",updated:"Updated since you confir
 
 firebase.initializeApp(firebaseConfig);
 const fauth=firebase.auth(), fdb=firebase.firestore();
+let sreqs=[];
 let user=null, isAD=false, hb=null, docs=[], reader=null, readers=[], view={tab:"read",doc:null,edit:false}, unsubs=[];
 
 // ---------- data ----------
@@ -123,6 +126,7 @@ function watchUser(){
   unsubs.forEach(f=>f()); unsubs=[]; reader=null; readers=[];
   if(!user)return;
   unsubs.push(fdb.collection("hbReaders").doc(user.uid).onSnapshot(s=>{ reader=s.exists?Object.assign({id:s.id},s.data()):{id:user.uid,confirms:{}}; reader._new=!s.exists; draw(); },()=>{}));
+  if(isAD)unsubs.push(fdb.collection("signReqs").onSnapshot(s=>{ sreqs=s.docs.map(d=>Object.assign({id:d.id},d.data())); if(view.tab==="sign"||view.tab==="progress")draw(); },()=>{}));
   if(isAD)unsubs.push(fdb.collection("hbReaders").onSnapshot(s=>{ readers=s.docs.map(d=>Object.assign({id:d.id},d.data())); if(view.tab==="progress")draw(); },()=>{}));
 }
 fauth.onAuthStateChanged(u=>{
@@ -140,19 +144,20 @@ $("authBtn").onclick=async()=>{
   if(standalone){ fauth.signInWithRedirect(p); return; }
   try{ await fauth.signInWithPopup(p); }catch(e){ if(["auth/popup-blocked","auth/operation-not-supported-in-environment"].includes(e.code))fauth.signInWithRedirect(p); else if(e.code!=="auth/popup-closed-by-user")toast("Sign-in didn't work: "+(e.message||e.code)); }
 };
-if(location.hash==="#manage")view.tab="manage"; else if(location.hash==="#progress")view.tab="progress";
+if(location.hash==="#manage")view.tab="manage"; else if(location.hash==="#progress")view.tab="progress"; else if(location.hash==="#sign")view.tab="sign";
 
 // ---------- drawing ----------
 function draw(){
   const m=$("main");
   if(!hb){ m.innerHTML=isAD?seedHtml():'<div class="card"><h2>Athletic Handbook</h2><p class="muted">The handbook isn\'t posted yet.</p></div>'; bindSeed(); return; }
-  const tabs=[["read","Handbook"]].concat(isAD?[["progress","Who has confirmed"],["manage","Edit"]]:[]);
+  const tabs=[["read","Handbook"]].concat(isAD?[["progress","Who has confirmed"],["sign","Signatures"],["manage","Edit"]]:[]);
   let h=tabs.length>1?'<div class="tabs" role="group" aria-label="View">'+tabs.map(t=>'<button type="button" data-tab="'+t[0]+'" aria-pressed="'+(view.tab===t[0]&&!view.doc)+'">'+t[1]+'</button>').join("")+'<button type="button" data-print="1">Print</button></div>':'<div class="tabs"><button type="button" data-print="1">Print</button></div>';
   if(view.preview&&isAD){ const u=updates.find(x=>x.id===view.preview); h+=u?previewHtml(u):''; m.innerHTML=h; window.scrollTo&&window.scrollTo(0,0); return; }
   if(isAD)h+=updatesHtml();
   if(view.doc){ const d=docs.find(x=>x.id===view.doc); h+=d?(view.edit&&isAD?editHtml(d):docHtml(d)):'<p class="muted">That section was removed.</p>'; }
   else if(view.tab==="progress"&&isAD)h+=progressHtml();
   else if(view.tab==="manage"&&isAD)h+=manageHtml();
+  else if(view.tab==="sign"&&isAD)h+=signHtml();
   else h+=readHtml();
   m.innerHTML=h; window.scrollTo&&view._top&&window.scrollTo(0,0); view._top=false;
 }
@@ -218,14 +223,21 @@ function editHtml(d){
     '<label for="edNote">What changed (shows in Earlier versions)</label><input type="text" id="edNote" maxlength="300" placeholder="e.g. Updated admission prices for 2027">'+
     '<p class="err" id="edErr"></p><div class="row"><button class="btn primary" type="button" data-publish="'+esc(d.id)+'">Publish version '+((d.version||1)+1)+'</button></div></div>';
 }
+function readersWithSigned(){
+  // Handbook seam (Sign, Dec 28): a signed packet counts as confirming those sections, at those versions, for that email.
+  const sc=Sign.confirmsFromSigned(sreqs), out=readers.map(r=>{ const e=String(r.email||"").toLowerCase(), add=sc[e]; if(!add)return r;
+    const c=Object.assign({},r.confirms||{}); Object.keys(add).forEach(id=>{ if(!c[id]||(c[id].v||0)<add[id].v)c[id]=add[id]; }); delete sc[e]; return Object.assign({},r,{confirms:c,_signed:true}); });
+  Object.keys(sc).forEach(e=>{ const q=sreqs.find(x=>String(x.signerEmail||"").toLowerCase()===e&&x.status==="signed"); out.push({id:"sig:"+e,email:e,name:(q.signature||{}).name||q.signerName,role:q.role,athlete:(q.fields||{}).athlete||q.athlete||"",confirms:sc[e],_signed:true}); });
+  return out;
+}
 function progressHtml(){
-  const rows=HB.progress(hb,docs,readers), f=view.role||"";
+  const rows=HB.progress(hb,docs,readersWithSigned()), f=view.role||"";
   const shown=rows.filter(r=>!f||r.reader.role===f);
   const by=k=>rows.filter(r=>r.reader.role===k);
   const allDone=k=>by(k).filter(r=>r.required&&r.done===r.required).length;
   return '<div class="card"><h2>Who has confirmed</h2><p class="small muted">Readers sign in and confirm each section that applies to them. A section someone confirmed before it changed counts as outstanding until they confirm the new version.</p>'+
     '<div class="tabs" style="margin-top:10px">'+[["","Everyone ("+rows.length+")"]].concat(Object.keys(HB.ROLES).map(k=>[k,({athlete:"Student-athletes",parent:"Parents",coach:"Coaches"})[k]+" ("+allDone(k)+" of "+by(k).length+" done)"])).map(t=>'<button type="button" data-rolef="'+t[0]+'" aria-pressed="'+(f===t[0])+'">'+esc(t[1])+'</button>').join("")+'</div>'+
-    (shown.length?'<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Role</th><th>Confirmed</th><th>To confirm</th><th>Updated since</th></tr></thead><tbody>'+shown.map(r=>'<tr><td><b>'+esc(r.reader.name||"(no name)")+'</b><div class="small muted">'+esc(r.reader.email||"")+(r.reader.athlete?' · for '+esc(r.reader.athlete):'')+'</div></td><td>'+esc(HB.ROLES[r.reader.role]||"")+'</td><td><b>'+r.done+'</b> of '+r.required+(r.required&&r.done===r.required?' <span class="chip done">All done</span>':'')+'</td><td>'+r.todo+'</td><td>'+r.updated+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No one has signed in to confirm yet.</p>')+'</div>';
+    (shown.length?'<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Role</th><th>Confirmed</th><th>To confirm</th><th>Updated since</th></tr></thead><tbody>'+shown.map(r=>'<tr><td><b>'+esc(r.reader.name||"(no name)")+'</b><div class="small muted">'+esc(r.reader.email||"")+(r.reader.athlete?' · for '+esc(r.reader.athlete):'')+(r.reader._signed?' · includes signed forms':'')+'</div></td><td>'+esc(HB.ROLES[r.reader.role]||"")+'</td><td><b>'+r.done+'</b> of '+r.required+(r.required&&r.done===r.required?' <span class="chip done">All done</span>':'')+'</td><td>'+r.todo+'</td><td>'+r.updated+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No one has signed in to confirm yet.</p>')+'</div>';
 }
 function manageHtml(){
   let h='<div class="card"><h2>Edit the handbook</h2><p class="small muted">Open any section to edit it and publish a new version. Use the arrows to change the order inside a section; numbering follows the order.</p>';
@@ -247,6 +259,63 @@ function previewHtml(u){
     h+='<div class="card"><div class="small muted">'+what+'</div>'+(c.op==="replace"?'<p><b>Change:</b> '+esc(c.find)+' → '+esc(c.with)+'</p>':'<h2 style="font-size:19px">'+esc(c.title)+'</h2><div class="meta"><span>Effective <b>'+(c.effective?esc(fmtD(c.effective)):'not set')+'</b></span><span>Applies to <b>'+(c.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")+'</b></span></div><div class="body">'+esc(c.body)+'</div>'+figHtml(c))+'</div>'; });
   return h+'<p class="err" id="upErr"></p><div class="row"><button class="btn primary" type="button" data-publishupd="'+esc(u.id)+'">Publish all of this</button><button class="btn" type="button" data-unpreview="1">Not now</button></div>';
 }
+// ---------- Signatures (Sign, Dec 28) ----------
+const SCHIP={sent:"todo",opened:"todo",signed:"done",declined:"updated",expired:"updated",voided:"updated"};
+const SLABEL={sent:"Sent",opened:"Opened",signed:"Signed",declined:"Declined",expired:"Expired",voided:"Cancelled"};
+function ackDoc(){ return {id:"ack-"+hb.id,version:1,title:"Handbook acknowledgement",body:"I have received and read the "+hb.title+" ("+(hb.subtitle||"")+"). I understand that it is a living document and that the current version of each section is the one online at the school's handbook page. A printed copy is uncontrolled."}; }
+function signLink(id){ return new URL("sign.html?k="+id,location.href).href; }
+function signHtml(){
+  const fg=hb.sections.find(s=>/^forms$/i.test(s.title)), forms=fg?fg.docs.filter(id=>id!=="hb-c7"):[];
+  const yr=((hb.subtitle||"").match(/\d{4}-\d{4}/)||[""])[0];
+  let h='<div class="card"><h2>Send for signature</h2><p class="small muted">Pick the documents, list the signers, and make their links. Each signer gets their own link to read and sign; no account needed. Nothing is emailed from here: copy each link, or use Email to open your own email app with the link in it.</p>'+
+    '<label for="spTitle">Packet name</label><input type="text" id="spTitle" value="'+esc((yr?yr+" ":"")+"Athletic forms")+'">'+
+    '<label>Documents</label><div class="checks" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">'+
+    '<label><input type="checkbox" data-sdoc="ack" checked> Handbook acknowledgement</label><br>'+
+    HB.flat(hb,docs).map(x=>'<label><input type="checkbox" data-sdoc="'+esc(x.doc.id)+'"'+(forms.includes(x.doc.id)?' checked':'')+'> '+esc(x.num+" "+x.doc.title)+'</label><br>').join("")+'</div>'+
+    '<label for="spWho">Signers, one per line: name, email, role (athlete, parent or coach)</label><textarea id="spWho" style="min-height:110px;font-family:inherit" placeholder="Pat Parent, pat.parent@gmail.com, parent&#10;Sam Student, sam@sandoval501.org, athlete"></textarea>'+
+    '<label for="spDays">Links expire after (days)</label><input type="text" id="spDays" value="30" inputmode="numeric" style="max-width:120px">'+
+    '<p class="err" id="spErr"></p><div class="row"><button class="btn primary" type="button" data-mklinks="1">Make signing links</button></div></div>';
+  const groups={}; sreqs.forEach(r=>{ (groups[r.packetId]=groups[r.packetId]||[]).push(r); });
+  const latest=g=>Math.max.apply(null,g.map(r=>Sign.ms(r.sentAt)||0));
+  const ids=Object.keys(groups).sort((a,b)=>latest(groups[b])-latest(groups[a]));
+  const sb=(attr,id,label)=>'<button class="btn" style="padding:5px 9px;font-size:13px" type="button" '+attr+'="'+esc(id)+'">'+label+'</button>';
+  h+=ids.length?ids.map(pid=>{ const rs=groups[pid].sort((a,b)=>String(a.signerName).localeCompare(String(b.signerName))), done=rs.filter(r=>r.status==="signed").length;
+    return '<div class="card"><h2 style="font-size:19px">'+esc(rs[0].packetTitle)+'</h2><div class="small muted">'+done+' of '+rs.length+' signed · '+(rs[0].docs||[]).length+' documents · fingerprint '+esc(String(rs[0].fingerprint).slice(0,12))+'…</div>'+
+      '<div style="overflow-x:auto"><table><thead><tr><th>Signer</th><th>Status</th><th>Last step</th><th></th></tr></thead><tbody>'+rs.map(r=>{ const st=Sign.statusOf(r), ev=Sign.events(r), last=ev[ev.length-1], open=st==="sent"||st==="opened";
+        return '<tr><td><b>'+esc(r.signerName)+'</b><div class="small muted">'+esc(r.signerEmail||"")+' · '+esc(Sign.ROLES[r.role]||"")+'</div></td><td><span class="chip '+SCHIP[st]+'">'+SLABEL[st]+'</span></td><td class="small">'+(last?esc(last.type)+'<br>'+esc(Sign.when(last.at)):'')+'</td>'+
+          '<td><div class="row" style="gap:4px">'+(open?sb("data-copy",r.id,"Copy link")+'<a class="btn" style="padding:5px 9px;font-size:13px" href="'+esc(mailto(r))+'">Email</a>':'')+
+          sb("data-trail",r.id,"Audit trail")+(st==="signed"||st==="declined"?sb("data-spdf",r.id,"PDF"):'')+(open?sb("data-void",r.id,"Cancel link"):'')+'</div>'+
+          (view.trail===r.id?trailHtml(r):'')+'</td></tr>'; }).join("")+'</tbody></table></div></div>'; }).join(""):'<div class="card"><p class="muted">No signing links yet.</p></div>';
+  return h;
+}
+function mailto(r){ return "mailto:"+encodeURIComponent(r.signerEmail||"")+"?subject="+encodeURIComponent("Please sign: "+r.packetTitle)+"&body="+encodeURIComponent("Hi "+(r.signerName||"")+",\n\nPlease read and sign the "+r.packetTitle+" for Sandoval Athletics here:\n"+signLink(r.id)+"\n\nThis link is just for you. It expires "+Sign.when(r.expiresAt)+".\n\nThank you,\n"); }
+function trailHtml(r){
+  const rows=[["Document fingerprint",r.fingerprint],["Fingerprint the signer's page computed",r.fingerprintSeen||""],["Signature method",(r.signature||{}).method||""],["Agreed to sign electronically",r.consent?"Yes":""],["Signer IP (reported by their browser)",r.ip||""],["Browser",r.ua||""],["Link expires",Sign.when(r.expiresAt)]];
+  return '<div class="vh" style="margin-top:8px"><b>Events (server time)</b>'+Sign.events(r).map(e=>'<div class="small">'+esc(Sign.when(e.at))+' · <b>'+esc(e.type)+'</b> · '+esc(e.detail)+'</div>').join("")+
+    rows.filter(x=>x[1]).map(x=>'<div class="small"><span class="muted">'+esc(x[0])+':</span> <span style="word-break:break-all">'+esc(x[1])+'</span></div>').join("")+'</div>';
+}
+async function makeLinks(){
+  const e=$("spErr"); e.textContent="";
+  const pick=[...document.querySelectorAll("[data-sdoc]")].filter(x=>x.checked).map(x=>x.dataset.sdoc);
+  if(!pick.length){ e.textContent="Pick at least one document."; return; }
+  const order=HB.flat(hb,docs).map(x=>x.doc.id);
+  const sel=(pick.includes("ack")?[ackDoc()]:[]).concat(order.filter(id=>pick.includes(id)).map(id=>{ const d=docs.find(x=>x.id===id); const o={id:d.id,version:d.version||1,title:d.title,body:d.body,effective:d.effective||""}; if(d.figures&&d.figures.length)o.figures=d.figures; return o; }));
+  const lines=$("spWho").value.split("\n").map(l=>l.trim()).filter(Boolean), people=[], bad=[];
+  lines.forEach((l,i)=>{ const p=l.split(",").map(x=>x.trim()); let role=(p[2]||"").toLowerCase(); role=/parent|guardian/.test(role)?"parent":/athlete|student/.test(role)?"athlete":/coach/.test(role)?"coach":"";
+    if(!p[0]||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p[1]||"")||!role)bad.push(i+1); else people.push({name:p[0].slice(0,80),email:p[1].toLowerCase(),role:role}); });
+  if(bad.length){ e.textContent="Check line"+(bad.length>1?"s ":" ")+bad.join(", ")+": each line needs a name, an email and a role (athlete, parent or coach)."; return; }
+  if(!people.length){ e.textContent="Add at least one signer."; return; }
+  const days=Math.max(1,Math.min(365,parseInt($("spDays").value,10)||30));
+  const title=$("spTitle").value.trim().slice(0,120)||"Athletic forms";
+  const packet={title:title,docs:sel}, fp=await Sign.fingerprint(packet), pid="p"+Date.now().toString(36);
+  const exp=firebase.firestore.Timestamp.fromMillis(Date.now()+days*86400000), FV=firebase.firestore.FieldValue;
+  try{ const b=fdb.batch(); b.set(fdb.collection("signPackets").doc(pid),{title:title,docs:sel,fingerprint:fp,createdBy:user.email,createdAt:FV.serverTimestamp(),handbookId:hb.id});
+    people.forEach(p=>b.set(fdb.collection("signReqs").doc(Sign.token(32)),{packetId:pid,packetTitle:title,docs:sel,fingerprint:fp,signerName:p.name,signerEmail:p.email,role:p.role,status:"sent",sentAt:FV.serverTimestamp(),sentBy:user.email,expiresAt:exp}));
+    await b.commit(); $("spWho").value=""; toast("Made "+people.length+" signing link"+(people.length>1?"s":"")); }
+  catch(er){ e.textContent="Didn't make the links: "+(er.message||er); }
+}
+async function sigPdf(id){ const r=sreqs.find(x=>x.id===id); if(!r)return; const bytes=await Sign.buildPdf(r,{logo:document.querySelector(".bar img").src}); const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const a=document.createElement("a"); a.href=url; a.download=r.packetTitle+" - "+((r.signature||{}).name||r.signerName)+".pdf"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); }
 function seedHtml(){
   return '<div class="card"><h2>Set up the Athletic Handbook</h2><p>This loads <b>every section of the Sandoval Athletic Handbook 2026-2027</b> (56 sections, from the handbook PDF) as version 1. Effective and review dates start blank for you to fill in.</p><p class="err" id="seedErr"></p><button class="btn primary" type="button" id="seedBtn">Load the 2026-2027 handbook</button></div>';
 }
@@ -264,6 +333,11 @@ async function confirmDocs(patch){
 }
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button,[data-doc]"); if(!t)return; const d=t.dataset;
+  if(d.mklinks&&isAD){ t.disabled=true; await makeLinks(); t.disabled=false; return; }
+  if(d.copy){ try{ await navigator.clipboard.writeText(signLink(d.copy)); toast("Link copied"); }catch(_){ prompt("Copy this link:",signLink(d.copy)); } return; }
+  if(d.trail){ view.trail=view.trail===d.trail?null:d.trail; draw(); return; }
+  if(d.spdf){ sigPdf(d.spdf); return; }
+  if(d.void&&isAD){ if(!confirm("Cancel this signing link? The signer won't be able to use it."))return; try{ await fdb.collection("signReqs").doc(d.void).update({status:"voided",voidedAt:firebase.firestore.FieldValue.serverTimestamp(),voidedBy:user.email}); }catch(er){ toast("Didn't cancel: "+(er.message||er)); } return; }
   if(d.preview){ view.preview=d.preview; draw(); return; }
   if(d.unpreview){ view.preview=null; draw(); return; }
   if(d.publishupd&&isAD){ const u=updates.find(x=>x.id===d.publishupd); t.disabled=true;

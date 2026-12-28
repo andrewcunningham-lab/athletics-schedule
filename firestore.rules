@@ -154,6 +154,34 @@ service cloud.firestore {
         && request.resource.data.get('role', 'athlete') in ['athlete', 'parent', 'coach']
         && (request.resource.data.get('role', '') != 'coach' || exists(coachDoc()));
       allow delete: if isAD(); }
+    // Sign (Andrew, Dec 28): signing links. Each signer's link is signReqs/{token} (32 random characters), readable by
+    // anyone holding that exact link and never listable except by the ADs. A signer can only move their own request from
+    // sent/opened to opened, signed or declined, before it expires, with the server's own time on each step, the
+    // fingerprint the page computed equal to the one the school froze, and only the signing fields. Nobody deletes one.
+    function signerUpdate() {
+      let o = resource.data; let n = request.resource.data; let ch = n.diff(o).affectedKeys();
+      return o.status in ['sent', 'opened'] && o.expiresAt > request.time
+        && ((o.status == 'sent' && n.status == 'opened' && ch.hasOnly(['status', 'openedAt']) && n.openedAt == request.time)
+          || (n.status == 'signed' && ch.hasAll(['status', 'signedAt', 'consent', 'signature', 'fingerprintSeen'])
+            && ch.hasOnly(['status', 'signedAt', 'consent', 'signature', 'acks', 'fields', 'ip', 'ua', 'fingerprintSeen'])
+            && n.signedAt == request.time && n.consent == true && n.fingerprintSeen == o.fingerprint
+            && n.signature.keys().hasOnly(['method', 'name', 'image', 'typed']) && n.signature.method in ['drawn', 'typed', 'uploaded']
+            && n.signature.image is string && n.signature.image.size() < 400000
+            && n.signature.name is string && n.signature.name.size() > 0 && n.signature.name.size() <= 80
+            && n.get('ip', '') is string && n.get('ip', '').size() <= 45 && n.get('ua', '') is string && n.get('ua', '').size() <= 300)
+          || (n.status == 'declined' && ch.hasOnly(['status', 'declinedAt', 'declineReason']) && n.declinedAt == request.time
+            && n.declineReason is string && n.declineReason.size() > 0 && n.declineReason.size() <= 500));
+    }
+    match /signPackets/{id} { allow read, write: if isAD(); }
+    match /signReqs/{t} {
+      allow get: if true;
+      allow list: if isAD();
+      allow create: if isAD() && t.size() >= 24 && request.resource.data.status == 'sent' && request.resource.data.sentAt == request.time
+        && request.resource.data.expiresAt is timestamp && request.resource.data.fingerprint is string;
+      allow update: if (isAD() && resource.data.status in ['sent', 'opened'] && request.resource.data.status == 'voided'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'voidedAt', 'voidedBy'])
+          && request.resource.data.voidedAt == request.time) || signerUpdate();
+      allow delete: if false; }
     match /signups/{id} { allow read: if true; allow write: if isAD();
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId))
         && request.resource.data.date == get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.date;
