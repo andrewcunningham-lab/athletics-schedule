@@ -80,5 +80,21 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("Ryan reads remembered senders", assertSucceeds(getDoc(doc(as("ryan.hargis@sandoval501.org"), "inboxSenders", "coach@salem.org"))));
     await t("coach can't read remembered senders", assertFails(getDoc(doc(as(COACH), "inboxSenders", "coach@salem.org"))));
     await t("coach can't add a remembered sender", assertFails(setDoc(doc(as(COACH), "inboxSenders", "x@y.org"), { school: "X" }))); }
+  // --- Handbooks (Dec 28)
+  { const PAR = "parent.person@gmail.com", pa = env.authenticatedContext("par1", { email: PAR, email_verified: true }).firestore();
+    await t("AD loads a policy", assertSucceeds(setDoc(doc(as(AD), "hbDocs", "hb-01"), { title: "Physicals", version: 1, body: "x", appliesTo: ["athletes"] })));
+    await t("AD saves the handbook", assertSucceeds(setDoc(doc(as("ryan.hargis@sandoval501.org"), "handbooks", "athletic-2026-27"), { title: "Sandoval Athletic Handbook", sections: [] })));
+    await t("anyone reads the handbook", assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), "hbDocs", "hb-01"))));
+    await t("coach can't edit a policy", assertFails(updateDoc(doc(as(COACH), "hbDocs", "hb-01"), { body: "changed" })));
+    await t("AD archives a version", assertSucceeds(setDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { docId: "hb-01", version: 1, body: "x" })));
+    await t("nobody changes an archived version", assertFails(updateDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { body: "y" })));
+    await t("parent saves own confirmations", assertSucceeds(setDoc(doc(pa, "hbReaders", "par1"), { email: PAR, name: "Pat Parent", role: "parent", athlete: "Sam", confirms: { "hb-01": { v: 1, at: "t" } }, updatedAt: "t" })));
+    await t("parent can't write someone else's record", assertFails(setDoc(doc(pa, "hbReaders", "other"), { email: PAR, name: "X", role: "parent", confirms: {} })));
+    await t("parent can't use someone else's email", assertFails(setDoc(doc(pa, "hbReaders", "par1"), { email: "x@y.org", name: "X", role: "parent", confirms: {} })));
+    await t("parent can't claim to be a coach", assertFails(setDoc(doc(pa, "hbReaders", "par1"), { email: PAR, name: "X", role: "coach", confirms: {} })));
+    await t("a listed coach can confirm as a coach", assertSucceeds(setDoc(doc(as(COACH), "hbReaders", "coach"), { email: COACH, name: "C", role: "coach", confirms: {} })));
+    await t("extra fields are refused", assertFails(setDoc(doc(pa, "hbReaders", "par1"), { email: PAR, name: "X", role: "parent", confirms: {}, isAD: true })));
+    await t("AD reads everyone's confirmations", assertSucceeds(getDoc(doc(as(AD), "hbReaders", "par1"))));
+    await t("coach can't read a parent's confirmations", assertFails(getDoc(doc(as(COACH), "hbReaders", "par1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
