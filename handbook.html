@@ -81,7 +81,7 @@ th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="handbook.js?v=20261228a"></script>
+<script src="handbook.js?v=20261228b"></script>
 <script>
 (function(){
 "use strict";
@@ -116,6 +116,7 @@ let user=null, isAD=false, hb=null, docs=[], reader=null, readers=[], view={tab:
 
 // ---------- data ----------
 fdb.collection("handbooks").doc(HB_ID).onSnapshot(s=>{ hb=s.exists?Object.assign({id:s.id},s.data()):null; draw(); },()=>{ hb=null; draw(); });
+let updates=[]; fetch("data/hb-updates.json",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(u=>{ updates=Array.isArray(u)?u:[]; draw(); }).catch(()=>{});
 fdb.collection("hbDocs").onSnapshot(s=>{ docs=s.docs.map(d=>Object.assign({id:d.id},d.data())); draw(); },()=>{});
 function watchUser(){
   unsubs.forEach(f=>f()); unsubs=[]; reader=null; readers=[];
@@ -146,6 +147,8 @@ function draw(){
   if(!hb){ m.innerHTML=isAD?seedHtml():'<div class="card"><h2>Athletic Handbook</h2><p class="muted">The handbook isn\'t posted yet.</p></div>'; bindSeed(); return; }
   const tabs=[["read","Handbook"]].concat(isAD?[["progress","Who has confirmed"],["manage","Edit"]]:[]);
   let h=tabs.length>1?'<div class="tabs" role="group" aria-label="View">'+tabs.map(t=>'<button type="button" data-tab="'+t[0]+'" aria-pressed="'+(view.tab===t[0]&&!view.doc)+'">'+t[1]+'</button>').join("")+'<button type="button" data-print="1">Print</button></div>':'<div class="tabs"><button type="button" data-print="1">Print</button></div>';
+  if(view.preview&&isAD){ const u=updates.find(x=>x.id===view.preview); h+=u?previewHtml(u):''; m.innerHTML=h; window.scrollTo&&window.scrollTo(0,0); return; }
+  if(isAD)h+=updatesHtml();
   if(view.doc){ const d=docs.find(x=>x.id===view.doc); h+=d?(view.edit&&isAD?editHtml(d):docHtml(d)):'<p class="muted">That section was removed.</p>'; }
   else if(view.tab==="progress"&&isAD)h+=progressHtml();
   else if(view.tab==="manage"&&isAD)h+=manageHtml();
@@ -229,6 +232,19 @@ function manageHtml(){
     '<div class="row" style="margin:6px 0 4px"><button class="btn" type="button" data-add="'+si+'" style="font-size:13.5px;padding:6px 10px">+ Add a section here</button></div>'; });
   return h+'</div>';
 }
+function pendingUpdates(){ return updates.filter(u=>!(hb.applied||[]).includes(u.id)); }
+function updatesHtml(){
+  const p=pendingUpdates(); if(!p.length||view.doc)return "";
+  return p.map(u=>'<div class="card" style="border:2px solid var(--black)"><div class="small muted">Ready to publish</div><h2 style="font-size:19px">'+esc(u.title)+'</h2><p class="small">'+esc(u.summary||"")+'</p><div class="row"><button class="btn" type="button" data-preview="'+esc(u.id)+'">Preview the changes</button></div></div>').join("");
+}
+function previewHtml(u){
+  const by={}; docs.forEach(d=>{ by[d.id]=d; });
+  let h='<div class="row" style="margin-bottom:10px"><button class="btn" type="button" data-unpreview="1">‹ Back without publishing</button></div><div class="card"><div class="small muted">Preview: nothing is published yet</div><h2>'+esc(u.title)+'</h2><p>'+esc(u.summary||"")+'</p><p class="small muted">Publishing makes a new version of each changed section. The old versions stay under Earlier versions, and everyone who confirmed them will be asked to confirm again. New sections start at version 1.</p></div>';
+  u.changes.forEach(c=>{ const cur=by[c.doc];
+    const what=c.op==="add"?"New section, after "+esc(numOf(c.after)+" "+((by[c.after]||{}).title||"")):c.op==="replace"?"Fix in "+esc(numOf(c.doc)+" "+(cur?cur.title:"")):"New version of "+esc(numOf(c.doc)+" "+(cur?cur.title:""))+" (now version "+((cur&&cur.version)||1)+")";
+    h+='<div class="card"><div class="small muted">'+what+'</div>'+(c.op==="replace"?'<p><b>Change:</b> '+esc(c.find)+' → '+esc(c.with)+'</p>':'<h2 style="font-size:19px">'+esc(c.title)+'</h2><div class="meta"><span>Effective <b>'+(c.effective?esc(fmtD(c.effective)):'not set')+'</b></span><span>Applies to <b>'+(c.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")+'</b></span></div><div class="body">'+esc(c.body)+'</div>')+'</div>'; });
+  return h+'<p class="err" id="upErr"></p><div class="row"><button class="btn primary" type="button" data-publishupd="'+esc(u.id)+'">Publish all of this</button><button class="btn" type="button" data-unpreview="1">Not now</button></div>';
+}
 function seedHtml(){
   return '<div class="card"><h2>Set up the Athletic Handbook</h2><p>This loads <b>every section of the Sandoval Athletic Handbook 2026-2027</b> (56 sections, from the handbook PDF) as version 1. Effective and review dates start blank for you to fill in.</p><p class="err" id="seedErr"></p><button class="btn primary" type="button" id="seedBtn">Load the 2026-2027 handbook</button></div>';
 }
@@ -246,6 +262,11 @@ async function confirmDocs(patch){
 }
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button,[data-doc]"); if(!t)return; const d=t.dataset;
+  if(d.preview){ view.preview=d.preview; draw(); return; }
+  if(d.unpreview){ view.preview=null; draw(); return; }
+  if(d.publishupd&&isAD){ const u=updates.find(x=>x.id===d.publishupd); t.disabled=true;
+    try{ const r=HB.applyUpdate(hb,docs,u,user.email,new Date().toISOString()); const b=fdb.batch(); r.writes.forEach(w=>{ const ref=fdb.collection(w.col).doc(w.id); if(w.merge)b.set(ref,w.data,{merge:true}); else b.set(ref,w.data); }); await b.commit(); view.preview=null; toast("Published: "+u.title); draw(); }
+    catch(er){ t.disabled=false; $("upErr").textContent="Didn't publish: "+(er.message||er); } return; }
   if(d.tab){ view={tab:d.tab,doc:null}; history.replaceState(null,"",d.tab==="read"?location.pathname:"#"+d.tab); draw(); return; }
   if(d.print){ printView(); return; }
   if(d.signin){ $("authBtn").click(); return; }

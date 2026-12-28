@@ -58,6 +58,33 @@ function seedWrites(seed,by,at){
   const hb={id:seed.handbook.id,data:{title:seed.handbook.title,subtitle:seed.handbook.subtitle||"",sections:seed.handbook.sections,updatedBy:by,updatedAt:at}};
   return {docs:docs,handbook:hb};
 }
-const api={ROLES,AUD,AUD_LABEL,applies,status,toc,flat,summary,confirmAllPatch,nextVersion,progress,seedWrites};
+// A prepared update (data/hb-updates.json), such as a board-approved policy, applied in one publish.
+// Ops: edit (new version of a section), add (new section placed after another), replace (fix text inside a section).
+// Returns {writes:[{col,id,data}], sections} or throws with a reason a person can read.
+function applyUpdate(hb,docs,upd,by,at){
+  if((hb.applied||[]).indexOf(upd.id)>=0)throw new Error("This update is already published.");
+  const by_={}; docs.forEach(d=>{ by_[d.id]=d; });
+  const secs=JSON.parse(JSON.stringify(hb.sections)), writes=[];
+  upd.changes.forEach(c=>{
+    if(c.op==="add"){
+      if(by_[c.doc])throw new Error("A section with id "+c.doc+" already exists.");
+      const si=secs.findIndex(s=>s.docs.indexOf(c.after)>=0); if(si<0)throw new Error("Can't find where to add "+c.title+".");
+      secs[si].docs.splice(secs[si].docs.indexOf(c.after)+1,0,c.doc);
+      writes.push({col:"hbDocs",id:c.doc,data:{title:c.title,owner:c.owner||"Athletic Director",effective:c.effective||"",nextReview:c.nextReview||"",appliesTo:c.appliesTo||[],body:c.body,version:1,updatedBy:by,updatedAt:at,note:c.note||upd.title}});
+      return;
+    }
+    const cur=by_[c.doc]; if(!cur)throw new Error("Section "+c.doc+" isn't in the handbook.");
+    let edits;
+    if(c.op==="replace"){ if(cur.body.indexOf(c.find)<0)throw new Error("The text to fix in "+cur.title+" has already changed."); edits={body:cur.body.split(c.find).join(c.with)}; }
+    else edits={title:c.title,body:c.body,appliesTo:c.appliesTo,effective:c.effective,nextReview:c.nextReview,owner:c.owner};
+    edits.note=c.note||upd.title;
+    const nv=nextVersion(cur,edits,by,at); if(!nv)return;
+    const doc=Object.assign({},nv.doc); delete doc.id;
+    writes.push({col:"hbDocVersions",id:nv.archiveId,data:nv.archive},{col:"hbDocs",id:cur.id,data:doc});
+  });
+  writes.push({col:"handbooks",id:hb.id,merge:true,data:{sections:secs,applied:(hb.applied||[]).concat([upd.id]),updatedBy:by,updatedAt:at}});
+  return {writes:writes,sections:secs};
+}
+const api={ROLES,AUD,AUD_LABEL,applies,status,toc,flat,summary,confirmAllPatch,nextVersion,progress,seedWrites,applyUpdate};
 if(typeof module!=="undefined"&&module.exports)module.exports=api; else root.HB=api;
 })(typeof window!=="undefined"?window:this);
