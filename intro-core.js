@@ -25,6 +25,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FAC={"HS gym":"the HS gym","GS gym":"the GS gym","School field":"the school field","Park field":"the park field"};
 function mins(t){ const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); if(!m)return 9999; let h=+m[1]%12; if(m[3].toUpperCase()==="P")h+=12; return h*60+ +m[2]; }
+// a game counts as over 2.5 hours after it starts (a game with no time stays up until the end of its day), so the opener moves on to the next game day
+const notOver=g=>{ const m=mins(g.time); if(m===9999)return g.date>=iso(new Date()); const t=new Date(g.date+"T00:00:00"); t.setMinutes(m+150); return t>new Date(); };
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const day=s=>new Date(s+"T12:00:00");
 function when(g){ const d=day(g.date), t=new Date(), tm=new Date(); tm.setDate(t.getDate()+1);
@@ -61,7 +63,7 @@ function start(opts){
   firebase.initializeApp(firebaseConfig);
   firebase.firestore().collection("games").where("date",">=",iso(new Date())).orderBy("date").limit(40).get().then(sn=>{
     const gs=sn.docs.map(d=>Object.assign({id:d.id},d.data())).filter(g=>!g.cancelled&&!/^(events|music)$/i.test(g.team||"")&&!/practice/i.test(g.team||""))
-      .sort((a,b)=>a.date.localeCompare(b.date)||mins(a.time)-mins(b.time));
+      .filter(notOver).sort((a,b)=>a.date.localeCompare(b.date)||mins(a.time)-mins(b.time));
     go(gs);
   }).catch(()=>go([]));
   function go(gs){
