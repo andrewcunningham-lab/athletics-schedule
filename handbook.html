@@ -150,7 +150,7 @@ if(location.hash==="#manage")view.tab="manage"; else if(location.hash==="#progre
 function draw(){
   const m=$("main");
   if(!hb){ m.innerHTML=isAD?seedHtml():'<div class="card"><h2>Athletic Handbook</h2><p class="muted">The handbook isn\'t posted yet.</p></div>'; bindSeed(); return; }
-  const tabs=[["read","Handbook"]].concat(isAD?[["progress","Who has confirmed"],["sign","Signatures"],["manage","Edit"]]:[]);
+  const tabs=[["read","Handbook"]].concat(isAD?[["progress","Signing status"],["sign","Signatures"],["manage","Edit"]]:[]);
   let h=tabs.length>1?'<div class="tabs" role="group" aria-label="View">'+tabs.map(t=>'<button type="button" data-tab="'+t[0]+'" aria-pressed="'+(view.tab===t[0]&&!view.doc)+'">'+t[1]+'</button>').join("")+'<button type="button" data-print="1">Print</button></div>':'<div class="tabs"><button type="button" data-print="1">Print</button></div>';
   if(view.preview&&isAD){ const u=updates.find(x=>x.id===view.preview); h+=u?previewHtml(u):''; m.innerHTML=h; window.scrollTo&&window.scrollTo(0,0); return; }
   if(isAD)h+=updatesHtml();
@@ -162,15 +162,8 @@ function draw(){
   m.innerHTML=h; window.scrollTo&&view._top&&window.scrollTo(0,0); view._top=false;
 }
 function readerCard(){
-  if(!user)return '<div class="card"><b>Athletes, parents and coaches:</b> sign in to confirm you\'ve read the handbook. You can read it without signing in.<div class="row" style="margin-top:10px"><button class="btn primary" type="button" data-signin="1">Sign in with Google</button></div></div>';
-  if(!reader)return "";
-  if(isAD&&!view.profile&&(reader._new||!reader.role))return '<div class="card small">You\'re signed in as an Athletic Director. Readers see their progress and a Confirm button here. <button class="btn" type="button" data-editprof="1" style="padding:5px 10px;font-size:13px;margin-left:6px">Confirm as a reader too</button></div>';
-  if(view.profile||reader._new||!reader.role||!reader.name)return profileHtml();
-  const s=HB.summary(hb,docs,reader), pct=s.required?Math.round(100*s.done/s.required):100;
-  return '<div class="card"><div class="row" style="justify-content:space-between"><div><b>'+esc(reader.name)+'</b> · '+esc(HB.ROLES[reader.role]||"")+(reader.athlete?' · for '+esc(reader.athlete):'')+'</div><button class="btn" type="button" data-editprof="1" style="padding:6px 10px;font-size:13px">Change</button></div>'+
-    '<div class="prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="small"><b>'+s.done+' of '+s.required+'</b> sections confirmed'+(s.updated?' · <b>'+s.updated+'</b> updated since you confirmed':'')+(s.todo?' · <b>'+s.todo+'</b> to confirm':'')+'</div>'+
-    (s.outstanding.length?'<div class="row" style="margin-top:12px"><button class="btn primary" type="button" data-confirmall="1">Confirm all '+s.outstanding.length+' outstanding</button></div>':'<p style="margin:10px 0 0"><b>You\'re all caught up.</b> If a section changes, it will show here as updated.</p>')+'</div>';
+  // Dec 28 (Andrew): signing is the confirmation. Families sign through the link the AD sends, so the handbook is just for reading here.
+  return isAD?"":'<div class="card small">Your forms are signed through the signing link the Athletic Director sends you. You can read the handbook here anytime.</div>';
 }
 function profileHtml(){
   const r=Object.assign({},reader||{}); if(view.pendRole)r.role=view.pendRole;
@@ -182,8 +175,8 @@ function profileHtml(){
 }
 function readHtml(){
   let h=readerCard()+'<div class="card"><h2>'+esc(hb.title)+'</h2><div class="muted">'+esc(hb.subtitle||"")+'</div>';
-  HB.toc(hb,docs).forEach(s=>{ h+='<div class="sec">'+s.num+'. '+esc(s.title)+'</div>'+s.docs.map(x=>{ const st=HB.status(x.doc,reader&&reader.role?reader:null);
-    return '<button type="button" class="item" data-doc="'+esc(x.doc.id)+'"><span class="n">'+x.num+'</span><span class="tt">'+esc(x.doc.title)+'</span>'+(st!=="na"?'<span class="chip '+st+'">'+CHIP[st]+'</span>':'')+'</button>'; }).join(""); });
+  HB.toc(hb,docs).forEach(s=>{ h+='<div class="sec">'+s.num+'. '+esc(s.title)+'</div>'+s.docs.map(x=>{ 
+    return '<button type="button" class="item" data-doc="'+esc(x.doc.id)+'"><span class="n">'+x.num+'</span><span class="tt">'+esc(x.doc.title)+'</span>'+'</button>'; }).join(""); });
   return h+'</div>';
 }
 function figHtml(d){ return (d.figures||[]).map(f=>'<figure style="margin:16px 0 0"><a href="'+esc(f.href||f.src)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+esc(f.src)+'" alt="'+esc(f.alt||"")+'" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff"></a>'+'<figcaption class="small muted" style="margin-top:4px">'+esc(f.caption||"")+' '+(f.href?'Tap the picture to open the form.':'Tap the picture to open it full size.')+'</figcaption>'+'</figure>').join(""); }
@@ -192,13 +185,11 @@ function metaHtml(d){
 }
 function numOf(id){ const x=HB.flat(hb,docs).find(y=>y.doc.id===id); return x?x.num:""; }
 function docHtml(d){
-  const st=reader&&reader.role?HB.status(d,reader):"na";
   const list=HB.flat(hb,docs), i=list.findIndex(x=>x.doc.id===d.id), prev=list[i-1], next=list[i+1];
   let h='<div class="row" style="margin-bottom:10px"><button class="btn" type="button" data-back="1">‹ Contents</button>'+(isAD?'<button class="btn" type="button" data-edit="'+esc(d.id)+'">Edit this section</button>':'')+'</div>'+
     '<div class="card"><div class="muted small">'+numOf(d.id)+'</div><h2>'+esc(d.title)+'</h2>'+metaHtml(d)+
-    (st!=="na"?'<p><span class="chip '+st+'">'+CHIP[st]+'</span></p>':'')+'<div class="body">'+esc(d.body)+'</div>'+figHtml(d)+
-    (st==="todo"||st==="updated"?'<div class="row" style="margin-top:16px"><button class="btn primary" type="button" data-confirm="'+esc(d.id)+'">I\'ve read version '+(d.version||1)+'</button></div>':'')+
-    (!user?'<p class="small muted" style="margin-top:14px">Sign in to confirm you\'ve read this section.</p>':'')+'</div>'+
+    '<div class="body">'+esc(d.body)+'</div>'+figHtml(d)+
+'</div>'+
     '<div class="row" style="justify-content:space-between">'+(prev?'<button class="btn" type="button" data-doc="'+esc(prev.doc.id)+'">‹ '+esc(prev.num)+'</button>':'<span></span>')+(next?'<button class="btn" type="button" data-doc="'+esc(next.doc.id)+'">'+esc(next.num)+' ›</button>':'')+'</div>';
   if(isAD)h+='<div class="card" id="vhist"><h3 style="margin-top:0">Earlier versions</h3><p class="small muted">Loading…</p></div>';
   setTimeout(()=>loadHistory(d),0);
@@ -215,10 +206,10 @@ function loadHistory(d){
 function editHtml(d){
   const ch=a=>'<label><input type="checkbox" data-aud="'+a+'"'+((d.appliesTo||[]).includes(a)?' checked':'')+'> '+HB.AUD_LABEL[a]+'</label>';
   return '<div class="row" style="margin-bottom:10px"><button class="btn" type="button" data-doc="'+esc(d.id)+'">‹ Back without saving</button></div><div class="card"><h2>Edit '+numOf(d.id)+'</h2>'+
-    '<p class="small muted">Publishing makes version '+((d.version||1)+1)+'. Version '+(d.version||1)+' is kept under Earlier versions. Everyone who confirmed it will see this section as "Updated since you confirmed".</p>'+
+    '<p class="small muted">Publishing makes version '+((d.version||1)+1)+'. Version '+(d.version||1)+' is kept under Earlier versions. Anyone who signed version '+(d.version||1)+' will show as "Needs a new signature" under Signing status.</p>'+
     '<label for="edTitle">Title</label><input type="text" id="edTitle" value="'+esc(d.title)+'">'+
     '<div class="row" style="gap:12px"><div style="flex:1 1 180px"><label for="edEff">Effective date</label><input type="date" id="edEff" value="'+esc(d.effective||"")+'"></div><div style="flex:1 1 180px"><label for="edRev">Next review</label><input type="date" id="edRev" value="'+esc(d.nextReview||"")+'"></div><div style="flex:1 1 180px"><label for="edOwn">Owner</label><input type="text" id="edOwn" value="'+esc(d.owner||"")+'"></div></div>'+
-    '<label>Who must confirm it</label><div class="checks">'+ch("athletes")+ch("parents")+ch("coaches")+'</div>'+
+    '<label>Who it applies to</label><div class="checks">'+ch("athletes")+ch("parents")+ch("coaches")+'</div>'+
     '<label for="edBody">Text</label><textarea id="edBody">'+esc(d.body)+'</textarea>'+
     '<label for="edNote">What changed (shows in Earlier versions)</label><input type="text" id="edNote" maxlength="300" placeholder="e.g. Updated admission prices for 2027">'+
     '<p class="err" id="edErr"></p><div class="row"><button class="btn primary" type="button" data-publish="'+esc(d.id)+'">Publish version '+((d.version||1)+1)+'</button></div></div>';
@@ -230,14 +221,33 @@ function readersWithSigned(){
   Object.keys(sc).forEach(e=>{ const q=sreqs.find(x=>String(x.signerEmail||"").toLowerCase()===e&&x.status==="signed"); out.push({id:"sig:"+e,email:e,name:(q.signature||{}).name||q.signerName,role:q.role,athlete:(q.fields||{}).athlete||q.athlete||"",confirms:sc[e],_signed:true}); });
   return out;
 }
+const spOf=r=>((r.fields||{}).sportList)||String((r.fields||{}).sports||"").split(",").map(x=>x.trim()).filter(Boolean);
+// Signing status (Andrew, Dec 28): replaces "Who has confirmed". One row per signer (their newest link), straight from the signatures.
+// "Needs a new signature": they signed, but a section in what they signed has a newer version now.
+function signerRows(){
+  const cur={}; docs.forEach(d=>{ cur[d.id]=d.version||1; });
+  const by={}; sreqs.forEach(r=>{ const key=String(r.signerEmail||r.signerName||"").toLowerCase()+"|"+(r.role||"")+"|"+String((r.fields||{}).athlete||"").toLowerCase();
+    if(!by[key]||(Sign.ms(r.sentAt)||0)>(Sign.ms(by[key].sentAt)||0))by[key]=r; });
+  return Object.values(by).map(r=>{ const st=Sign.statusOf(r);
+    const stale=st==="signed"?(r.docs||[]).filter(d=>cur[d.id]&&cur[d.id]>(d.version||1)).map(d=>d.title):[];
+    return {r:r,st:stale.length?"stale":st,stale:stale}; })
+    .sort((a,b)=>String(spOf(a.r)[0]||"~").localeCompare(String(spOf(b.r)[0]||"~"))||String(a.r.signerName).localeCompare(String(b.r.signerName)));
+}
 function progressHtml(){
-  const rows=HB.progress(hb,docs,readersWithSigned()), f=view.role||"";
-  const shown=rows.filter(r=>!f||r.reader.role===f);
-  const by=k=>rows.filter(r=>r.reader.role===k);
-  const allDone=k=>by(k).filter(r=>r.required&&r.done===r.required).length;
-  return '<div class="card"><h2>Who has confirmed</h2><p class="small muted">Readers sign in and confirm each section that applies to them. A section someone confirmed before it changed counts as outstanding until they confirm the new version.</p>'+
-    '<div class="tabs" style="margin-top:10px">'+[["","Everyone ("+rows.length+")"]].concat(Object.keys(HB.ROLES).map(k=>[k,({athlete:"Student-athletes",parent:"Parents",coach:"Coaches"})[k]+" ("+allDone(k)+" of "+by(k).length+" done)"])).map(t=>'<button type="button" data-rolef="'+t[0]+'" aria-pressed="'+(f===t[0])+'">'+esc(t[1])+'</button>').join("")+'</div>'+
-    (shown.length?'<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Role</th><th>Confirmed</th><th>To confirm</th><th>Updated since</th></tr></thead><tbody>'+shown.map(r=>'<tr><td><b>'+esc(r.reader.name||"(no name)")+'</b><div class="small muted">'+esc(r.reader.email||"")+(r.reader.athlete?' · for '+esc(r.reader.athlete):'')+(r.reader._signed?' · includes signed forms':'')+'</div></td><td>'+esc(HB.ROLES[r.reader.role]||"")+'</td><td><b>'+r.done+'</b> of '+r.required+(r.required&&r.done===r.required?' <span class="chip done">All done</span>':'')+'</td><td>'+r.todo+'</td><td>'+r.updated+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No one has signed in to confirm yet.</p>')+'</div>';
+  const all=signerRows(), f=view.role||"", sp=view.sport2||"";
+  const shown=all.filter(x=>(!f||x.r.role===f)&&(!sp||spOf(x.r).includes(sp)));
+  const by=k=>all.filter(x=>x.r.role===k), signed=k=>by(k).filter(x=>x.st==="signed").length;
+  const sports=[...new Set([].concat(...all.map(x=>spOf(x.r))))].sort();
+  const LBL=Object.assign({},SLABEL,{sent:"Not opened yet",stale:"Needs a new signature"}), CH=Object.assign({},SCHIP,{stale:"updated"});
+  const cnt=k=>shown.filter(x=>x.st===k).length;
+  return '<div class="card"><h2>Signing status</h2><p class="small muted">Everyone you\'ve sent a signing link to, with where they are now. If you change a section after someone signed it, they show as "Needs a new signature" until you send them a new link and they sign it.</p>'+
+    '<div class="tabs" style="margin-top:10px">'+[["","Everyone ("+all.length+")"]].concat(Object.keys(HB.ROLES).map(k=>[k,({athlete:"Student-athletes",parent:"Parents",coach:"Coaches"})[k]+" ("+signed(k)+" of "+by(k).length+" signed)"])).map(t=>'<button type="button" data-rolef="'+t[0]+'" aria-pressed="'+(f===t[0])+'">'+esc(t[1])+'</button>').join("")+'</div>'+
+    (sports.length?'<label for="spFilter2">Show sport</label><select id="spFilter2" data-spfilter2="1"><option value="">All sports</option>'+sports.map(t=>'<option'+(sp===t?' selected':'')+'>'+esc(t)+'</option>').join("")+'</select>':'')+
+    (shown.length?'<p class="small" style="margin:10px 0 6px"><b>'+cnt("signed")+'</b> signed · <b>'+(cnt("sent")+cnt("opened"))+'</b> waiting · <b>'+cnt("stale")+'</b> need a new signature · <b>'+(cnt("declined")+cnt("expired")+cnt("voided"))+'</b> declined, expired or cancelled</p>'+
+      '<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Status</th><th>Packet</th><th>Last step</th></tr></thead><tbody>'+shown.map(x=>{ const r=x.r, ev=Sign.events(r), last=ev[ev.length-1];
+        return '<tr><td><b>'+esc((r.signature||{}).name||r.signerName||"(no name)")+'</b><div class="small muted">'+esc(Sign.ROLES[r.role]||"")+((r.fields||{}).athlete?' · for '+esc(r.fields.athlete):'')+(spOf(r).length?' · '+esc(spOf(r).join(", ")):'')+'</div></td>'+
+          '<td><span class="chip '+CH[x.st]+'">'+LBL[x.st]+'</span>'+(x.stale.length?'<div class="small muted">Changed: '+esc(x.stale.join(", "))+'</div>':'')+'</td><td class="small">'+esc(r.packetTitle||"")+'</td><td class="small">'+(last?esc(last.type)+'<br>'+esc(Sign.when(last.at)):'')+'</td></tr>'; }).join("")+'</tbody></table></div>'
+      :'<p class="muted">'+(all.length?'No one matches this filter.':'No signing links yet. Send some from the Signatures tab.')+'</p>')+'</div>';
 }
 function manageHtml(){
   let h='<div class="card"><h2>Edit the handbook</h2><p class="small muted">Open any section to edit it and publish a new version. Use the arrows to change the order inside a section; numbering follows the order.</p>';
@@ -276,7 +286,6 @@ function signHtml(){
     '<label for="spDays">Links expire after (days)</label><input type="text" id="spDays" value="30" inputmode="numeric" style="max-width:120px">'+
     '<p class="err" id="spErr"></p><div class="row"><button class="btn primary" type="button" data-mklinks="1">Make signing links</button></div></div>';
   // sport filter (Andrew, Dec 28): signers pick their sport from the school's team list, so the AD can see one sport at a time
-  const spOf=r=>((r.fields||{}).sportList)||String((r.fields||{}).sports||"").split(",").map(x=>x.trim()).filter(Boolean);
   const allSp=[...new Set([].concat(...sreqs.map(spOf)))].sort();
   if(allSp.length)h+='<div class="card"><label for="spFilter">Show sport</label><select id="spFilter" data-spfilter="1"><option value="">All sports</option>'+allSp.map(t=>'<option'+(view.sport===t?' selected':'')+'>'+esc(t)+'</option>').join("")+'</select><div class="small muted">A signer\'s sport shows once they sign.</div></div>';
   const groups={}; sreqs.filter(r=>!view.sport||spOf(r).includes(view.sport)).forEach(r=>{ (groups[r.packetId]=groups[r.packetId]||[]).push(r); });
@@ -335,7 +344,7 @@ function bindSeed(){
 async function confirmDocs(patch){
   await fdb.collection("hbReaders").doc(user.uid).set({email:user.email.toLowerCase(),confirms:patch,updatedAt:new Date().toISOString()},{merge:true});
 }
-document.addEventListener("change",e=>{ const f=e.target.closest&&e.target.closest("[data-spfilter]"); if(f){ view.sport=f.value; draw(); } });
+document.addEventListener("change",e=>{ const t=e.target.closest&&e.target; if(t&&t.matches("[data-spfilter]")){ view.sport=t.value; draw(); } else if(t&&t.matches("[data-spfilter2]")){ view.sport2=t.value; draw(); } });
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button,[data-doc]"); if(!t)return; const d=t.dataset;
   if(d.mklinks&&isAD){ t.disabled=true; await makeLinks(); t.disabled=false; return; }
