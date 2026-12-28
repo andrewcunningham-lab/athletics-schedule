@@ -13,6 +13,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await setDoc(doc(db, "games", "g1"), { date: "2026-12-20", time: "6:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin" });
     await setDoc(doc(db, "events", "e1"), { title: "Concert", date: "2026-12-20", allDay: true });
   });
+  let ANON; const anonFs = () => ANON || (ANON = env.unauthenticatedContext().firestore());
   const as = e => env.authenticatedContext(e.split("@")[0], { email: e, email_verified: true }).firestore();
   const log = (db, col, id, action, by) => { const r = doc(collection(db, "changeLog")); return { r, d: { at: serverTimestamp(), by, byName: "N", col, docId: id, action, before: null, after: null, what: "w" } }; };
   // --- coach game edit
@@ -84,7 +85,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   { const PAR = "parent.person@gmail.com", pa = env.authenticatedContext("par1", { email: PAR, email_verified: true }).firestore();
     await t("AD loads a policy", assertSucceeds(setDoc(doc(as(AD), "hbDocs", "hb-01"), { title: "Physicals", version: 1, body: "x", appliesTo: ["athletes"] })));
     await t("AD saves the handbook", assertSucceeds(setDoc(doc(as("ryan.hargis@sandoval501.org"), "handbooks", "athletic-2026-27"), { title: "Sandoval Athletic Handbook", sections: [] })));
-    await t("anyone reads the handbook", assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), "hbDocs", "hb-01"))));
+    await t("anyone reads the handbook", assertSucceeds(getDoc(doc(anonFs(), "hbDocs", "hb-01"))));
     await t("coach can't edit a policy", assertFails(updateDoc(doc(as(COACH), "hbDocs", "hb-01"), { body: "changed" })));
     await t("AD archives a version", assertSucceeds(setDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { docId: "hb-01", version: 1, body: "x" })));
     await t("nobody changes an archived version", assertFails(updateDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { body: "y" })));
@@ -97,7 +98,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("AD reads everyone's confirmations", assertSucceeds(getDoc(doc(as(AD), "hbReaders", "par1"))));
     await t("coach can't read a parent's confirmations", assertFails(getDoc(doc(as(COACH), "hbReaders", "par1")))); }
   // --- Sign (Dec 28)
-  { const T = "Abc123Abc123Abc123Abc123Abc123ab", T2 = "Zyx987Zyx987Zyx987Zyx987Zyx987zy", T3 = "Qwe456Qwe456Qwe456Qwe456Qwe456qw", A = as(AD), anon = env.unauthenticatedContext().firestore();
+  { const T = "Abc123Abc123Abc123Abc123Abc123ab", T2 = "Zyx987Zyx987Zyx987Zyx987Zyx987zy", T3 = "Qwe456Qwe456Qwe456Qwe456Qwe456qw", A = as(AD), anon = anonFs();
     const base = { packetTitle: "Forms", docs: [{ id: "hb-54", version: 1, title: "Agreement", body: "x" }], fingerprint: "f1", signerName: "Pat", signerEmail: "pat@gmail.com", role: "parent", status: "sent", sentBy: AD };
     const later = Timestamp.fromMillis(Date.now() + 86400000), past = Timestamp.fromMillis(Date.now() - 1000);
     await t("AD makes a signing link", assertSucceeds(setDoc(doc(A, "signReqs", T), Object.assign({}, base, { sentAt: serverTimestamp(), expiresAt: later }))));
