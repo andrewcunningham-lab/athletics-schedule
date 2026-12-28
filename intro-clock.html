@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b0c">
+<title>Countdown clock · Sandoval Blackhawks</title>
+<link rel="stylesheet" href="intro-core.css">
+<style>
+
+/* Option 4: a live countdown to tip-off, in big extruded digits that turn in 3D as you scroll. With several games,
+   each scroll beat flips the clock over to the next game's start. */
+#stage{perspective:1000px;background:radial-gradient(70% 50% at 50% 42%,#2a0b12,#0b0909 70%)}
+.cl{position:absolute;left:50%;top:40%;transform-style:preserve-3d;text-align:center;width:100vw}
+.eb{font:800 13px/1 system-ui;letter-spacing:.22em;text-transform:uppercase;color:var(--sc2);margin-bottom:12px}
+.digits{display:flex;justify-content:center;align-items:flex-start;gap:clamp(6px,2vw,18px)}
+.u{text-align:center}
+.u b{display:block;font:800 clamp(54px,17vw,190px)/0.9 "Arial Narrow",Impact,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:#f6f1ee;
+  text-shadow:0 1px 0 #c8102e,0 2px 0 #b50e29,0 3px 0 #a20c24,0 4px 0 #8f0a20,0 5px 0 #7c091c,0 6px 0 #690717,0 14px 30px rgba(0,0,0,.6)}
+.u i{display:block;font:700 12px/1 system-ui;letter-spacing:.2em;text-transform:uppercase;color:var(--mut);font-style:normal;margin-top:10px}
+.sep{font:800 clamp(40px,12vw,130px)/1 "Arial Narrow",Impact,system-ui;color:#ff3b52;margin-top:.05em}
+.what{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 64px);text-align:center;padding:0 22px}
+.what h2{font:400 clamp(28px,7vw,60px)/1.05 "Lustria",Georgia,serif;margin:0;text-wrap:balance}
+.what .sub{font:600 clamp(15px,3.6vw,20px)/1.35 system-ui;color:var(--mut);margin-top:10px}
+.msg{font:400 clamp(40px,11vw,110px)/1 "Lustria",Georgia,serif}
+
+</style>
+</head>
+<body>
+<div class="dev" id="devBar" hidden>DEV - TEST PAGE (Countdown clock). Not on the live schedule.</div>
+<div class="top"><div class="brand">Sandoval <span>Blackhawks</span></div><a class="skip" href="./">Skip to the schedule ›</a></div>
+<section id="story" aria-label="Next games">
+  <div id="stage" aria-hidden="true">
+    <div class="cl" id="cl"><div class="eb" id="eb"></div><div id="face"></div></div><div class="what" id="what"></div>
+    <div class="hint" id="hint">Scroll</div>
+  </div>
+</section>
+<div class="simple-card" id="simple"></div>
+<section id="after"><h2>Coming up</h2><div class="list" id="list"></div><a class="cta" href="./">See the full schedule ›</a></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="intro-core.js"></script>
+<script>
+
+(function(){
+const C=IntroCore; let B=[], cur=-1, lastTxt="";
+function two(n){ return String(n).padStart(2,"0"); }
+function faceHtml(g){
+  const t=g._at; if(!t)return '<div class="msg">Time TBA</div>';
+  let ms=t-Date.now(); if(ms<=0)return '<div class="msg">'+(ms>-3*3600e3?"Underway":"Final")+'</div>';
+  const d=Math.floor(ms/864e5), h=Math.floor(ms/36e5)%24, m=Math.floor(ms/6e4)%60, s=Math.floor(ms/1e3)%60;
+  const u=(v,l)=>'<div class="u"><b>'+v+'</b><i>'+l+'</i></div>', sp='<div class="sep">:</div>';
+  return '<div class="digits">'+(d?u(d,d===1?"day":"days")+sp:"")+u(two(h),"hours")+sp+u(two(m),"min")+(d?"":sp+u(two(s),"sec"))+'</div>';
+}
+C.start({per:1.3,build:function(d){
+  const G=d.games.map(g=>Object.assign({},g,{_at:d.startAt(g)}));
+  B=G.map((g,i)=>{ const w=d.when(g), p=d.place(g); return {g:g,eb:(G.length>1?"Game "+(i+1)+" of "+G.length+" starts in":"Starts in"),h:g.team+" "+d.vs(g),sub:w.day+" · "+w.time+" · "+(g.ha==="A"?"Bus leaves "+(g.depart||"not set yet"):p.v)}; });
+  B.push({end:true,eb:"That's it",h:G.every(g=>g.ha==="A")?"Go Hawks.":"See you there.",sub:"Full schedule below."});
+  return B.length;
+},frame:function(s){
+  const i=Math.min(B.length-1,Math.max(0,Math.round(s))), b=B[i];
+  // between beats the clock flips over (half a turn per beat), and turns a little with the scroll
+  const f=s-Math.round(s), flip=f*180, el=document.getElementById("cl");
+  el.style.transform="translate(-50%,-50%) rotateX("+flip.toFixed(1)+"deg) rotateY("+(Math.sin(s*0.9)*14).toFixed(1)+"deg)";
+  el.style.opacity=(1-Math.abs(f)*1.6).toFixed(3);
+  const txt=b.end?'<img src="'+C.LOGO+'" alt="" style="width:min(44vw,240px);height:auto">':faceHtml(b.g);
+  if(i!==cur){ cur=i; document.getElementById("eb").textContent=b.end?"":b.eb; document.getElementById("what").innerHTML=(b.end?'<div class="eb">'+C.esc(b.eb)+'</div>':'')+'<h2>'+C.esc(b.h)+'</h2><div class="sub">'+C.esc(b.sub)+'</div>'; }
+  if(txt!==lastTxt){ lastTxt=txt; document.getElementById("face").innerHTML=txt; }
+}});
+})();
+
+</script>
+</body>
+</html>

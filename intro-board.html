@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b0c">
+<title>Departures board · Sandoval Blackhawks</title>
+<link rel="stylesheet" href="intro-core.css">
+<style>
+
+/* Option 1: a split-flap departures board, like a bus station. Each scroll beat flips one game's row into place. */
+#stage{background:radial-gradient(80% 60% at 50% 45%,#1d1a1b,#0a0909 70%)}
+.wrap{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(94vw,980px)}
+.cap{font:800 13px/1 system-ui;letter-spacing:.2em;text-transform:uppercase;color:var(--sc2);margin:0 0 10px 2px;min-height:14px}
+.head{font:400 clamp(30px,7.4vw,62px)/1.02 "Lustria",Georgia,serif;margin:0 0 18px 2px;min-height:1.05em}
+.board{background:#141213;border:2px solid #2b2627;border-radius:14px;padding:14px 12px 16px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05)}
+.bt{display:flex;justify-content:space-between;align-items:center;font:800 12px/1 system-ui;letter-spacing:.22em;color:#ffd84d;margin:0 4px 12px}
+.bt i{font-style:normal;color:var(--mut)}
+.line{display:flex;gap:3px;margin-bottom:3px}
+.gap{height:10px}
+.ch{flex:0 0 auto;width:var(--cw);height:calc(var(--cw)*1.45);position:relative;background:linear-gradient(#232021 0 49%,#1b1819 51% 100%);border-radius:3px;
+  font:700 calc(var(--cw)*1.05)/calc(var(--cw)*1.45) ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#f6f1ee;text-align:center;overflow:hidden}
+.ch:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.75)}
+.ch.fl{color:#bdb4b6;transform:scaleY(.86)}
+.ch.hot{color:#ffd84d}
+
+</style>
+</head>
+<body>
+<div class="dev" id="devBar" hidden>DEV - TEST PAGE (Departures board). Not on the live schedule.</div>
+<div class="top"><div class="brand">Sandoval <span>Blackhawks</span></div><a class="skip" href="./">Skip to the schedule ›</a></div>
+<section id="story" aria-label="Next games">
+  <div id="stage" aria-hidden="true">
+    <div class="wrap"><div class="cap" id="cap"></div><div class="head" id="head"></div>
+    <div class="board"><div class="bt"><span>DEPARTURES</span><i id="clock"></i></div><div id="rows"></div></div></div>
+    <div class="hint" id="hint">Scroll</div>
+  </div>
+</section>
+<div class="simple-card" id="simple"></div>
+<section id="after"><h2>Coming up</h2><div class="list" id="list"></div><a class="cta" href="./">See the full schedule ›</a></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="intro-core.js"></script>
+<script>
+
+(function(){
+const C=IntroCore; let lines=[], cells=[], N=20, beatsOf=[], G=[], last="";
+const CH="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:@";
+function pad(t,n){ t=String(t).toUpperCase(); return (t.length>n?t.slice(0,n):t+" ".repeat(n-t.length)); }
+function layout(){
+  const w=Math.min(innerWidth*0.94,980)-24; N=Math.max(18,Math.min(34,Math.floor(w/(innerWidth<600?14.5:26))));
+  const cw=Math.floor((w-(N-1)*3)/N); document.documentElement.style.setProperty("--cw",cw+"px");
+  // each game: TIME + TEAM / opponent / bus (away) or place (home)
+  lines=[]; G.forEach((g,gi)=>{ const w=C.esc&&g._w;
+    lines.push({gi:gi,t:pad(g._w.time.replace(" PM","P").replace(" AM","A"),7)+pad(g.team,N-7),hot:true});
+    lines.push({gi:gi,t:pad("",7)+pad(g._vs,N-7)});
+    lines.push({gi:gi,t:pad("",7)+pad(g.ha==="A"?"BUS "+(g.depart||"TBA"):g._p,N-7)});
+    if(gi<G.length-1)lines.push({gap:true}); });
+  $rows.innerHTML=lines.map(l=>l.gap?'<div class="gap"></div>':'<div class="line">'+[...l.t].map(()=>'<span class="ch'+(l.hot?' hot':'')+'"> </span>').join("")+'</div>').join("");
+  cells=[]; let li=0; [...$rows.children].forEach((el,i)=>{ const l=lines[i]; if(l.gap)return; [...el.children].forEach((c,k)=>cells.push({el:c,to:l.t[k],gi:l.gi,k:k,cur:" "})); });
+}
+let $rows, fw=0;
+C.start({per:1.25,build:function(d){
+  G=d.games.map(g=>Object.assign({},g,{_w:d.when(g),_vs:d.vs(g),_p:d.place(g).v.replace("Sandoval, the ","SANDOVAL ")}));
+  $rows=document.getElementById("rows"); layout(); fw=innerWidth;
+  const w0=d.when(G[0]);
+  beatsOf=[["Next up",G.length>1?G.length+" games "+(w0.day==="Today"||w0.day==="Tomorrow"?w0.day.toLowerCase():"on "+w0.day):w0.day+", "+w0.date]]
+    .concat(G.map((g,i)=>[(G.length>1?"Game "+(i+1)+" of "+G.length+" · ":"")+(g.ha==="A"?"Away":"Home"),g.team+" "+g._vs]))
+    .concat([["That's it",G.every(g=>g.ha==="A")?"Go Hawks.":"See you there."]]);
+  return beatsOf.length;
+},frame:function(s,now){
+  if(innerWidth!==fw){ fw=innerWidth; layout(); }
+  const b=Math.min(beatsOf.length-1,Math.max(0,Math.round(s)));
+  const key=b+""; if(key!==last){ last=key; document.getElementById("cap").textContent=beatsOf[b][0]; document.getElementById("head").textContent=beatsOf[b][1]; }
+  document.getElementById("clock").textContent=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  // a game's row settles during its beat (game i = beat i+1), left to right; scrolling back up un-flips it
+  const tick=Math.floor(now/70);
+  cells.forEach(c=>{ const p=C.clamp((s-(c.gi+0.45))/0.75,0,1), done=c.to===" "?p>0:p*1.15>(c.k/N)+0.12;
+    let want=done?c.to:(p>0.02||s>c.gi+0.2?CH[(tick+c.k*7+c.gi*3)%CH.length]:" ");
+    if(want!==c.cur){ c.cur=want; c.el.textContent=want; c.el.classList.toggle("fl",!done&&want!==" "); } });
+}});
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b0c">
+<title>Court flyover · Sandoval Blackhawks</title>
+<link rel="stylesheet" href="intro-core.css">
+<style>
+
+/* Option 3: a camera flies low over a dark court. The facts are painted on the floor like center-court lettering,
+   passing under you as you scroll. Starts high over the logo at center court. */
+#stage{perspective:900px;perspective-origin:50% 20%;background:linear-gradient(#0a0909,#161213)}
+#cam{position:absolute;left:50%;top:52%;width:0;height:0;transform-style:preserve-3d}
+#floor{position:absolute;left:calc(var(--fw) / -2);width:var(--fw);top:0;transform-origin:50% 0;transform-style:preserve-3d;
+  background:repeating-linear-gradient(90deg,#1a1415 0 46px,#1d1718 46px 92px);box-shadow:0 0 0 6px #f6f1ee inset}
+#floor .mid{position:absolute;left:0;right:0;height:6px;background:#f6f1ee}
+#floor .circ{position:absolute;left:50%;width:calc(var(--fw)*.46);aspect-ratio:1;border:6px solid #f6f1ee;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:radial-gradient(#2a0a10,#1a0a0d)}
+#floor .circ img{width:64%;height:auto}
+#floor .key{position:absolute;left:50%;width:calc(var(--fw)*.38);height:calc(var(--fw)*.55);transform:translateX(-50%);border:6px solid #f6f1ee;background:rgba(200,16,46,.55)}
+.paint{position:absolute;left:6%;right:6%;text-align:center;color:#f6f1ee}
+.paint .eb{font:900 calc(var(--fw)*.04)/1 system-ui;letter-spacing:.2em;text-transform:uppercase;color:#ff3b52}
+.paint h2{font:400 calc(var(--fw)*.11)/1 "Lustria",Georgia,serif;margin:10px 0 0;text-wrap:balance}
+.paint .sub{font:700 calc(var(--fw)*.035)/1.3 system-ui;color:rgba(246,241,238,.75);margin-top:12px}
+.glare{position:absolute;inset:0;background:radial-gradient(60% 30% at 50% 0%,rgba(255,255,255,.08),transparent 70%);pointer-events:none}
+
+</style>
+</head>
+<body>
+<div class="dev" id="devBar" hidden>DEV - TEST PAGE (Court flyover). Not on the live schedule.</div>
+<div class="top"><div class="brand">Sandoval <span>Blackhawks</span></div><a class="skip" href="./">Skip to the schedule ›</a></div>
+<section id="story" aria-label="Next games">
+  <div id="stage" aria-hidden="true">
+    <div id="cam"><div id="floor"></div></div><div class="glare"></div>
+    <div class="hint" id="hint">Scroll</div>
+  </div>
+</section>
+<div class="simple-card" id="simple"></div>
+<section id="after"><h2>Coming up</h2><div class="list" id="list"></div><a class="cta" href="./">See the full schedule ›</a></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="intro-core.js"></script>
+<script>
+
+(function(){
+const C=IntroCore; let STEP=900, FW=700, nb=0;
+function size(){ FW=Math.min(innerWidth*0.9,760); STEP=FW*1.25; document.documentElement.style.setProperty("--fw",FW+"px"); }
+C.start({per:1.3,build:function(d){
+  size(); const G=d.games, w0=d.when(G[0]); let beats;
+  if(G.length===1){ const g=G[0], w=d.when(g), p=d.place(g);
+    beats=[["The team",g.team,""],[g.ha==="A"?"Away game":"Home game",d.vs(g),p.v],[w.day,w.time,w.date]].concat(g.ha==="A"?[["Bus leaves",g.depart||"Not set yet",""]]:[]); }
+  else beats=G.map((g,i)=>{ const w=d.when(g); return ["Game "+(i+1)+" of "+G.length+" · "+w.time,g.team,d.vs(g)+(g.ha==="A"?" · Bus "+(g.depart||"not set"):"")]; });
+  beats.unshift(["Next up",G.length>1?G.length+" games "+(w0.day==="Today"||w0.day==="Tomorrow"?w0.day.toLowerCase():"on "+w0.day):w0.day+", "+w0.date,""]);
+  beats.push(["That's it",G.every(g=>g.ha==="A")?"Go Hawks.":"See you there.",""]);
+  nb=beats.length;
+  const F=document.getElementById("floor"); F.style.height=(STEP*(nb+1))+"px";
+  let h='<div class="circ" style="top:'+(STEP*0.5)+'px"><img src="'+C.LOGO+'" alt=""></div><div class="mid" style="top:'+(STEP*0.5-3)+'px"></div>';
+  h+='<div class="key" style="top:'+(STEP*(nb+1)-FW*.55)+'px"></div>';
+  beats.forEach((b,i)=>{ if(i===0)return; h+='<div class="paint" style="top:'+(STEP*(i+0.5)-FW*0.12)+'px"><div class="eb">'+C.esc(b[0])+'</div><h2>'+C.esc(b[1])+'</h2>'+(b[2]?'<div class="sub">'+C.esc(b[2])+'</div>':'')+'</div>'; });
+  // the opening words float above center court
+  h+='<div class="paint" style="top:'+(STEP*0.5-FW*0.5)+'px;transform:translateZ(60px)"><div class="eb">'+C.esc(beats[0][0])+'</div><h2 style="font-size:calc(var(--fw)*.09)">'+C.esc(beats[0][1])+'</h2></div>';
+  F.innerHTML=h; return nb;
+},frame:function(s){
+  const F=document.getElementById("floor");
+  // high and steep over center court at the start, then low and fast along the floor
+  const tilt=38+30*C.sm(C.clamp(s,0,1)), y=-(STEP*(s+0.5)), lift=C.sm(C.clamp(1-s,0,1))*220;
+  F.style.transform="translateZ("+(-260-lift)+"px) rotateX("+tilt+"deg) translateY("+y+"px)";
+}});
+})();
+
+</script>
+</body>
+</html>
