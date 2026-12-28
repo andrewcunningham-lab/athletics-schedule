@@ -45,6 +45,17 @@ function simpleHtml(day0){
     return '<h1>'+esc(x.team)+' '+esc(vs(x))+'</h1>'+[["When",w.day+", "+w.date+" · "+w.time],[p.k,p.v]].concat(x.ha==="A"?[["Bus leaves",x.depart||"Not set yet"]]:[]).map(f=>'<div class="fact"><span>'+esc(f[0])+'</span><span>'+esc(f[1])+'</span></div>').join(""); }).join('<div style="height:28px"></div>')+
     '<p style="margin-top:22px"><a class="cta" href="./">See the full schedule ›</a></p>';
 }
+// the beats most options walk through: an opener, one per fact (one game) or one per game (several), and a closer
+function beatsFor(d){
+  const G=d.games, w0=d.when(G[0]), dayWord=w0.day==="Today"||w0.day==="Tomorrow"?w0.day.toLowerCase():"on "+w0.day, out=[];
+  out.push({eb:"Next up",h:G.length>1?G.length+" games "+dayWord:w0.day,sub:G.length>1?w0.date:w0.date+" · "+w0.time,open:true});
+  if(G.length===1){ const g=G[0], w=d.when(g), p=d.place(g);
+    out.push({eb:"The team",h:g.team,sub:"",g:g},{eb:g.ha==="A"?"Away game":"Home game",h:d.vs(g),sub:"",g:g},{eb:"Where",h:p.v,sub:"",g:g},{eb:w.day,h:w.time,sub:w.date,g:g});
+    if(g.ha==="A")out.push({eb:"Bus leaves",h:g.depart||"Not set yet",sub:g.depart?"Be there before the bus.":"The coach will set it.",g:g}); }
+  else G.forEach((g,i)=>{ const w=d.when(g), p=d.place(g); out.push({eb:"Game "+(i+1)+" of "+G.length+" · "+(g.ha==="A"?"Away":"Home"),h:g.team,sub:d.vs(g)+" · "+w.time+(g.ha==="A"?" · Bus leaves "+(g.depart||"not set yet"):" · "+p.v),g:g}); });
+  out.push({eb:"That's it",h:G.every(g=>g.ha==="A")?"Go Hawks.":"See you there.",sub:"Full schedule below.",end:true});
+  return out;
+}
 let S=null, s=0, last=0; const slow={n:0,t:0};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), sm=t=>t*t*(3-2*t);
 function win(x,a,b,c,d){ if(x<=a||x>=d)return 0; if(x<b)return sm((x-a)/(b-a)); if(x<=c)return 1; return 1-sm((x-c)/(d-c)); }
@@ -52,8 +63,8 @@ function loop(now){
   const raw=now-(last||now), dt=Math.min(64,raw); last=now;
   if(slow.n<60){ if(raw>0){ slow.t+=raw; slow.n++; } if(slow.n===60&&slow.t/60>50&&!/[?&]full=1/.test(location.search)){ document.body.classList.add("simple"); scrollTo(0,0); return; } }
   const goal=clamp(scrollY/(innerHeight*S.per),0,S.beats-0.5);
-  s+=(goal-s)*(1-Math.exp(-dt/120));
-  S.frame(s,now);
+  const s0=s; s+=(goal-s)*(1-Math.exp(-dt/120));
+  S.frame(s,now,dt?(s-s0)/dt*1000:0);
   const h=$("hint"); if(h)h.style.opacity=String(clamp(1-s*3,0,1));
   requestAnimationFrame(loop);
 }
@@ -78,5 +89,5 @@ function start(opts){
     requestAnimationFrame(loop);
   }
 }
-window.IntroCore={start,win,sm,clamp,esc,LOGO};
+window.IntroCore={start,win,sm,clamp,esc,LOGO,beatsFor};
 })();

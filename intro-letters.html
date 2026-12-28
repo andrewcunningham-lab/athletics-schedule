@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b0c">
+<title>Flying letters · Sandoval Blackhawks</title>
+<link rel="stylesheet" href="intro-core.css">
+<style>
+
+/* Option 6: kinetic type. Every headline flies together letter by letter out of 3D space as you scroll in, holds while you read,
+   then blows apart as the next one comes together. Scroll back up and it all rewinds. */
+#stage{perspective:800px;background:radial-gradient(70% 55% at 50% 48%,#1c0a0e,#070606 75%)}
+.beat{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;padding:0 20px;transform-style:preserve-3d;pointer-events:none}
+.beat .eb{font:800 13px/1 system-ui;letter-spacing:.22em;text-transform:uppercase;color:var(--sc2);margin-bottom:14px}
+.beat h2{font:400 clamp(44px,12vw,128px)/1 "Lustria",Georgia,serif;margin:0;transform-style:preserve-3d}
+.beat h2 .w{display:inline-block;white-space:nowrap;transform-style:preserve-3d}
+.beat h2 .l{display:inline-block;will-change:transform,opacity}
+.beat .sub{font:600 clamp(16px,3.8vw,22px)/1.35 system-ui;color:var(--mut);margin-top:16px}
+.beat img{width:min(34vw,170px);height:auto;margin-bottom:12px}
+
+</style>
+</head>
+<body>
+<div class="dev" id="devBar" hidden>DEV - TEST PAGE (Flying letters). Not on the live schedule.</div>
+<div class="top"><div class="brand">Sandoval <span>Blackhawks</span></div><a class="skip" href="./">Skip to the schedule ›</a></div>
+<section id="story" aria-label="Next games">
+  <div id="stage" aria-hidden="true">
+    <div id="beats"></div>
+    <div class="hint" id="hint">Scroll</div>
+  </div>
+</section>
+<div class="simple-card" id="simple"></div>
+<section id="after"><h2>Coming up</h2><div class="list" id="list"></div><a class="cta" href="./">See the full schedule ›</a></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="intro-core.js"></script>
+<script>
+
+(function(){
+const C=IntroCore; let B=[];
+const R=()=>Math.random()*2-1;
+C.start({per:1.3,build:function(d){
+  const bs=C.beatsFor(d), host=document.getElementById("beats");
+  host.innerHTML=bs.map(b=>'<div class="beat">'+(b.open?'<img src="'+C.LOGO+'" alt="">':'')+'<div class="eb">'+C.esc(b.eb)+'</div><h2>'+b.h.split(" ").map(w=>'<span class="w">'+[...w].map(ch=>'<span class="l">'+C.esc(ch)+'</span>').join("")+'</span>').join(" ")+'</h2>'+(b.sub?'<div class="sub">'+C.esc(b.sub)+'</div>':'')+'</div>').join("");
+  B=[...host.querySelectorAll(".beat")].map(el=>({el:el,eb:el.querySelector(".eb"),sub:el.querySelector(".sub"),img:el.querySelector("img"),
+    ls:[...el.querySelectorAll(".l")].map(l=>({el:l,a:[R()*innerWidth*0.7,R()*innerHeight*0.6,-400-Math.random()*900,R()*180,R()*240],b:[R()*innerWidth,R()*innerHeight,300+Math.random()*500,R()*360,R()*360],d:Math.random()*0.25}))}));
+  return B.length;
+},frame:function(s,now){
+  B.forEach((b,i)=>{ const t=s-i; // -1..0 coming in, 0..~0.45 holding, then blowing out
+    if(t<-1.05||t>1.05){ b.el.style.visibility="hidden"; return; } b.el.style.visibility="visible";
+    b.ls.forEach((l,k)=>{ let p, v; const inP=C.clamp((t+0.9-l.d)/0.55,0,1), outP=C.clamp((t-0.35-l.d*0.6)/0.55,0,1);
+      if(i===0&&t<=0){ p=1; } else p=C.sm(inP);
+      const o=C.sm(outP), wob=Math.sin(now/700+k)*2*(1-o);
+      const tx=(1-p)*l.a[0]+o*l.b[0], ty=(1-p)*l.a[1]+o*l.b[1]+wob, tz=(1-p)*l.a[2]+o*l.b[2], rx=(1-p)*l.a[3]+o*l.b[3], ry=(1-p)*l.a[4]+o*l.b[4];
+      l.el.style.transform="translate3d("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px,"+tz.toFixed(1)+"px) rotateX("+rx.toFixed(1)+"deg) rotateY("+ry.toFixed(1)+"deg)";
+      l.el.style.opacity=(p*(1-o)).toFixed(3); });
+    const f=(i===0&&t<=0?1:C.clamp((t+0.4)/0.35,0,1))*(1-C.clamp((t-0.35)/0.3,0,1));
+    [b.eb,b.sub,b.img].forEach(e=>{ if(e){ e.style.opacity=f.toFixed(3); e.style.transform="translateY("+((1-f)*20).toFixed(1)+"px)"; } }); });
+}});
+})();
+
+</script>
+</body>
+</html>
