@@ -82,6 +82,7 @@ th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="handbook.js?v=20261228d"></script>
+<script src="handbook-print.js?v=20261228b"></script>
 <script>
 (function(){
 "use strict";
@@ -269,7 +270,7 @@ document.addEventListener("click",async e=>{
     try{ const r=HB.applyUpdate(hb,docs,u,user.email,new Date().toISOString()); const b=fdb.batch(); r.writes.forEach(w=>{ const ref=fdb.collection(w.col).doc(w.id); if(w.merge)b.set(ref,w.data,{merge:true}); else b.set(ref,w.data); }); await b.commit(); view.preview=null; toast("Published: "+u.title); draw(); }
     catch(er){ t.disabled=false; $("upErr").textContent="Didn't publish: "+(er.message||er); } return; }
   if(d.tab){ view={tab:d.tab,doc:null}; history.replaceState(null,"",d.tab==="read"?location.pathname:"#"+d.tab); draw(); return; }
-  if(d.print){ printView(); return; }
+  if(d.print){ if(!(hb&&window.HBPrint&&HBPrint.open({hb:hb,toc:HB.toc(hb,docs),logo:document.querySelector(".bar img").src})))printView(); return; }
   if(d.signin){ $("authBtn").click(); return; }
   if(d.doc){ view.doc=d.doc; view.edit=false; view._top=true; draw(); return; }
   if(d.back){ view.doc=null; draw(); return; }
