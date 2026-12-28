@@ -81,7 +81,7 @@ th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="handbook.js?v=20261228c"></script>
+<script src="handbook.js?v=20261228d"></script>
 <script>
 (function(){
 "use strict";
@@ -180,7 +180,7 @@ function readHtml(){
     return '<button type="button" class="item" data-doc="'+esc(x.doc.id)+'"><span class="n">'+x.num+'</span><span class="tt">'+esc(x.doc.title)+'</span>'+(st!=="na"?'<span class="chip '+st+'">'+CHIP[st]+'</span>':'')+'</button>'; }).join(""); });
   return h+'</div>';
 }
-function figHtml(d){ return (d.figures||[]).map(f=>'<figure style="margin:16px 0 0"><a href="'+esc(f.src)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+esc(f.src)+'" alt="'+esc(f.alt||"")+'" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff"></a>'+'<figcaption class="small muted" style="margin-top:4px">'+esc(f.caption||"")+' Tap the picture to open it full size.</figcaption>'+'</figure>').join(""); }
+function figHtml(d){ return (d.figures||[]).map(f=>'<figure style="margin:16px 0 0"><a href="'+esc(f.href||f.src)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+esc(f.src)+'" alt="'+esc(f.alt||"")+'" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff"></a>'+'<figcaption class="small muted" style="margin-top:4px">'+esc(f.caption||"")+' '+(f.href?'Tap the picture to open the form.':'Tap the picture to open it full size.')+'</figcaption>'+'</figure>').join(""); }
 function metaHtml(d){
   return '<div class="meta"><span>Version <b>'+(d.version||1)+'</b></span><span>Effective <b>'+(d.effective?esc(fmtD(d.effective)):'not set')+'</b></span><span>Next review <b>'+(d.nextReview?esc(fmtD(d.nextReview)):'not set')+'</b></span><span>Owner <b>'+esc(d.owner||"")+'</b></span><span>Applies to <b>'+((d.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")||"no one")+'</b></span></div>';
 }

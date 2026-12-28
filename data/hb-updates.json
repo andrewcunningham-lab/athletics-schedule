@@ -2,7 +2,7 @@
  {
   "id": "2026-12-21-concussion-protocol",
   "title": "Board-approved concussion protocol (Dec 21, 2026)",
-  "summary": "Replaces the 2013 concussion section with the board-approved protocol: the law, the oversight team, who decides, day of injury, return to learn, return to play, the return timeline for families, and the clearance checklist. Fixes the broken CDC link in the concussion information form. The emergency action plan is not included.",
+  "summary": "Replaces the 2013 concussion section with the board-approved protocol: the law, the oversight team, who decides, day of injury, return to learn, return to play, the return timeline for families, and the clearance checklist. Adds the IHSA/IESA Post-concussion Consent Form to the forms. Fixes the broken CDC link in the concussion information form. The emergency action plan is not included.",
   "changes": [
    {
     "op": "edit",
@@ -50,7 +50,7 @@
     "doc": "hb-c4",
     "after": "hb-c3",
     "title": "Concussions: return to play",
-    "body": "Applies to a diagnosed concussion. If the provider found no concussion, see \"When a student is removed and a doctor later says there is no concussion\" (point 6). Return to play runs six steps, at least 24 hours each, so the fastest possible return to games is six days. The implementer signs off each step.\n\nStep 1. Symptom-limited activity\nDaily activities, walking. On their own.\n\nStep 2. Light aerobic exercise\nWalking, stationary bike, light jogging; no weights. Supervised, away from team practice.\n\nStep 3. Sport-specific exercise\nRunning and individual sport drills; no contact, no head impact. Supervised, away from team practice.\n\nGate before Step 4 (the implementer and school nurse check). All required:\n1. Return to learn finished.\n2. Written clearance from a qualified provider, stating it is safe to return to play and return to learn, on file with the school nurse.\n3. If the only visit was the ER or urgent care, the follow-up written clearance from the student's own doctor or a concussion provider.\n4. IHSA/IESA Post-concussion Consent Form signed by the student and a parent or guardian.\n5. The school nurse confirms the protocol is satisfied so far.\n\nStep 4. Non-contact team drills\nHarder practice drills, passing, light resistance training. Team practice, no contact.\n\nStep 5. Full-contact practice\nNormal practice.\n\nStep 6. Return to competition\nGames, after the school nurse confirms the protocol is complete. Full participation.\n\nIf symptoms come back at any step, the student stops for the day. After 24 hours with no symptoms, the student restarts at the last step completed without symptoms. Steps 1 to 3 can run alongside return to learn.",
+    "body": "Applies to a diagnosed concussion. If the provider found no concussion, see \"When a student is removed and a doctor later says there is no concussion\" (point 6). Return to play runs six steps, at least 24 hours each, so the fastest possible return to games is six days. The implementer signs off each step.\n\nStep 1. Symptom-limited activity\nDaily activities, walking. On their own.\n\nStep 2. Light aerobic exercise\nWalking, stationary bike, light jogging; no weights. Supervised, away from team practice.\n\nStep 3. Sport-specific exercise\nRunning and individual sport drills; no contact, no head impact. Supervised, away from team practice.\n\nGate before Step 4 (the implementer and school nurse check). All required:\n1. Return to learn finished.\n2. Written clearance from a qualified provider, stating it is safe to return to play and return to learn, on file with the school nurse.\n3. If the only visit was the ER or urgent care, the follow-up written clearance from the student's own doctor or a concussion provider.\n4. IHSA/IESA Post-concussion Consent Form signed by the student and a parent or guardian (section 8.6).\n5. The school nurse confirms the protocol is satisfied so far.\n\nStep 4. Non-contact team drills\nHarder practice drills, passing, light resistance training. Team practice, no contact.\n\nStep 5. Full-contact practice\nNormal practice.\n\nStep 6. Return to competition\nGames, after the school nurse confirms the protocol is complete. Full participation.\n\nIf symptoms come back at any step, the student stops for the day. After 24 hours with no symptoms, the student restarts at the last step completed without symptoms. Steps 1 to 3 can run alongside return to learn.",
     "appliesTo": [
      "athletes",
      "parents",
@@ -90,7 +90,7 @@
     "doc": "hb-c6",
     "after": "hb-c5",
     "title": "Concussions: clearance checklist, training and paperwork",
-    "body": "The implementer for the student's level keeps these records for each case, using the Concussion Return Tracker. The school nurse confirms the protocol is complete before the student returns.\n\nEvery case\n• Medical incident form filed on the day of injury\n• Parent or guardian notified on the day of injury\n• Written clearance received by the school nurse before the next practice or game; it says the student was evaluated and it is safe to return to play and return to learn (a \"follow up with your doctor\" note does not count)\n• A copy of the written clearance goes to the designated implementer for the student's level and to the Superintendent or designee (105 ILCS 5/22-80(g)(5))\n• Provider is a physician (MD or DO), advanced practice nurse, physician assistant, or certified athletic trainer working with a physician\n• If the only visit was the ER or urgent care: follow-up written clearance from the student's own doctor or a concussion provider\n• IHSA/IESA Post-concussion Consent Form (RTP/RTL) signed by the student and a parent or guardian, acknowledging the required steps are complete, with the school-use box completed. Required after every removal, whether or not a concussion was diagnosed (105 ILCS 5/22-80(g)(5))\n\nIf the provider found no concussion\n• Every-case items above complete, including the consent form; no step-by-step progression required\n• School nurse confirms the protocol is complete; the student returns in full\n\nIf a concussion was diagnosed\n• Return-to-learn steps 1 to 4 completed (dates recorded)\n• Return-to-play steps 1 to 6 completed (dates and sign-off recorded)\n• School nurse confirms the protocol is complete before the first game\n\nRules for staff\n• Coaches and door staff do not accept or judge medical notes. They send the family to the school nurse and do not dress the student until the nurse confirms.\n• A phone call or a parent's word is not a clearance. Only a written clearance on file with the school nurse counts.\n• Signs or symptoms at any time mean the student is held out and the process starts over.\n\nTraining and yearly paperwork\n• Training every 2 years. Coaches and assistant coaches, game officials, the school nurse, and licensed healthcare professionals on the Concussion Oversight Team complete an approved concussion training course at least once every 2 years (105 ILCS 5/22-80(h)). The athletic directors keep a record of completion dates.\n• Yearly concussion information form. No student takes part in interscholastic athletics for a school year until the student and a parent or guardian sign that year's form acknowledging they received and read the concussion information (105 ILCS 5/22-80(e)).\n• After any removal. The IHSA/IESA Post-concussion Consent Form is signed by the student and a parent or guardian before the student returns. After a diagnosed concussion, it is signed before the student rejoins team practice (the gate before return-to-play Step 4).",
+    "body": "The implementer for the student's level keeps these records for each case, using the Concussion Return Tracker. The school nurse confirms the protocol is complete before the student returns.\n\nEvery case\n• Medical incident form filed on the day of injury\n• Parent or guardian notified on the day of injury\n• Written clearance received by the school nurse before the next practice or game; it says the student was evaluated and it is safe to return to play and return to learn (a \"follow up with your doctor\" note does not count)\n• A copy of the written clearance goes to the designated implementer for the student's level and to the Superintendent or designee (105 ILCS 5/22-80(g)(5))\n• Provider is a physician (MD or DO), advanced practice nurse, physician assistant, or certified athletic trainer working with a physician\n• If the only visit was the ER or urgent care: follow-up written clearance from the student's own doctor or a concussion provider\n• IHSA/IESA Post-concussion Consent Form (RTP/RTL) signed by the student and a parent or guardian, acknowledging the required steps are complete, with the school-use box completed (section 8.6). Required after every removal, whether or not a concussion was diagnosed (105 ILCS 5/22-80(g)(5))\n\nIf the provider found no concussion\n• Every-case items above complete, including the consent form; no step-by-step progression required\n• School nurse confirms the protocol is complete; the student returns in full\n\nIf a concussion was diagnosed\n• Return-to-learn steps 1 to 4 completed (dates recorded)\n• Return-to-play steps 1 to 6 completed (dates and sign-off recorded)\n• School nurse confirms the protocol is complete before the first game\n\nRules for staff\n• Coaches and door staff do not accept or judge medical notes. They send the family to the school nurse and do not dress the student until the nurse confirms.\n• A phone call or a parent's word is not a clearance. Only a written clearance on file with the school nurse counts.\n• Signs or symptoms at any time mean the student is held out and the process starts over.\n\nTraining and yearly paperwork\n• Training every 2 years. Coaches and assistant coaches, game officials, the school nurse, and licensed healthcare professionals on the Concussion Oversight Team complete an approved concussion training course at least once every 2 years (105 ILCS 5/22-80(h)). The athletic directors keep a record of completion dates.\n• Yearly concussion information form. No student takes part in interscholastic athletics for a school year until the student and a parent or guardian sign that year's form acknowledging they received and read the concussion information (105 ILCS 5/22-80(e)).\n• After any removal. The IHSA/IESA Post-concussion Consent Form is signed by the student and a parent or guardian before the student returns. After a diagnosed concussion, it is signed before the student rejoins team practice (the gate before return-to-play Step 4).",
     "appliesTo": [
      "athletes",
      "parents",
@@ -98,6 +98,27 @@
     ],
     "effective": "2026-12-21",
     "note": "Board-approved Concussion Protocol Package (revised Dec 7, 2026; approved Dec 21, 2026)"
+   },
+   {
+    "op": "add",
+    "doc": "hb-c7",
+    "after": "hb-55",
+    "title": "IHSA/IESA Post-concussion Consent Form (RTP/RTL)",
+    "body": "The IHSA and IESA Post-concussion Consent Form (RTP/RTL) is required by Illinois law (105 ILCS 5/22-80(g)(5)). A student may not return after being removed for a possible concussion until the student and a parent or guardian have signed it.\n\nWhen it is signed\n• After any removal for a possible concussion, whether or not a concussion was diagnosed, before the student returns.\n• After a diagnosed concussion, before the student rejoins team practice (the gate before return-to-play Step 4, section 7.6).\n\nWhat signing it means\nBy signing, the student and parent or guardian acknowledge that:\n1. They have been informed about, and consent to, the student returning to play under the return-to-play and return-to-learn protocols established by Illinois law.\n2. They understand the risks of returning to play and returning to learn, and will follow any ongoing requirements of those protocols.\n3. They consent to the school sharing, with appropriate people and consistent with HIPAA, the treating provider's written statement and any return-to-play and return-to-learn recommendations.\n\nThe school's part\nThe school-use box confirms that a written statement from the treating physician, advanced practice nurse, physician assistant, or athletic trainer working under a physician is on file, saying it is safe for the student to return to play and return to learn, and records the dates the student was cleared for return to learn and return to play. The school nurse confirms this before the student returns.\n\nThe form is pictured below. Ask the school nurse how to complete it.",
+    "figures": [
+     {
+      "src": "data/img/ihsa-post-concussion-consent.png",
+      "href": "data/IHSA-Post-concussion-Consent-Form-RTP-RTL.pdf",
+      "alt": "IHSA and IESA Post-concussion Consent Form (RTP/RTL), updated September 2017: date, student's name and year in school, three acknowledgements, student and parent or guardian signatures, and a For School Use Only box with the cleared-for-RTL and cleared-for-RTP dates.",
+      "caption": "IHSA/IESA Post-concussion Consent Form (RTP/RTL), updated September 2017."
+     }
+    ],
+    "appliesTo": [
+     "athletes",
+     "parents"
+    ],
+    "effective": "2026-12-21",
+    "note": "Added with the board-approved concussion protocol; IHSA/IESA form updated September 2017"
    },
    {
     "op": "replace",
@@ -131,6 +152,35 @@
      }
     ],
     "note": "Added the Concussion Return Tracker pictures"
+   }
+  ]
+ },
+ {
+  "id": "2026-12-28-ihsa-consent-form",
+  "requires": "2026-12-21-concussion-protocol",
+  "title": "Add the IHSA/IESA Post-concussion Consent Form",
+  "summary": "Adds the IHSA/IESA Post-concussion Consent Form (RTP/RTL) to the forms, with when it's signed and what it means. Required before a student returns after a removal.",
+  "changes": [
+   {
+    "op": "add",
+    "doc": "hb-c7",
+    "after": "hb-55",
+    "title": "IHSA/IESA Post-concussion Consent Form (RTP/RTL)",
+    "body": "The IHSA and IESA Post-concussion Consent Form (RTP/RTL) is required by Illinois law (105 ILCS 5/22-80(g)(5)). A student may not return after being removed for a possible concussion until the student and a parent or guardian have signed it.\n\nWhen it is signed\n• After any removal for a possible concussion, whether or not a concussion was diagnosed, before the student returns.\n• After a diagnosed concussion, before the student rejoins team practice (the gate before return-to-play Step 4, section 7.6).\n\nWhat signing it means\nBy signing, the student and parent or guardian acknowledge that:\n1. They have been informed about, and consent to, the student returning to play under the return-to-play and return-to-learn protocols established by Illinois law.\n2. They understand the risks of returning to play and returning to learn, and will follow any ongoing requirements of those protocols.\n3. They consent to the school sharing, with appropriate people and consistent with HIPAA, the treating provider's written statement and any return-to-play and return-to-learn recommendations.\n\nThe school's part\nThe school-use box confirms that a written statement from the treating physician, advanced practice nurse, physician assistant, or athletic trainer working under a physician is on file, saying it is safe for the student to return to play and return to learn, and records the dates the student was cleared for return to learn and return to play. The school nurse confirms this before the student returns.\n\nThe form is pictured below. Ask the school nurse how to complete it.",
+    "figures": [
+     {
+      "src": "data/img/ihsa-post-concussion-consent.png",
+      "href": "data/IHSA-Post-concussion-Consent-Form-RTP-RTL.pdf",
+      "alt": "IHSA and IESA Post-concussion Consent Form (RTP/RTL), updated September 2017: date, student's name and year in school, three acknowledgements, student and parent or guardian signatures, and a For School Use Only box with the cleared-for-RTL and cleared-for-RTP dates.",
+      "caption": "IHSA/IESA Post-concussion Consent Form (RTP/RTL), updated September 2017."
+     }
+    ],
+    "appliesTo": [
+     "athletes",
+     "parents"
+    ],
+    "effective": "2026-12-21",
+    "note": "Added with the board-approved concussion protocol; IHSA/IESA form updated September 2017"
    }
   ]
  }

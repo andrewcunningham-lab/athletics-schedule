@@ -67,7 +67,7 @@ function applyUpdate(hb,docs,upd,by,at){
   const secs=JSON.parse(JSON.stringify(hb.sections)), writes=[];
   upd.changes.forEach(c=>{
     if(c.op==="add"){
-      if(by_[c.doc])throw new Error("A section with id "+c.doc+" already exists.");
+      if(by_[c.doc])return; // already in the handbook (an earlier update added it)
       const si=secs.findIndex(s=>s.docs.indexOf(c.after)>=0); if(si<0)throw new Error("Can't find where to add "+c.title+".");
       secs[si].docs.splice(secs[si].docs.indexOf(c.after)+1,0,c.doc);
       writes.push({col:"hbDocs",id:c.doc,data:{figures:c.figures||[],title:c.title,owner:c.owner||"Athletic Director",effective:c.effective||"",nextReview:c.nextReview||"",appliesTo:c.appliesTo||[],body:c.body,version:1,updatedBy:by,updatedAt:at,note:c.note||upd.title}});
