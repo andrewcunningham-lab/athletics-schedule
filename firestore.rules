@@ -137,6 +137,23 @@ service cloud.firestore {
       allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt', 'waitUntil', 'gameId', 'gameLabel', 'note', 'noteBy', 'openedBy', 'doneBy', 'doneAt', 'noSugg']); }
     // Senders the ADs taught the inbox (Andrew, Dec 22): email address -> school, used for game suggestions.
     match /inboxSenders/{email} { allow read, write: if isAD(); }
+    // Handbooks (Andrew, Dec 28): the handbook and its policies are public to read; only the ADs edit. Old versions are
+    // kept and never changed. Each reader writes only their own confirmation record; the ADs read everyone's.
+    // A reader can say they're a coach only if their email is on the Coaches list.
+    match /handbooks/{id} { allow read: if true; allow write: if isAD(); }
+    match /hbDocs/{id} { allow read: if true; allow write: if isAD(); }
+    match /hbDocVersions/{id} { allow read: if true; allow create: if isAD(); allow update, delete: if false; }
+    match /hbReaders/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAD());
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'athlete', 'confirms', 'updatedAt'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.get('confirms', {}) is map
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 80
+        && request.resource.data.get('athlete', '') is string && request.resource.data.get('athlete', '').size() <= 80
+        && request.resource.data.get('role', 'athlete') in ['athlete', 'parent', 'coach']
+        && (request.resource.data.get('role', '') != 'coach' || exists(coachDoc()));
+      allow delete: if isAD(); }
     match /signups/{id} { allow read: if true; allow write: if isAD();
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId))
         && request.resource.data.date == get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.date;

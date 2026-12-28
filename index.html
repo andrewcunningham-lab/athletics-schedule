@@ -423,6 +423,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
         <div class="mg"><div class="mgh"><span>People &amp; Rosters</span></div><div class="mgrid">
           <button class="mi" id="coachBtn" hidden>Coaches<small>Who can add practices, games, and events</small></button>
           <button class="mi" id="eqBtn" hidden>Equipment<small>Check gear in and out, inventory, reorder forecast</small></button>
+          <button class="mi" id="hbBtn" hidden>Athletic Handbook<small>Read it, confirm it, see who has confirmed</small></button>
           <button class="mi" id="fmBtn" hidden>Incident reports<small>Medical incidents and behavior reports from coaches</small></button>
           <button class="mi" id="attUpBtn" hidden>Attendance upload<small>Post today's absences for coaches</small></button>
         </div></div>
@@ -1331,7 +1332,7 @@ function setEditor(user){
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
-  $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
+  $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; $("hbBtn").hidden=!user; /* Athletic Handbook (Dec 28): every signed-in account */ if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("chBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
   if(canSeeRefs&&!canEdit){ $("admBoardsBtn").hidden=false; if(window.Boards&&fdb)Boards.init({fdb,toast,showSheet,closeSheet,readOnly:true}); } // Cara (district secretary): view-only Boards
@@ -1930,6 +1931,7 @@ function refTab(which){ $("rt-need").setAttribute("aria-pressed",which==="need")
 $("rt-need").onclick=()=>refTab("need"); $("rt-list").onclick=()=>refTab("list");
 $("refBtn").onclick=()=>{ $("oerr").textContent=""; showSheet("refSheet"); refTab("need"); };
 $("txBtn").onclick=()=>{ if(window.Texting)Texting.open(); };
+$("hbBtn").onclick=()=>{ location.href="handbook.html"+(canEdit?"#progress":""); };
 $("bdBtn").onclick=()=>{ if(window.Boards&&canEdit)Boards.open(); };
 $("attBtn").onclick=()=>{ if(window.Attendance)Attendance.openCoach(); };
 $("eqBtn").onclick=$("eqCoachBtn").onclick=()=>{ if(window.Equipment)Equipment.open(); };
@@ -2640,6 +2642,6 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
     <div class="row" style="gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" id="grpOk" value="ok" type="submit">Sign up</button></div>
   </form>
 </dialog>
-<script src="shell.js?v=20261226a"></script>
+<script src="shell.js?v=20261228a"></script>
 </body>
 </html>
