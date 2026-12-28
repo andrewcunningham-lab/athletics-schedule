@@ -122,19 +122,30 @@ firebase.firestore().collection("games").where("date",">=",today).orderBy("date"
 
 let S=null;
 function build(gs){
-  const g=gs[0];
-  $("list").innerHTML=gs.slice(g?1:0,6).map(x=>{ const w=when(x); return '<div class="row"><span class="d">'+esc(w.short)+'</span><span class="t"><b>'+esc(x.team)+'</b> '+(x.ha==="A"?"at ":"vs ")+esc(oppName(x))+' · '+esc(w.time)+'</span></div>'; }).join("")||'<p style="color:var(--mut)">Nothing else on the schedule yet.</p>';
+  const g=gs[0], day0=g?gs.filter(x=>x.date===g.date):[];   // every game on the soonest game day, not just the first one
+  $("list").innerHTML=gs.slice(day0.length,day0.length+5).map(x=>{ const w=when(x); return '<div class="row"><span class="d">'+esc(w.short)+'</span><span class="t"><b>'+esc(x.team)+'</b> '+(x.ha==="A"?"at ":"vs ")+esc(oppName(x))+' · '+esc(w.time)+'</span></div>'; }).join("")||'<p style="color:var(--mut)">Nothing else on the schedule yet.</p>';
   if(!g){ document.body.classList.add("simple"); $("simple").innerHTML='<div class="eb">Next up</div><h1>No games on the schedule right now.</h1>'; return; }
-  const w=when(g), p=place(g), away=g.ha==="A";
-  const bus=away?(g.depart?{k:"Bus leaves",v:g.depart}:{k:"Bus leaves",v:"Not set yet"}):null;
-  const facts=[{k:"Team",v:g.team},{k:away?"At":"Versus",v:oppName(g)},{k:p.k,v:p.v},{k:w.day,v:w.date+" · "+w.time}].concat(bus?[bus]:[]);
+  const factsOf=x=>{ const w=when(x), p=place(x), away=x.ha==="A";
+    return [{k:"Team",v:x.team},{k:away?"At":"Versus",v:oppName(x)},{k:p.k,v:p.v},{k:w.day,v:w.date+" · "+w.time}].concat(away?[{k:"Bus leaves",v:x.depart||"Not set yet"}]:[]); };
+  const head=x=>esc(x.team)+' '+(x.ha==="A"?"at":"vs")+' '+esc(oppName(x));
+  const w0=when(g), n=day0.length, allAway=day0.every(x=>x.ha==="A");
   // simple version (also what screen readers get)
-  $("simple").innerHTML='<div class="eb">Next up</div><h1>'+esc(g.team)+' '+(away?"at":"vs")+' '+esc(oppName(g))+'</h1>'+facts.map(f=>'<div class="fact"><span>'+esc(f.k)+'</span><span>'+esc(f.v)+'</span></div>').join("")+'<p style="margin-top:22px"><a class="cta" href="./">See the full schedule ›</a></p>';
-  // beats: [eyebrow, headline, sub]
-  const beats=[["Next up","Blackhawks","Here's the next game. Keep scrolling."],["The team",g.team,""],[away?"Away game":"Home game",(away?"at ":"vs ")+oppName(g),""],
-    ["Where",p.v,away?"Away":"Home"],[w.day,w.time,w.date]].concat(bus?[["Bus leaves",bus.v,g.depart?"Be there before the bus.":"The coach will set it."]]:[]).concat([["That's it",away?"Go Hawks.":"See you there.","Full schedule below."]]);
+  $("simple").innerHTML='<div class="eb">'+(n>1?esc(w0.day)+': '+n+' games':'Next up')+'</div>'+day0.map(x=>'<h1>'+head(x)+'</h1>'+factsOf(x).map(f=>'<div class="fact"><span>'+esc(f.k)+'</span><span>'+esc(f.v)+'</span></div>').join("")).join('<div style="height:28px"></div>')+'<p style="margin-top:22px"><a class="cta" href="./">See the full schedule ›</a></p>';
+  let beats, layers;
+  if(n===1){
+    const facts=factsOf(g), away=g.ha==="A", p=place(g);
+    beats=[["Next up","Blackhawks","Here's the next game. Keep scrolling."],["The team",g.team,""],[away?"Away game":"Home game",(away?"at ":"vs ")+oppName(g),""],
+      ["Where",p.v,away?"Away":"Home"],[w0.day,w0.time,w0.date]].concat(away?[["Bus leaves",g.depart||"Not set yet",g.depart?"Be there before the bus.":"The coach will set it."]]:[]).concat([["That's it",away?"Go Hawks.":"See you there.","Full schedule below."]]);
+    layers=[{logo:true}].concat(facts);
+  } else {
+    // several games that day: one beat per game, and the ticket's layers are the games
+    beats=[["Next up",n+" games "+(w0.day==="Today"||w0.day==="Tomorrow"?w0.day.toLowerCase():"on "+w0.day),w0.date+". Keep scrolling."]]
+      .concat(day0.map((x,i)=>{ const w=when(x), p=place(x), away=x.ha==="A";
+        return ["Game "+(i+1)+" of "+n+" · "+(away?"Away":"Home"),x.team,(away?"at ":"vs ")+oppName(x)+" · "+w.time+(away?" · Bus leaves "+(x.depart||"not set yet"):" · "+p.v)]; }))
+      .concat([["That's it",allAway?"Go Hawks.":"See you there.","Full schedule below."]]);
+    layers=[{logo:true}].concat(day0.map(x=>({k:when(x).time,v:x.team+" "+(x.ha==="A"?"at ":"vs ")+oppName(x)})));
+  }
   $("caps").innerHTML=beats.map((b,i)=>'<div class="cap up" data-i="'+i+'"><div class="eb">'+esc(b[0])+'</div>'+(i===0?'<h1>':'<h2>')+esc(b[1])+(i===0?'</h1>':'</h2>')+(b[2]?'<div class="sub">'+esc(b[2])+'</div>':'')+'</div>').join("");
-  const layers=[{k:"",v:"",logo:true}].concat(facts);
   $("ticket").innerHTML=layers.map((f,i)=>'<div class="layer" data-l="'+i+'">'+(f.logo?'<img src="'+LOGO+'" alt=""><span class="v">Sandoval Blackhawks</span>':'<span class="k">'+esc(f.k)+'</span><span class="v">'+esc(f.v)+'</span>')+'</div>').join("");
   const nb=beats.length;
   $("story").style.height=(100+nb*130)+"svh";
