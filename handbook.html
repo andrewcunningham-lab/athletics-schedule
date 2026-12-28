@@ -81,7 +81,7 @@ th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="handbook.js?v=20261228b"></script>
+<script src="handbook.js?v=20261228c"></script>
 <script>
 (function(){
 "use strict";
@@ -180,6 +180,7 @@ function readHtml(){
     return '<button type="button" class="item" data-doc="'+esc(x.doc.id)+'"><span class="n">'+x.num+'</span><span class="tt">'+esc(x.doc.title)+'</span>'+(st!=="na"?'<span class="chip '+st+'">'+CHIP[st]+'</span>':'')+'</button>'; }).join(""); });
   return h+'</div>';
 }
+function figHtml(d){ return (d.figures||[]).map(f=>'<figure style="margin:16px 0 0"><a href="'+esc(f.src)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+esc(f.src)+'" alt="'+esc(f.alt||"")+'" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff"></a>'+'<figcaption class="small muted" style="margin-top:4px">'+esc(f.caption||"")+' Tap the picture to open it full size.</figcaption>'+'</figure>').join(""); }
 function metaHtml(d){
   return '<div class="meta"><span>Version <b>'+(d.version||1)+'</b></span><span>Effective <b>'+(d.effective?esc(fmtD(d.effective)):'not set')+'</b></span><span>Next review <b>'+(d.nextReview?esc(fmtD(d.nextReview)):'not set')+'</b></span><span>Owner <b>'+esc(d.owner||"")+'</b></span><span>Applies to <b>'+((d.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")||"no one")+'</b></span></div>';
 }
@@ -189,7 +190,7 @@ function docHtml(d){
   const list=HB.flat(hb,docs), i=list.findIndex(x=>x.doc.id===d.id), prev=list[i-1], next=list[i+1];
   let h='<div class="row" style="margin-bottom:10px"><button class="btn" type="button" data-back="1">‹ Contents</button>'+(isAD?'<button class="btn" type="button" data-edit="'+esc(d.id)+'">Edit this section</button>':'')+'</div>'+
     '<div class="card"><div class="muted small">'+numOf(d.id)+'</div><h2>'+esc(d.title)+'</h2>'+metaHtml(d)+
-    (st!=="na"?'<p><span class="chip '+st+'">'+CHIP[st]+'</span></p>':'')+'<div class="body">'+esc(d.body)+'</div>'+
+    (st!=="na"?'<p><span class="chip '+st+'">'+CHIP[st]+'</span></p>':'')+'<div class="body">'+esc(d.body)+'</div>'+figHtml(d)+
     (st==="todo"||st==="updated"?'<div class="row" style="margin-top:16px"><button class="btn primary" type="button" data-confirm="'+esc(d.id)+'">I\'ve read version '+(d.version||1)+'</button></div>':'')+
     (!user?'<p class="small muted" style="margin-top:14px">Sign in to confirm you\'ve read this section.</p>':'')+'</div>'+
     '<div class="row" style="justify-content:space-between">'+(prev?'<button class="btn" type="button" data-doc="'+esc(prev.doc.id)+'">‹ '+esc(prev.num)+'</button>':'<span></span>')+(next?'<button class="btn" type="button" data-doc="'+esc(next.doc.id)+'">'+esc(next.num)+' ›</button>':'')+'</div>';
@@ -232,7 +233,7 @@ function manageHtml(){
     '<div class="row" style="margin:6px 0 4px"><button class="btn" type="button" data-add="'+si+'" style="font-size:13.5px;padding:6px 10px">+ Add a section here</button></div>'; });
   return h+'</div>';
 }
-function pendingUpdates(){ return updates.filter(u=>!(hb.applied||[]).includes(u.id)); }
+function pendingUpdates(){ return updates.filter(u=>!(hb.applied||[]).includes(u.id)&&(!u.requires||(hb.applied||[]).includes(u.requires))&&!HB.updateIsNoop(hb,docs,u)); }
 function updatesHtml(){
   const p=pendingUpdates(); if(!p.length||view.doc)return "";
   return p.map(u=>'<div class="card" style="border:2px solid var(--black)"><div class="small muted">Ready to publish</div><h2 style="font-size:19px">'+esc(u.title)+'</h2><p class="small">'+esc(u.summary||"")+'</p><div class="row"><button class="btn" type="button" data-preview="'+esc(u.id)+'">Preview the changes</button></div></div>').join("");
@@ -242,7 +243,7 @@ function previewHtml(u){
   let h='<div class="row" style="margin-bottom:10px"><button class="btn" type="button" data-unpreview="1">‹ Back without publishing</button></div><div class="card"><div class="small muted">Preview: nothing is published yet</div><h2>'+esc(u.title)+'</h2><p>'+esc(u.summary||"")+'</p><p class="small muted">Publishing makes a new version of each changed section. The old versions stay under Earlier versions, and everyone who confirmed them will be asked to confirm again. New sections start at version 1.</p></div>';
   u.changes.forEach(c=>{ const cur=by[c.doc];
     const what=c.op==="add"?"New section, after "+esc(numOf(c.after)+" "+((by[c.after]||{}).title||"")):c.op==="replace"?"Fix in "+esc(numOf(c.doc)+" "+(cur?cur.title:"")):"New version of "+esc(numOf(c.doc)+" "+(cur?cur.title:""))+" (now version "+((cur&&cur.version)||1)+")";
-    h+='<div class="card"><div class="small muted">'+what+'</div>'+(c.op==="replace"?'<p><b>Change:</b> '+esc(c.find)+' → '+esc(c.with)+'</p>':'<h2 style="font-size:19px">'+esc(c.title)+'</h2><div class="meta"><span>Effective <b>'+(c.effective?esc(fmtD(c.effective)):'not set')+'</b></span><span>Applies to <b>'+(c.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")+'</b></span></div><div class="body">'+esc(c.body)+'</div>')+'</div>'; });
+    h+='<div class="card"><div class="small muted">'+what+'</div>'+(c.op==="replace"?'<p><b>Change:</b> '+esc(c.find)+' → '+esc(c.with)+'</p>':'<h2 style="font-size:19px">'+esc(c.title)+'</h2><div class="meta"><span>Effective <b>'+(c.effective?esc(fmtD(c.effective)):'not set')+'</b></span><span>Applies to <b>'+(c.appliesTo||[]).map(a=>HB.AUD_LABEL[a]).join(", ")+'</b></span></div><div class="body">'+esc(c.body)+'</div>'+figHtml(c))+'</div>'; });
   return h+'<p class="err" id="upErr"></p><div class="row"><button class="btn primary" type="button" data-publishupd="'+esc(u.id)+'">Publish all of this</button><button class="btn" type="button" data-unpreview="1">Not now</button></div>';
 }
 function seedHtml(){
@@ -309,7 +310,7 @@ function printView(){
   let h=
     '<section class="pg cover"><img src="'+document.querySelector(".bar img").src+'" alt="Sandoval Blackhawks logo"><h1>'+esc(hb.title)+'</h1><div>'+esc(hb.subtitle||"")+'</div><p style="margin-top:.4in">Sandoval Jr-Sr High School · District #501</p></section>'+
     '<section class="pg ptoc"><h2>Contents</h2>'+t.map(s=>'<div class="s">'+s.num+'. '+esc(s.title)+'</div>'+s.docs.map(x=>'<div><span>'+x.num+'</span><span>'+esc(x.doc.title)+' (v'+(x.doc.version||1)+')</span></div>').join("")).join("")+'</section>';
-  t.forEach(s=>s.docs.forEach(x=>{ h+='<section class="pg pdoc"><div style="font-size:9.5pt;color:#555">'+s.num+'. '+esc(s.title)+'</div><h2>'+x.num+' '+esc(x.doc.title)+'</h2>'+metaHtml(x.doc)+'<div class="body">'+esc(x.doc.body)+'</div></section>'; }));
+  t.forEach(s=>s.docs.forEach(x=>{ h+='<section class="pg pdoc"><div style="font-size:9.5pt;color:#555">'+s.num+'. '+esc(s.title)+'</div><h2>'+x.num+' '+esc(x.doc.title)+'</h2>'+metaHtml(x.doc)+'<div class="body">'+esc(x.doc.body)+'</div>'+figHtml(x.doc)+'</section>'; }));
   h+='<section class="pg"><h2>Acknowledgement</h2><p>I have received and read the '+esc(hb.title)+' ('+esc(hb.subtitle||"")+'). I understand that it is a living document and that the current version of each section is the one online. A printed copy is uncontrolled.</p>'+
     '<div class="sig"><div>Student-athlete signature</div><div>Date</div><div>Student-athlete printed name</div><div>Sport(s)</div><div>Parent/guardian signature</div><div>Date</div><div>Parent/guardian printed name</div><div></div></div></section>';
   $("printView").innerHTML=h; setTimeout(()=>window.print(),50);

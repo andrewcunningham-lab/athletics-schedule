@@ -37,7 +37,7 @@ function confirmAllPatch(hb,docs,reader,at){
   const p={}; summary(hb,docs,reader).outstanding.forEach(d=>{ p[d.id]={v:d.version||1,at:at}; }); return p;
 }
 // The next version of a document after an edit. Returns {doc, archive} or null when nothing changed.
-const EDITABLE=["title","owner","effective","nextReview","appliesTo","body"];
+const EDITABLE=["title","owner","effective","nextReview","appliesTo","body","figures"];
 function nextVersion(cur,edits,by,at){
   const changed=EDITABLE.filter(k=>JSON.stringify(edits[k]===undefined?cur[k]:edits[k])!==JSON.stringify(cur[k]));
   if(!changed.length)return null;
@@ -70,13 +70,13 @@ function applyUpdate(hb,docs,upd,by,at){
       if(by_[c.doc])throw new Error("A section with id "+c.doc+" already exists.");
       const si=secs.findIndex(s=>s.docs.indexOf(c.after)>=0); if(si<0)throw new Error("Can't find where to add "+c.title+".");
       secs[si].docs.splice(secs[si].docs.indexOf(c.after)+1,0,c.doc);
-      writes.push({col:"hbDocs",id:c.doc,data:{title:c.title,owner:c.owner||"Athletic Director",effective:c.effective||"",nextReview:c.nextReview||"",appliesTo:c.appliesTo||[],body:c.body,version:1,updatedBy:by,updatedAt:at,note:c.note||upd.title}});
+      writes.push({col:"hbDocs",id:c.doc,data:{figures:c.figures||[],title:c.title,owner:c.owner||"Athletic Director",effective:c.effective||"",nextReview:c.nextReview||"",appliesTo:c.appliesTo||[],body:c.body,version:1,updatedBy:by,updatedAt:at,note:c.note||upd.title}});
       return;
     }
     const cur=by_[c.doc]; if(!cur)throw new Error("Section "+c.doc+" isn't in the handbook.");
     let edits;
     if(c.op==="replace"){ if(cur.body.indexOf(c.find)<0)throw new Error("The text to fix in "+cur.title+" has already changed."); edits={body:cur.body.split(c.find).join(c.with)}; }
-    else edits={title:c.title,body:c.body,appliesTo:c.appliesTo,effective:c.effective,nextReview:c.nextReview,owner:c.owner};
+    else { edits={}; ["title","body","appliesTo","effective","nextReview","owner","figures"].forEach(k=>{ if(c[k]!==undefined)edits[k]=c[k]; }); }
     edits.note=c.note||upd.title;
     const nv=nextVersion(cur,edits,by,at); if(!nv)return;
     const doc=Object.assign({},nv.doc); delete doc.id;
@@ -85,6 +85,10 @@ function applyUpdate(hb,docs,upd,by,at){
   writes.push({col:"handbooks",id:hb.id,merge:true,data:{sections:secs,applied:(hb.applied||[]).concat([upd.id]),updatedBy:by,updatedAt:at}});
   return {writes:writes,sections:secs};
 }
-const api={ROLES,AUD,AUD_LABEL,applies,status,toc,flat,summary,confirmAllPatch,nextVersion,progress,seedWrites,applyUpdate};
+// True when publishing the update would change no section (its content is already in the handbook).
+function updateIsNoop(hb,docs,upd){
+  try{ const r=applyUpdate(hb,docs,upd,"x","x"); return r.writes.length===1&&JSON.stringify(r.sections)===JSON.stringify(hb.sections); }catch(_){ return false; }
+}
+const api={ROLES,AUD,AUD_LABEL,applies,status,toc,flat,summary,confirmAllPatch,nextVersion,progress,seedWrites,applyUpdate,updateIsNoop};
 if(typeof module!=="undefined"&&module.exports)module.exports=api; else root.HB=api;
 })(typeof window!=="undefined"?window:this);
