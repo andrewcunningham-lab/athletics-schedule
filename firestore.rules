@@ -134,7 +134,7 @@ service cloud.firestore {
     // AD inbox (Dec 21): the ad@ inbox sync script writes the email summaries with ad@'s own access. In the scheduler the ADs
     // only read them and set the shared-inbox fields: who claimed it, waiting date, linked game, note, who opened it, done.
     match /inboxMail/{id} { allow read: if isAD();
-      allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt', 'waitUntil', 'gameId', 'gameLabel', 'note', 'noteBy', 'openedBy', 'doneBy', 'doneAt', 'noSugg']); }
+      allow update: if isAD() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt', 'waitUntil', 'gameId', 'gameLabel', 'note', 'noteBy', 'openedBy', 'doneBy', 'doneAt', 'noSugg', 'autoLink', 'autoWhy', 'noAuto', 'keep']); }
     // Senders the ADs taught the inbox (Andrew, Dec 22): email address -> school, used for game suggestions.
     match /inboxSenders/{email} { allow read, write: if isAD(); }
     // Handbooks (Andrew, Dec 28): the handbook and its policies are public to read; only the ADs edit. Old versions are

@@ -27,6 +27,12 @@ function sync() { run_(false); }
 
 function run_(dry) {
   var threads = GmailApp.search('in:inbox newer_than:' + DAYS_BACK + 'd', 0, MAX_THREADS);
+  // Gmail's own tabs (Dec 28): which threads Gmail sorted into Promotions, Social or Forums. The scheduler uses this to
+  // hide bulk mail from the AD Inbox view. Nothing in Gmail changes.
+  var cat = {};
+  ['promotions', 'social', 'forums', 'updates'].forEach(function (c) {
+    GmailApp.search('in:inbox category:' + c + ' newer_than:' + DAYS_BACK + 'd', 0, MAX_THREADS).forEach(function (x) { cat[x.getId()] = c; });
+  });
   var now = new Date().toISOString(), seen = {};
   var rows = threads.map(function (t) {
     var msgs = t.getMessages(), last = msgs[msgs.length - 1], from = String(last.getFrom() || '');
@@ -50,7 +56,7 @@ function run_(dry) {
       subject: String(t.getFirstMessageSubject() || '(no subject)').slice(0, 200),
       fromName: (name || addr).slice(0, 120), fromEmail: addr.slice(0, 200),
       date: last.getDate().toISOString(), snippet: body.slice(0, SNIPPET), count: msgs.length,
-      extEmails: ext, thread: thread, unread: t.isUnread(), inInbox: true, syncedAt: now } };
+      extEmails: ext, thread: thread, cat: cat[t.getId()] || 'primary', listUnsub: !!String(last.getHeader('List-Unsubscribe') || ''), unread: t.isUnread(), inInbox: true, syncedAt: now } };
   });
   PROJECTS.forEach(function (p) {
     var base = 'https://firestore.googleapis.com/v1/projects/' + p + '/databases/(default)/documents';
