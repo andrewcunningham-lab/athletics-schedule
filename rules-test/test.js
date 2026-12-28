@@ -117,7 +117,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("a signed request can't be changed", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "declined", declinedAt: serverTimestamp(), declineReason: "no" })));
     await t("AD can't void a signed request", assertFails(updateDoc(doc(A, "signReqs", T), { status: "voided", voidedAt: serverTimestamp(), voidedBy: AD })));
     await t("nobody deletes a signing record", assertFails(deleteDoc(doc(A, "signReqs", T))));
-    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "signReqs", T2), Object.assign({}, base, { sentAt: new Date(), expiresAt: past })); await setDoc(doc(c.firestore(), "signReqs", T3), Object.assign({}, base, { sentAt: new Date(), expiresAt: later })); });
+    await env.withSecurityRulesDisabled(async c => { const db = c.firestore(); await setDoc(doc(db, "signReqs", T2), Object.assign({}, base, { sentAt: new Date(), expiresAt: past })); await setDoc(doc(db, "signReqs", T3), Object.assign({}, base, { sentAt: new Date(), expiresAt: later })); });
     await t("an expired link can't be signed", assertFails(updateDoc(doc(anon, "signReqs", T2), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1" })));
     await t("signer declines with a reason", assertSucceeds(updateDoc(doc(anon, "signReqs", T3), { status: "declined", declinedAt: serverTimestamp(), declineReason: "Wrong student" })));
     await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "signReqs", T3), Object.assign({}, base, { sentAt: new Date(), expiresAt: later })); });
