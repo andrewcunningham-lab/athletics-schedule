@@ -46,7 +46,8 @@ function plus(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 // Dates the text mentions, as yyyy-mm-dd, read against the day the email was sent.
 function datesIn(text,sent){
   const t=lc(text), out=new Set(), base=new Date(sent.getFullYear(),sent.getMonth(),sent.getDate());
-  const yr=(m,d)=>{ let y=base.getFullYear(); const c=new Date(y,m,d); if(c<plus(base,-120))y++; else if(c>plus(base,240))y--; return new Date(y,m,d); };
+  const nextYr=/\bnext (year|season|fall|spring|winter|summer)\b/.test(t);
+  const yr=(m,d)=>{ let y=base.getFullYear(); const c=new Date(y,m,d); if(nextYr){ if(c<=plus(base,60))y++; } else if(c<plus(base,-120))y++; else if(c>plus(base,240))y--; return new Date(y,m,d); };
   (t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g)||[]).forEach(s=>{ const p=s.split("/").map(Number); if(p[0]>=1&&p[0]<=12&&p[1]>=1&&p[1]<=31)out.add(iso(p[2]?new Date(p[2]<100?2000+p[2]:p[2],p[0]-1,p[1]):yr(p[0]-1,p[1]))); });
   const mre=new RegExp("\\b("+MONTHS.join("|")+")[a-z]*\\.?\\s+(\\d{1,2})(st|nd|rd|th)?\\b","g"); let m;
   while((m=mre.exec(t)))out.add(iso(yr(MONTHS.indexOf(m[1]),Number(m[2]))));
@@ -72,7 +73,8 @@ function match(x,opts){
   const words=" "+norm(text)+" ", tb=textBits(text), dates=datesIn(text,sent);
   const lo=iso(plus(sent,-7)), hi=iso(plus(sent,60)), sentIso=iso(sent);
   const senderOpp=(opts.senderSchools||[]).map(norm);
-  const scored=(opts.games||[]).filter(g=>g&&!g.cancelled&&g.date>=lo&&g.date<=hi).map(g=>{
+  const EVW=(text.match(/\b(shootout|tournament|tourney|classic|invitational)\b/g)||[]).map(w=>w==='tourney'?'tournament':w);
+  const scored=(opts.games||[]).filter(g=>g&&!g.cancelled&&(g.date>=lo&&g.date<=hi||dates.indexOf(g.date)>=0)).map(g=>{
     let s=0, strong=0; const why=[]; const bits=teamBits(g.team), names=oppNames(g,opts.schoolFor);
     if((opts.codes||[]).indexOf(String(g.id).slice(0,6))>=0){ s+=10; strong++; why.push("game code in the subject"); }
     if(names.some(n=>words.indexOf(" "+n+" ")>=0)){ s+=3; strong++; why.push("names "+g.opp); }
@@ -83,12 +85,17 @@ function match(x,opts){
     if(bits.sport&&tb.sports.length){ if(tb.sports.indexOf(bits.sport)>=0){ s+=2; why.push(bits.sport); } else s-=3; }
     if(bits.level==="jh"&&tb.jh&&!tb.hs||bits.level==="hs"&&tb.hs&&!tb.jh){ s+=1; why.push(bits.level==="jh"?"junior high":"high school"); } else if(bits.level==="jh"&&tb.hs&&!tb.jh||bits.level==="hs"&&tb.jh&&!tb.hs)s-=2;
     if(bits.gender&&(tb.boys!==tb.girls)){ if(tb[bits.gender]){ s+=1; why.push(bits.gender); } else s-=2; }
-    if(dates.length){ if(dates.indexOf(g.date)>=0){ s+=3; strong++; why.push("the date"); } else s-=1; }
+    const gt=lc(g.opp+" "+g.team).replace(/tourney/g,"tournament"), ev=EVW.find(w=>gt.indexOf(w)>=0);
+    if(ev){ s+=4; strong++; why.push("mentions the "+ev); }
+    if(dates.length){ if(dates.indexOf(g.date)>=0){ s+=3; strong++; why.push("the date"); }
+      // the email names a date and this game isn't on it: who sent it isn't enough on its own (a game code or the opponent's name still is)
+      else { s-=3; if(!why.some(w=>/^(game code|names )/.test(w)))strong=0; } }
     return {game:g,score:s,why:why,strong:strong,future:g.date>=sentIso};
   }).filter(c=>c.score>0&&c.strong>0).sort((a,b)=>b.score-a.score||(a.future===b.future?a.game.date.localeCompare(b.game.date):a.future?-1:1));
   const top=scored[0], second=scored[1];
   const sure=!!(top&&top.score>=5&&(!second||top.score-second.score>=2));
-  return {top:top||null,auto:sure?top:null,candidates:scored.slice(0,3),dates:dates,gameTalk:!!(tb.sports.length&&dates.length)};
+  const notOn=!top&&EVW.length&&dates.length?{what:EVW[0],date:dates[0]}:null;
+  return {top:top||null,auto:sure?top:null,candidates:scored.slice(0,3),dates:dates,gameTalk:!!((tb.sports.length||EVW.length)&&dates.length),notOn:notOn};
 }
 const api={classify,match,datesIn,teamBits,automated,addrsOf};
 if(typeof module!=="undefined"&&module.exports)module.exports=api; else root.InboxMatch=api;
