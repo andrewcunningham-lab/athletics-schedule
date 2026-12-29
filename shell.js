@@ -257,6 +257,7 @@
       var cells=ps.map(function(k){ var w=m[k], nm=w&&String(w.name||"").trim(); if(!nm)open++; return '<div class="wcell'+(nm?"":" open")+'"><small>'+escH(h.POSL[k]||k)+'</small><b>'+(nm?escH(nm):"Open")+'</b></div>'; }).join("");
       cards.push('<div class="dcard"><div class="dt"><b>Game workers</b>'+(open?pillSt("need",open+" open"):pillSt("ok","All filled"))+'</div><div class="wgrid">'+cells+'</div></div>'); }
     if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var wi=hourAt(g.date,h.mins(g.time)); if(wi>=0)cards.push('<div class="dcard"><div class="dt"><b>Heat at start time</b><span class="dpill wait">WBGT ≈ '+Math.round(wbgtAtIndex(wi))+'°F</span></div><div class="sh-muted">Estimate from the forecast. Take the on-site reading.</div></div>'); }
+    if(isAD()&&inbox){ var em=inbox.filter(function(x){ return x.gameId===g.id; }); if(em.length)cards.push('<div class="dcard"><div class="dt"><b>✉ Emails about this game</b>'+pillSt("wait",em.length+"")+'</div>'+em.slice(0,6).map(function(x){ return '<button class="dlink" data-iopen="'+escH(x.id)+'">'+escH((x.fromName||x.fromEmail)+': '+(x.subject||''))+'</button>'; }).join('')+'</div>'); }
     el.innerHTML=head+cards.join("")+'<div class="dact">'+(canEditGame(g)?'<button class="btn primary" id="shEdit">Edit game</button>':'<button class="btn" id="shEdit">Game details</button>')+'<button class="btn" id="shClose">Close</button></div>';
     $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
     $("shClose").onclick=closeDrawer;
@@ -328,11 +329,6 @@
   function nm(e){ return NAMES[e]||e; }
   function todayStr(){ return H().todayIso; }
   function waiting(x){ return !!(x.waitUntil&&x.waitUntil>todayStr()&&!x.doneAt); }
-  function inTab(x,t){ var me=meEmail();
-    if(t==="all")return true; if(x.doneAt)return false;
-    if(t==="waiting")return waiting(x);
-    if(t==="mine")return x.claimedBy===me&&!waiting(x);
-    return !x.claimedBy&&!waiting(x); }
   function watchInbox(){
     if(inboxUnsub||!isAD()||!S().fdb)return;
     inboxUnsub=S().fdb.collection("inboxMail").where("inInbox","==",true).onSnapshot(function(sn){
@@ -340,8 +336,6 @@
       inboxErr=""; badge(); if(document.body.dataset.sh==="inbox")drawInbox();
     },function(err){ inboxErr=String(err&&err.message||err); inbox=inbox||[]; if(document.body.dataset.sh==="inbox")drawInbox(); });
   }
-  function badge(){ var b=$("shInboxNav"); if(!b||!inbox)return; var n=inbox.filter(function(x){ return inTab(x,"unclaimed"); }).length;
-    var l=b.querySelector(".nv-count"); if(!l){ l=document.createElement("span"); l.className="nv-count"; b.appendChild(l); } l.textContent=n?String(n):""; l.hidden=!n; }
   function when(iso){ var d=new Date(iso); if(isNaN(d))return ""; var now=new Date(), same=d.toDateString()===now.toDateString();
     var y=new Date(now); y.setDate(y.getDate()-1);
     if(same)return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); if(d.toDateString()===y.toDateString())return "Yesterday";
@@ -354,47 +348,6 @@
     return '<option value="">No game linked</option>'+list.map(function(g){ return '<option value="'+escH(g.id)+'"'+(g.id===cur?" selected":"")+'>'+escH(g.team+" "+h.vs(g)+" · "+h.fmtDate(g.date))+'</option>'; }).join("");
   }
   function findGame(id){ return (S().games||[]).find(function(g){ return g.id===id; })||(todayGames||[]).find(function(g){ return g.id===id; })||SG.games.find(function(g){ return g.id===id; }); }
-  function drawInbox(){
-    var el=$("shInbox"); if(!el)return;
-    if(!isAD()){ el.innerHTML=""; return; }
-    watchInbox(); loadSugg(); loadTodayGames(inboxRedraw);
-    var me=meEmail(), all=inbox||[];
-    var tabs=[["unclaimed","Unclaimed"],["mine","Mine"],["waiting","Waiting"],["all","All"]].map(function(t){
-      var n=t[0]==="all"?0:all.filter(function(x){ return inTab(x,t[0]); }).length;
-      return '<button type="button" data-itab="'+t[0]+'" aria-pressed="'+(inboxTab===t[0])+'">'+t[1]+(n?' <span>'+n+'</span>':'')+'</button>'; }).join("");
-    var rows=all.filter(function(x){ return inTab(x,inboxTab); });
-    var list=inbox==null?'<p class="sh-muted" style="padding:14px">Loading the inbox…</p>':
-      inboxErr?'<p class="sh-muted" style="padding:14px">The inbox couldn\'t load ('+escH(inboxErr)+').</p>':
-      !all.length?'<p class="sh-muted" style="padding:14px">Nothing here yet. Emails show up within 5 minutes once the ad@ inbox sync is turned on.</p>':
-      !rows.length?'<p class="sh-muted" style="padding:14px">'+({unclaimed:"Nothing unclaimed. Nice.",mine:"Nothing claimed by you.",waiting:"Nothing waiting.",all:"Empty."})[inboxTab]+'</p>':
-      rows.map(function(x){ return row(x,me); }).join("");
-    var bulk=inboxTab!=="all"&&rows.length>1?'<div class="ib-bulk"><button type="button" class="btn" data-ibulk="1">Dismiss all '+rows.length+' here</button></div>':'';
-    el.innerHTML='<div class="ib-head"><h2 class="sh-h">AD Inbox</h2><span class="sh-muted">ad@sandoval501.org</span></div><div class="ib-tabs" role="group" aria-label="Inbox view">'+tabs+'</div>'+bulk+'<div class="ib-list">'+list+'</div><p class="sh-muted ib-hint">Dismissed emails stay in Gmail. Find them under All to bring one back.</p>';
-  }
-  function row(x,me){
-    var open=inboxOpen===x.id, opened=(x.openedBy||[]).filter(function(e){ return e!==me; }).map(nm);
-    var pills=[];
-    pills.push(x.claimedBy?'<span class="dpill '+(x.claimedBy===me?"ok":"wait")+'">'+(x.claimedBy===me?"✓ Claimed by you":"Claimed by "+escH(nm(x.claimedBy)))+'</span>':'<span class="dpill need">! Unclaimed</span>');
-    if(waiting(x))pills.push('<span class="dpill wait">Waiting until '+escH(H().fmtDate(x.waitUntil))+'</span>');
-    if(x.doneAt)pills.push('<span class="dpill ok">✓ Dismissed</span>');
-    pills.push('<span class="dpill wait">'+(opened.length?"Opened by "+escH(opened.join(", ")):(x.openedBy||[]).length?"Opened by you":"Not opened")+'</span>');
-    if(x.gameId)pills.push('<span class="dpill ok">Linked: '+escH(x.gameLabel||"game")+'</span>');
-    var sg=suggest(x);
-    var head='<button type="button" class="ib-row'+(open?" open":"")+(x.unread?" unread":"")+'" data-iid="'+escH(x.id)+'"><div class="ib-top"><b>'+escH(x.fromName||x.fromEmail)+'</b><span>'+escH(when(x.date))+'</span></div><div class="ib-subj">'+escH(x.subject)+(x.count>1?' <span class="sh-muted">('+x.count+')</span>':'')+'</div><div class="ib-pills">'+pills.join("")+'</div></button>';
-    var dis=x.doneAt?'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" data-undo="1" aria-label="Bring back">Bring back</button>':'<button type="button" class="ib-dis" data-idis="'+escH(x.id)+'" aria-label="Dismiss">Dismiss</button>';
-    if(!open)return '<div class="ib-item">'+head+dis+suggHtml(x,sg)+'</div>';
-    var g=x.gameId&&findGame(x.gameId);
-    var det='<div class="ib-detail">'+threadHtml(x)+
-      (x.note?'<p class="ib-note"><b>Note'+(x.noteBy?" from "+escH(nm(x.noteBy)):"")+':</b> '+escH(x.note)+'</p>':'')+
-      '<div class="ib-acts">'+(x.claimedBy===me?'<button type="button" class="btn" data-ia="release">Release</button>':'<button type="button" class="btn primary" data-ia="claim">'+(x.claimedBy?"Take it over":"Claim")+'</button>')+
-      '<a class="btn" href="'+gmailLink(x.id)+'" target="_blank" rel="noopener">Open in Gmail</a>'+
-      (x.doneAt?'<button type="button" class="btn" data-ia="undone">Bring back</button>':'<button type="button" class="btn" data-ia="done">Dismiss</button>')+'</div>'+
-      '<label class="ib-field"><span>Waiting until</span><span class="ib-inline"><input type="date" data-if="wait" value="'+escH(x.waitUntil||"")+'"><button type="button" class="btn" data-ia="wait">Set</button>'+(x.waitUntil?'<button type="button" class="btn" data-ia="nowait">Clear</button>':'')+'</span></label>'+
-      '<label class="ib-field"><span>Linked game</span><span class="ib-inline"><select data-if="game">'+gameOptions(x.gameId)+'</select>'+(g?'<button type="button" class="btn" data-ia="opengame">Open game</button>':'')+'</span></label>'+
-      '<label class="ib-field"><span>Note for each other</span><span class="ib-inline"><input type="text" data-if="note" maxlength="300" value="'+escH(x.note||"")+'" placeholder="e.g. Called them, waiting on bus time"><button type="button" class="btn" data-ia="note">Save note</button></span></label></div>';
-    return '<div class="ib-item">'+head+dis+suggHtml(x,sg)+det+'</div>';
-  }
-
   // ---------- Game suggestions (Andrew, Dec 22: options 1, 2 and 4) ----------
   // 1  A game code in the subject ("[Game 4K7Q2M]", added to confirmation emails) links the reply to that game.
   // 2  Who sent it: a school AD (Schools list, or the school's email domain), an official, a Sandoval coach or a worker.
@@ -487,41 +440,132 @@
         (m.name&&m.email&&m.name!==m.email?'<div class="sh-muted ib-me">'+escH(m.email)+'</div>':'')+'<div class="ib-mb">'+escH(m.body||"(no text)")+'</div></div>'; }).join("")+
       ((x.count||0)>th.length?'<p class="sh-muted">Showing the newest '+th.length+' of '+x.count+' messages. Open in Gmail for the rest.</p>':'')+'</div>';
   }
+  // ---------- Inbox, lighter (Andrew, Dec 28): junk filtered out, games linked automatically ----------
+  var MEMO={}, autoDone={};
+  function textOf(x){ return [x.subject,x.snippet].concat((x.thread||[]).map(function(m){ return m.body; })).join(" "); }
+  function schoolNamesFor(addrs){ var out=[];
+    addrs.forEach(function(a){ var dom=a.split("@")[1]||"";
+      SG.schools.forEach(function(sc){ var e=String(sc.email||"").toLowerCase(); if(e&&(e===a||(!GENERIC.test(dom)&&e.split("@")[1]===dom)))out.push(sc.name); });
+      var lr=SG.senders[a]; if(lr&&lr.school)out.push(lr.school); });
+    return out; }
+  function analyze(x){
+    var key=x.id+"|"+(x.date||"")+"|"+(x.count||0)+"|"+(x.gameId||"")+"|"+(x.noAuto?1:0)+"|"+SG.ready+"|"+Object.keys(SG.senders).length;
+    if(MEMO[x.id]&&MEMO[x.id].key===key)return MEMO[x.id];
+    var addrs=senders(x), off=[], wk=[], ct=[];
+    addrs.forEach(function(a){ var sm=SG.ready?senderMatch(a):null; if(!sm)return;
+      if(/official/.test(sm.why))off=off.concat(sm.games.map(function(g){ return g.id; }));
+      else if(/coach/.test(sm.why)){ var co=SG.coaches.find(function(c){ return String(c.id).toLowerCase()===a; }); if(co)ct=ct.concat(co.teams||[]); }
+      else if(/work/i.test(sm.why))wk=wk.concat(sm.games.map(function(g){ return g.id; })); });
+    var codes=(String(x.subject||"").match(/\[Games? ([A-Za-z0-9]{6}(?:\s*,\s*[A-Za-z0-9]{6})*)\]/)||["",""])[1].split(/\s*,\s*/).filter(Boolean);
+    var m=SG.ready?InboxMatch.match(x,{games:allGames(),sent:new Date(x.date||Date.now()),schoolFor:schoolFor,senderSchools:schoolNamesFor(addrs),officialGames:off,coachTeams:ct,workerGames:wk,codes:codes}):{top:null,auto:null,candidates:[],gameTalk:false};
+    if(x.noAuto)m.auto=null;
+    var c=InboxMatch.classify(x,{known:function(a){ return !!(SG.ready&&senderMatch(a)); },linked:!!(x.gameId||m.auto),gameTalk:m.gameTalk||!!(m.top&&m.top.score>=3)});
+    return (MEMO[x.id]={key:key,m:m,c:c});
+  }
+  function shown(x){ return analyze(x).c.keep; }
+  function inTab(x,t){ var me=meEmail();
+    if(t==="filtered")return !shown(x)&&!x.doneAt;
+    if(!shown(x))return false;
+    if(t==="done")return !!x.doneAt; if(x.doneAt)return false;
+    if(t==="waiting")return waiting(x);
+    if(t==="mine")return x.claimedBy===me&&!waiting(x);
+    return !waiting(x)&&(!x.claimedBy||x.claimedBy===me); }
+  // Link automatically when one game is clearly ahead. Stored on the email so the game page can list it too.
+  function autoLink(list){ if(!SG.ready||!window.firebase)return;
+    list.forEach(function(x){ if(x.gameId||x.noAuto||autoDone[x.id])return; var m=analyze(x).m; if(!m.auto)return; autoDone[x.id]=1;
+      upd(x.id,{gameId:m.auto.game.id,gameLabel:gLabel(m.auto.game),autoLink:true,autoWhy:m.auto.why.join(", ").slice(0,200)}); }); }
+  function gameOf(x){ return x.gameId?(findGame(x.gameId)||{id:x.gameId,label:x.gameLabel}):null; }
+  function chipHtml(g,label){ if(!g)return ""; var h=H();
+    if(!g.team)return '<span class="ix-game">'+escH(label||"Linked game")+'</span>';
+    var ha=g.ha==="A"?"A":"H", d=g.date===todayStr()?"Today":g.date===addD(todayStr(),1)?"Tomorrow":h.fmtDate(g.date);
+    return '<span class="ix-game"><span class="ha '+ha+'">'+ha+'</span><b>'+escH(g.team)+'</b> '+escH(h.vs(g))+' · '+escH(d)+(g.time?', '+escH(g.time):'')+'</span>'; }
+  function badge(){ var b=$("shInboxNav"); if(!b||!inbox)return; var n=inbox.filter(function(x){ return inTab(x,"needs"); }).length;
+    var l=b.querySelector(".nv-count"); if(!l){ l=document.createElement("span"); l.className="nv-count"; b.appendChild(l); } l.textContent=n?String(n):""; l.hidden=!n; }
+  function drawInbox(){
+    var el=$("shInbox"); if(!el)return;
+    if(!isAD()){ el.innerHTML=""; return; }
+    watchInbox(); loadSugg(); loadTodayGames(inboxRedraw);
+    var me=meEmail(), all=inbox||[]; autoLink(all.filter(function(x){ return !x.doneAt; }));
+    if(inboxTab==="unclaimed"||inboxTab==="all")inboxTab="needs";
+    var cnt=function(t){ return all.filter(function(x){ return inTab(x,t); }).length; };
+    var tabs=[["needs","Needs a look"],["mine","Mine"],["waiting","Waiting"],["done","Done"]].map(function(t){ var n=t[0]==="done"?0:cnt(t[0]);
+      return '<button type="button" data-itab="'+t[0]+'" aria-pressed="'+(inboxTab===t[0])+'">'+t[1]+(n?' <span>'+n+'</span>':'')+'</button>'; }).join("");
+    var rows=all.filter(function(x){ return inTab(x,inboxTab); }), nf=cnt("filtered");
+    var list=inbox==null?'<p class="ix-empty">Loading…</p>':inboxErr?'<p class="ix-empty">The inbox couldn\'t load ('+escH(inboxErr)+').</p>':
+      !rows.length?'<p class="ix-empty">'+({needs:"All caught up.",mine:"Nothing you've claimed.",waiting:"Nothing waiting.",done:"Nothing done yet.",filtered:"Nothing filtered out."})[inboxTab]+'</p>':
+      rows.map(function(x){ return rowHtml(x,me); }).join("");
+    var foot=inboxTab==="filtered"?'<p class="ix-foot">These look automated or like bulk mail, and nothing ties them to a game or to someone the scheduler knows. They stay in Gmail. <button type="button" class="ix-link" data-itab="needs">Back to the inbox</button></p>':
+      (nf?'<p class="ix-foot">'+nf+' newsletter'+(nf>1?"s and automated emails are":" or automated email is")+' hidden. <button type="button" class="ix-link" data-itab="filtered">Show '+(nf>1?"them":"it")+'</button></p>':'');
+    var x=inboxOpen&&all.find(function(y){ return y.id===inboxOpen; });
+    el.innerHTML='<div class="ix'+(x?" reading":"")+(el.clientWidth>=820?" wide":"")+'"><div class="ix-listcol"><div class="ix-head"><h2 class="sh-h">Inbox</h2>'+(inboxTab!=="filtered"&&rows.length>1&&inboxTab!=="done"?'<button type="button" class="ix-link" data-ibulk="1">Mark all '+rows.length+' done</button>':'')+'</div>'+
+      (inboxTab==="filtered"?'<div class="ix-tabs"><button type="button" aria-pressed="true">Filtered out <span>'+nf+'</span></button></div>':'<div class="ix-tabs" role="group" aria-label="Inbox view">'+tabs+'</div>')+
+      '<div class="ix-list">'+list+'</div>'+foot+'</div>'+(x?'<div class="ix-readcol">'+readHtml(x,me)+'</div>':'')+'</div>';
+  }
+  function rowHtml(x,me){
+    var a=analyze(x), g=gameOf(x), who=x.claimedBy?(x.claimedBy===me?"You have it":nm(x.claimedBy)+" has it"):"";
+    var maybe=!g&&a.m.top&&a.m.top.score>=3&&(x.noSugg||[]).indexOf(a.m.top.game.id)<0?a.m.top.game:null;
+    return '<div class="ix-item'+(inboxOpen===x.id?" on":"")+'"><button type="button" class="ix-row'+(x.unread?" unread":"")+'" data-iid="'+escH(x.id)+'">'+
+      '<span class="ix-l1"><b>'+escH(x.fromName||x.fromEmail)+'</b><span>'+escH(when(x.date))+'</span></span>'+
+      '<span class="ix-subj">'+escH(x.subject||"(no subject)")+(x.count>1?' <span class="ix-n">'+x.count+'</span>':'')+'</span>'+
+      (g?chipHtml(g.team?g:null,x.gameLabel)||'<span class="ix-game">'+escH(x.gameLabel||"Linked game")+'</span>':maybe?'<span class="ix-game maybe">Maybe: '+escH(gLabel(maybe))+'</span>':'')+
+      (who||waiting(x)?'<span class="ix-who">'+escH(who)+(waiting(x)?(who?" · ":"")+"Waiting until "+escH(H().fmtDate(x.waitUntil)):"")+'</span>':'')+
+      (inboxTab==="filtered"?'<span class="ix-who">'+escH(a.c.why)+'</span>':'')+'</button>'+
+      (inboxTab==="filtered"?'<button type="button" class="ix-done" data-ikeep="'+escH(x.id)+'">Keep</button>':x.doneAt?'<button type="button" class="ix-done" data-idis="'+escH(x.id)+'" data-undo="1">Undo</button>':'<button type="button" class="ix-done" data-idis="'+escH(x.id)+'" aria-label="Mark done">✓ Done</button>')+'</div>';
+  }
+  function readHtml(x,me){
+    var a=analyze(x), g=gameOf(x), h=H();
+    var gm=g&&g.team?'<div class="ix-gbox">'+chipHtml(g)+'<div class="ix-gacts"><button type="button" class="ix-link" data-ia="opengame">Open game</button><button type="button" class="ix-link" data-ia="pick">Change</button>'+(x.autoLink?'<button type="button" class="ix-link" data-ia="unlink">Not this game</button>':'')+'</div>'+
+      (x.autoLink?'<div class="ix-why">Linked automatically: '+escH(x.autoWhy||"")+'</div>':'')+'</div>':
+      g?'<div class="ix-gbox"><span class="ix-game">'+escH(x.gameLabel||"Linked game")+'</span><div class="ix-gacts"><button type="button" class="ix-link" data-ia="pick">Change</button></div></div>':
+      '<div class="ix-gbox none">'+(a.m.top&&a.m.top.score>=3?'Maybe '+chipHtml(a.m.top.game)+' <button type="button" class="btn" data-slink="'+escH(a.m.top.game.id)+'" data-sx="'+escH(x.id)+'">Link it</button>':(a.m.notOn?'<span class="sh-muted">Looks like the '+escH(a.m.notOn.what)+' on '+escH(H().fmtDate(a.m.notOn.date))+', which isn\'t on the schedule yet.</span>':'<span class="sh-muted">No game linked.</span>'))+' <button type="button" class="ix-link" data-ia="pick">Pick a game</button></div>';
+    var pick=view_pick===x.id?'<div class="ix-form"><select data-if="game">'+gameOptions(x.gameId)+'</select></div>':'';
+    var more=view_more===x.id?'<div class="ix-form"><label>Come back to it on <input type="date" data-if="wait" value="'+escH(x.waitUntil||"")+'"></label><button type="button" class="btn" data-ia="wait">Set</button>'+(x.waitUntil?'<button type="button" class="btn" data-ia="nowait">Clear</button>':'')+
+      '<label style="flex:1 1 100%">Note for each other <input type="text" data-if="note" maxlength="300" value="'+escH(x.note||"")+'" placeholder="e.g. Called them, waiting on bus time"></label><button type="button" class="btn" data-ia="note">Save note</button></div>':'';
+    return '<div class="ix-read"><button type="button" class="ix-back" data-iback="1">‹ Inbox</button><h3 class="ix-rsubj">'+escH(x.subject||"(no subject)")+'</h3>'+gm+pick+
+      (x.note?'<p class="ix-note"><b>'+escH(nm(x.noteBy||""))+':</b> '+escH(x.note)+'</p>':'')+threadHtml(x)+more+
+      '<div class="ix-bar">'+(x.claimedBy===me?'<button type="button" class="btn" data-ia="release">Release</button>':'<button type="button" class="btn primary" data-ia="claim">'+(x.claimedBy?"Take over from "+escH(nm(x.claimedBy)):"Claim")+'</button>')+
+      (x.doneAt?'<button type="button" class="btn" data-ia="undone">Undo done</button>':'<button type="button" class="btn" data-ia="done">✓ Done</button>')+
+      '<button type="button" class="btn" data-ia="more">Wait or note</button><a class="btn" href="'+gmailLink(x.id)+'" target="_blank" rel="noopener">Gmail</a></div></div>';
+  }
+  var view_pick=null, view_more=null;
   document.addEventListener("click",function(e){
-    var l=e.target.closest("[data-slink]"), n=e.target.closest("[data-snot]"); if(!l&&!n)return; e.stopPropagation();
-    var x=(inbox||[]).find(function(y){ return y.id===(l||n).dataset.sx; }); if(!x)return;
-    if(l){ var g=allGames().find(function(y){ return y.id===l.dataset.slink; }); if(g)linkTo(x,g); return; }
-    upd(x.id,{noSugg:firebase.firestore.FieldValue.arrayUnion.apply(null,n.dataset.snot.split(","))});
-  },true);
-  document.addEventListener("click",function(e){
+    var l=e.target.closest("[data-slink]"); if(l){ e.stopPropagation(); var x0=(inbox||[]).find(function(y){ return y.id===l.dataset.sx; }), g0=allGames().find(function(y){ return y.id===l.dataset.slink; }); if(x0&&g0)linkTo(x0,g0); return; }
     var t=e.target.closest("[data-itab]"); if(t){ inboxTab=t.dataset.itab; inboxOpen=null; drawInbox(); return; }
+    var kp=e.target.closest("[data-ikeep]"); if(kp){ upd(kp.dataset.ikeep,{keep:true}); MEMO={}; return; }
     var di=e.target.closest("[data-idis]"); if(di){ e.stopPropagation(); var FV0=firebase.firestore.FieldValue;
       upd(di.dataset.idis,di.dataset.undo?{doneBy:FV0.delete(),doneAt:FV0.delete()}:{doneBy:meEmail(),doneAt:Date.now()}); if(inboxOpen===di.dataset.idis)inboxOpen=null; return; }
     var bk=e.target.closest("[data-ibulk]"); if(bk){ var rs=(inbox||[]).filter(function(x){ return inTab(x,inboxTab); });
-      if(!rs.length||!confirm("Dismiss all "+rs.length+" emails in this list? They stay in Gmail, and you can bring any back from All."))return;
-      var b=S().fdb.batch(), me=meEmail(), now=Date.now(); rs.slice(0,450).forEach(function(x){ b.update(S().fdb.collection("inboxMail").doc(x.id),{doneBy:me,doneAt:now}); });
-      b.commit().catch(function(err){ alert("Couldn't dismiss those ("+(err&&err.message||err)+")."); }); inboxOpen=null; return; }
-    var r=e.target.closest(".ib-row[data-iid]"); if(r){ var id=r.dataset.iid; inboxOpen=inboxOpen===id?null:id;
+      if(!rs.length||!confirm("Mark all "+rs.length+" emails in this list done? They stay in Gmail, and you can undo any from Done."))return;
+      var b=S().fdb.batch(), me0=meEmail(), now0=Date.now(); rs.slice(0,450).forEach(function(x){ b.update(S().fdb.collection("inboxMail").doc(x.id),{doneBy:me0,doneAt:now0}); });
+      b.commit().catch(function(err){ alert("Couldn't mark those done ("+(err&&err.message||err)+")."); }); inboxOpen=null; return; }
+    var back=e.target.closest("[data-iback]"); if(back){ inboxOpen=null; drawInbox(); return; }
+    var r=e.target.closest(".ix-row[data-iid]"); if(r){ var id=r.dataset.iid; inboxOpen=id; view_pick=view_more=null;
       var x=(inbox||[]).find(function(y){ return y.id===id; }), me=meEmail();
-      if(inboxOpen&&x&&me&&(x.openedBy||[]).indexOf(me)<0&&window.firebase)upd(id,{openedBy:firebase.firestore.FieldValue.arrayUnion(me)});
-      drawInbox(); return; }
+      if(x&&me&&(x.openedBy||[]).indexOf(me)<0&&window.firebase)upd(id,{openedBy:firebase.firestore.FieldValue.arrayUnion(me)});
+      drawInbox(); var rc=document.querySelector(".ix-readcol"); if(rc&&rc.scrollIntoView&&window.innerWidth<960)window.scrollTo(0,0); return; }
+    var io=e.target.closest("[data-iopen]"); if(io){ closeDrawer(); inboxOpen=io.dataset.iopen; inboxTab="needs"; setPanel("inbox"); return; }
     var a=e.target.closest("[data-ia]"); if(!a||!inboxOpen)return;
-    var id=inboxOpen, me=meEmail(), item=a.closest(".ib-item"), FV=window.firebase&&firebase.firestore.FieldValue, now=Date.now();
-    var v=function(k){ var f=item&&item.querySelector('[data-if="'+k+'"]'); return f?f.value:""; };
-    ({ claim:function(){ upd(id,{claimedBy:me,claimedAt:now}); },
-       release:function(){ upd(id,{claimedBy:FV.delete(),claimedAt:FV.delete()}); },
-       done:function(){ upd(id,{doneBy:me,doneAt:now}); },
-       undone:function(){ upd(id,{doneBy:FV.delete(),doneAt:FV.delete()}); },
-       wait:function(){ var d=v("wait"); if(!d){ alert("Pick the date to come back to it."); return; } upd(id,{waitUntil:d}); },
-       nowait:function(){ upd(id,{waitUntil:FV.delete()}); },
-       note:function(){ var n=v("note").trim(); upd(id,n?{note:n,noteBy:me}:{note:FV.delete(),noteBy:FV.delete()}); },
-       opengame:function(){ var x=(inbox||[]).find(function(y){ return y.id===id; }), g=x&&findGame(x.gameId); if(g)openDrawer(g); }
+    var id2=inboxOpen, me2=meEmail(), box=a.closest(".ix-read"), FV=window.firebase&&firebase.firestore.FieldValue, now=Date.now();
+    var v=function(k){ var f=box&&box.querySelector('[data-if="'+k+'"]'); return f?f.value:""; };
+    var x2=(inbox||[]).find(function(y){ return y.id===id2; });
+    ({ claim:function(){ upd(id2,{claimedBy:me2,claimedAt:now}); },
+       release:function(){ upd(id2,{claimedBy:FV.delete(),claimedAt:FV.delete()}); },
+       done:function(){ upd(id2,{doneBy:me2,doneAt:now}); inboxOpen=null; },
+       undone:function(){ upd(id2,{doneBy:FV.delete(),doneAt:FV.delete()}); },
+       wait:function(){ var d=v("wait"); if(!d){ alert("Pick the date to come back to it."); return; } upd(id2,{waitUntil:d}); },
+       nowait:function(){ upd(id2,{waitUntil:FV.delete()}); },
+       note:function(){ var n=v("note").trim(); upd(id2,n?{note:n,noteBy:me2}:{note:FV.delete(),noteBy:FV.delete()}); },
+       more:function(){ view_more=view_more===id2?null:id2; drawInbox(); },
+       pick:function(){ view_pick=view_pick===id2?null:id2; drawInbox(); },
+       unlink:function(){ upd(id2,{gameId:FV.delete(),gameLabel:FV.delete(),autoLink:FV.delete(),autoWhy:FV.delete(),noAuto:true}); },
+       opengame:function(){ var g=x2&&findGame(x2.gameId); if(g)openDrawer(g); }
     }[a.dataset.ia]||function(){})();
   });
   document.addEventListener("change",function(e){
     var s=e.target.closest('[data-if="game"]'); if(!s||!inboxOpen)return;
     var g=findGame(s.value)||allGames().find(function(y){ return y.id===s.value; }), FV=firebase.firestore.FieldValue, x=(inbox||[]).find(function(y){ return y.id===inboxOpen; });
-    if(s.value&&g&&x)linkTo(x,g); else upd(inboxOpen,{gameId:FV.delete(),gameLabel:FV.delete()});
+    view_pick=null;
+    if(s.value&&g&&x){ upd(x.id,{autoLink:FV.delete(),autoWhy:FV.delete(),noAuto:true}); linkTo(x,g); } else upd(inboxOpen,{gameId:FV.delete(),gameLabel:FV.delete(),autoLink:FV.delete(),autoWhy:FV.delete(),noAuto:true});
   });
   // ---------- hook in ----------
   function start(){

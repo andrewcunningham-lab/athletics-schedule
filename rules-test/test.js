@@ -1,7 +1,7 @@
 // Firestore rules tests (change history, AD-only deletes). Run: firebase emulators:exec --only firestore "node test.js"
 const fs = require("fs");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, getDoc, deleteDoc, updateDoc, writeBatch, collection, serverTimestamp } = require("firebase/firestore");
+const { doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, writeBatch, collection, serverTimestamp, Timestamp } = require("firebase/firestore");
 const AD = "ad@sandoval501.org", COACH = "coach@sandoval501.org", EV = "jh@sandoval501.org", OTHER = "x@sandoval501.org";
 let pass = 0, fail = 0;
 async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } catch (e) { fail++; console.log("FAIL", name, e && e.message); } }
@@ -13,6 +13,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await setDoc(doc(db, "games", "g1"), { date: "2026-12-20", time: "6:00 PM", team: "JH Girls Basketball", ha: "H", opp: "Odin" });
     await setDoc(doc(db, "events", "e1"), { title: "Concert", date: "2026-12-20", allDay: true });
   });
+  let ANON; const anonFs = () => ANON || (ANON = env.unauthenticatedContext().firestore());
   const as = e => env.authenticatedContext(e.split("@")[0], { email: e, email_verified: true }).firestore();
   const log = (db, col, id, action, by) => { const r = doc(collection(db, "changeLog")); return { r, d: { at: serverTimestamp(), by, byName: "N", col, docId: id, action, before: null, after: null, what: "w" } }; };
   // --- coach game edit
@@ -84,7 +85,7 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   { const PAR = "parent.person@gmail.com", pa = env.authenticatedContext("par1", { email: PAR, email_verified: true }).firestore();
     await t("AD loads a policy", assertSucceeds(setDoc(doc(as(AD), "hbDocs", "hb-01"), { title: "Physicals", version: 1, body: "x", appliesTo: ["athletes"] })));
     await t("AD saves the handbook", assertSucceeds(setDoc(doc(as("ryan.hargis@sandoval501.org"), "handbooks", "athletic-2026-27"), { title: "Sandoval Athletic Handbook", sections: [] })));
-    await t("anyone reads the handbook", assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), "hbDocs", "hb-01"))));
+    await t("anyone reads the handbook", assertSucceeds(getDoc(doc(anonFs(), "hbDocs", "hb-01"))));
     await t("coach can't edit a policy", assertFails(updateDoc(doc(as(COACH), "hbDocs", "hb-01"), { body: "changed" })));
     await t("AD archives a version", assertSucceeds(setDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { docId: "hb-01", version: 1, body: "x" })));
     await t("nobody changes an archived version", assertFails(updateDoc(doc(as(AD), "hbDocVersions", "hb-01_v1"), { body: "y" })));
@@ -96,5 +97,32 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("extra fields are refused", assertFails(setDoc(doc(pa, "hbReaders", "par1"), { email: PAR, name: "X", role: "parent", confirms: {}, isAD: true })));
     await t("AD reads everyone's confirmations", assertSucceeds(getDoc(doc(as(AD), "hbReaders", "par1"))));
     await t("coach can't read a parent's confirmations", assertFails(getDoc(doc(as(COACH), "hbReaders", "par1")))); }
+  // --- Sign (Dec 28)
+  { const T = "Abc123Abc123Abc123Abc123Abc123ab", T2 = "Zyx987Zyx987Zyx987Zyx987Zyx987zy", T3 = "Qwe456Qwe456Qwe456Qwe456Qwe456qw", A = as(AD), anon = anonFs();
+    const base = { packetTitle: "Forms", docs: [{ id: "hb-54", version: 1, title: "Agreement", body: "x" }], fingerprint: "f1", signerName: "Pat", signerEmail: "pat@gmail.com", role: "parent", status: "sent", sentBy: AD };
+    const later = Timestamp.fromMillis(Date.now() + 86400000), past = Timestamp.fromMillis(Date.now() - 1000);
+    await t("AD makes a signing link", assertSucceeds(setDoc(doc(A, "signReqs", T), Object.assign({}, base, { sentAt: serverTimestamp(), expiresAt: later }))));
+    await t("coach can't make a signing link", assertFails(setDoc(doc(as(COACH), "signReqs", T2), Object.assign({}, base, { sentAt: serverTimestamp(), expiresAt: later }))));
+    await t("AD can't make a short, guessable link", assertFails(setDoc(doc(A, "signReqs", "short"), Object.assign({}, base, { sentAt: serverTimestamp(), expiresAt: later }))));
+    await t("signer opens their link", assertSucceeds(getDoc(doc(anon, "signReqs", T))));
+    await t("nobody but the ADs can list links", assertFails(getDocs(collection(anon, "signReqs"))));
+    await t("AD lists links", assertSucceeds(getDocs(collection(A, "signReqs"))));
+    await t("signer marks it opened with server time", assertSucceeds(updateDoc(doc(anon, "signReqs", T), { status: "opened", openedAt: serverTimestamp() })));
+    const sig = { method: "drawn", name: "Pat Parent", image: "data:image/png;base64,AAAA" };
+    await t("signer can't sign with a different fingerprint", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "other" })));
+    await t("signer can't sign without consent", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "signed", signedAt: serverTimestamp(), consent: false, signature: sig, fingerprintSeen: "f1" })));
+    await t("signer can't pick their own signing time", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "signed", signedAt: Timestamp.fromMillis(1), consent: true, signature: sig, fingerprintSeen: "f1" })));
+    await t("signer can't change who it's for", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1", signerEmail: "x@y.org" })));
+    await t("signer signs", assertSucceeds(updateDoc(doc(anon, "signReqs", T), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1", acks: { "hb-54": true }, fields: { athlete: "Sam" }, ip: "203.0.113.5", ua: "test" })));
+    await t("a signed request can't be changed", assertFails(updateDoc(doc(anon, "signReqs", T), { status: "declined", declinedAt: serverTimestamp(), declineReason: "no" })));
+    await t("AD can't void a signed request", assertFails(updateDoc(doc(A, "signReqs", T), { status: "voided", voidedAt: serverTimestamp(), voidedBy: AD })));
+    await t("nobody deletes a signing record", assertFails(deleteDoc(doc(A, "signReqs", T))));
+    await env.withSecurityRulesDisabled(async c => { const db = c.firestore(); await setDoc(doc(db, "signReqs", T2), Object.assign({}, base, { sentAt: new Date(), expiresAt: past })); await setDoc(doc(db, "signReqs", T3), Object.assign({}, base, { sentAt: new Date(), expiresAt: later })); });
+    await t("an expired link can't be signed", assertFails(updateDoc(doc(anon, "signReqs", T2), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1" })));
+    await t("signer declines with a reason", assertSucceeds(updateDoc(doc(anon, "signReqs", T3), { status: "declined", declinedAt: serverTimestamp(), declineReason: "Wrong student" })));
+    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "signReqs", T3), Object.assign({}, base, { sentAt: new Date(), expiresAt: later })); });
+    await t("AD voids an unsigned link", assertSucceeds(updateDoc(doc(A, "signReqs", T3), { status: "voided", voidedAt: serverTimestamp(), voidedBy: AD })));
+    await t("a voided link can't be signed", assertFails(updateDoc(doc(anon, "signReqs", T3), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1" })));
+    await t("signer can't read packets", assertFails(getDoc(doc(anon, "signPackets", "p1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

@@ -265,3 +265,48 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .ib-mh{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .ib-me{font-size:12px;margin-top:1px}
 .ib-mb{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:6px;line-height:1.45}
+
+/* ---------- Inbox, lighter (Andrew, Dec 28) ---------- */
+.ix{display:grid;grid-template-columns:1fr;gap:16px;max-width:1180px}
+.ix.wide.reading{grid-template-columns:minmax(300px,400px) 1fr} .ix.wide.reading .ix-listcol{max-height:calc(100vh - 120px);overflow:auto}
+.ix.reading:not(.wide) .ix-listcol{display:none}
+.ix-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ix-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:4px 0 6px;overflow-x:auto}
+.ix-tabs button{font:inherit;font-weight:700;font-size:14px;padding:8px 12px 10px;border:0;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-1px}
+.ix-tabs button span{font-size:12px;font-weight:700;margin-left:3px}
+.ix-tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--scarlet)}
+.ix-list{display:flex;flex-direction:column}
+.ix-item{position:relative;border-bottom:1px solid var(--line)}
+.ix-item.on{background:color-mix(in srgb,var(--scarlet) 6%,transparent)}
+.ix-row{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;padding:11px 84px 11px 4px;cursor:pointer}
+.ix-l1{display:flex;justify-content:space-between;gap:8px;font-size:14.5px}
+.ix-l1 b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix-l1>span{color:var(--muted);font-size:12.5px;flex:none}
+.ix-row.unread .ix-l1 b,.ix-row.unread .ix-subj{font-weight:800}
+.ix-subj{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix-n{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px}
+.ix-game{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:3px;color:var(--ink)}
+.ix-game .ha{font-size:11px;width:18px;height:18px;line-height:18px}
+.ix-game.maybe{color:var(--muted);font-style:italic}
+.ix-who{font-size:12px;color:var(--muted);margin-top:1px}
+.ix-done{position:absolute;right:2px;top:50%;transform:translateY(-50%);font:inherit;font-size:12.5px;font-weight:700;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.ix-empty{padding:18px 4px;color:var(--muted)}
+.ix-foot{font-size:13px;color:var(--muted);margin:10px 4px}
+.ix-link{font:inherit;font-size:13px;font-weight:700;background:none;border:0;padding:2px 0;color:var(--scarlet);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ix-read{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px}
+.ix-back{font:inherit;font-weight:700;font-size:14px;background:none;border:0;padding:0 0 6px;color:var(--ink);cursor:pointer}
+.ix-rsubj{margin:2px 0 10px;font-size:18px;line-height:1.3}
+.ix-gbox{border-left:4px solid var(--scarlet);background:var(--bg);border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:12px;font-size:14px}
+.ix-gbox.none{border-left-color:var(--line)}
+.ix-gbox .ix-game{margin:0;font-size:14px}
+.ix-gacts{display:flex;gap:14px;margin-top:4px}
+.ix-why{font-size:12px;color:var(--muted);margin-top:3px}
+.ix-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 12px;font-size:13px;font-weight:700;color:var(--muted)}
+.ix-form label{display:flex;flex-direction:column;gap:4px}
+.ix-form select,.ix-form input{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;width:100%}
+.ix-note{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:14px}
+.ix-bar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);background:var(--surface)}
+@media (min-width:960px){ .ix-bar{bottom:0} }
+.ix-read .ib-thread{gap:0}
+.ix-read .ib-msg{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0}
+.ix-read .ib-msg:last-child{border-bottom:0}

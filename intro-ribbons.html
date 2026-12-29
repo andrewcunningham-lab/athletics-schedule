@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b0c">
+<title>Ribbons · Sandoval Blackhawks</title>
+<link rel="stylesheet" href="intro-core.css">
+<style>
+
+/* Option 8: giant game-day ticker ribbons sweep across the screen at angles, always running, and race when you scroll fast.
+   The headline for each beat slams in at the center and skews with your scroll speed. */
+#stage{perspective:900px;background:#0a0808}
+.rib{position:absolute;left:-30vw;width:160vw;height:clamp(54px,12vw,96px);display:flex;align-items:center;overflow:hidden;white-space:nowrap;
+  font:900 clamp(26px,7vw,58px)/1 "Arial Narrow",Impact,system-ui;letter-spacing:.02em;text-transform:uppercase;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.rib span{display:inline-block;padding-right:1.2em}
+.rib .tr{display:inline-block;will-change:transform}
+.r1{top:16%;background:#c8102e;color:#fff;transform:rotate(-9deg)}
+.r2{top:66%;background:#f6f1ee;color:#0d0b0c;transform:rotate(7deg)}
+.r3{top:82%;background:#1b1617;color:#ff3b52;transform:rotate(-4deg);border-top:2px solid #ff3b52;border-bottom:2px solid #ff3b52}
+.mid{position:absolute;left:0;right:0;top:42%;transform:translateY(-50%);text-align:center;padding:0 20px;z-index:3}
+.mid .eb{font:800 13px/1 system-ui;letter-spacing:.22em;text-transform:uppercase;color:var(--sc2);margin-bottom:12px}
+.mid h2{font:400 clamp(40px,11vw,112px)/1 "Lustria",Georgia,serif;margin:0;text-wrap:balance;text-shadow:0 8px 30px rgba(0,0,0,.9)}
+.mid .sub{font:600 clamp(16px,3.8vw,22px)/1.35 system-ui;color:var(--ink);margin-top:14px;text-shadow:0 2px 12px #000}
+
+</style>
+</head>
+<body>
+<div class="dev" id="devBar" hidden>DEV - TEST PAGE (Ribbons). Not on the live schedule.</div>
+<div class="top"><div class="brand">Sandoval <span>Blackhawks</span></div><a class="skip" href="./">Skip to the schedule ›</a></div>
+<section id="story" aria-label="Next games">
+  <div id="stage" aria-hidden="true">
+    <div class="rib r1"><div class="tr" id="t1"></div></div><div class="rib r2"><div class="tr" id="t2"></div></div><div class="rib r3"><div class="tr" id="t3"></div></div>
+    <div class="mid" id="mid"></div>
+    <div class="hint" id="hint">Scroll</div>
+  </div>
+</section>
+<div class="simple-card" id="simple"></div>
+<section id="after"><h2>Coming up</h2><div class="list" id="list"></div><a class="cta" href="./">See the full schedule ›</a></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="intro-core.js"></script>
+<script>
+
+(function(){
+const C=IntroCore; let B=[], cur=-1, off=[0,0,0], vel=0, last=0, wid=[1,1,1];
+C.start({per:1.25,build:function(d){
+  B=C.beatsFor(d); const G=d.games;
+  const fill=(id,arr)=>{ const t=arr.map(x=>'<span>'+C.esc(x)+' ✦</span>').join(""); document.getElementById(id).innerHTML=t+t+t+t; };
+  fill("t1",G.map(g=>g.team).concat(["Go Blackhawks"]));
+  fill("t2",G.map(g=>d.vs(g)+" · "+d.when(g).time));
+  fill("t3",G.map(g=>g.ha==="A"?"Bus leaves "+(g.depart||"TBA"):d.place(g).v).concat([d.when(G[0]).day+" "+d.when(G[0]).date]));
+  setTimeout(()=>{ wid=["t1","t2","t3"].map(id=>document.getElementById(id).scrollWidth/4||1); },50);
+  return B.length;
+},frame:function(s,now,v){
+  const dt=Math.min(64,now-(last||now)); last=now; vel+=(v-vel)*0.12;
+  const sp=[60,-45,80];
+  off=off.map((o,k)=>{ o+= (sp[k]*(1+Math.abs(vel)*10)*(vel<0?-1:1))*dt/1000; return ((o%wid[k])+wid[k])%wid[k]; });
+  ["t1","t2","t3"].forEach((id,k)=>document.getElementById(id).style.transform="translateX("+(-off[k]).toFixed(1)+"px)");
+  const i=Math.max(0,Math.min(B.length-1,Math.round(s))), f=s-Math.round(s);
+  if(i!==cur){ cur=i; const b=B[i]; document.getElementById("mid").innerHTML='<div class="eb">'+C.esc(b.eb)+'</div><h2>'+C.esc(b.h)+'</h2>'+(b.sub?'<div class="sub">'+C.esc(b.sub)+'</div>':''); }
+  const m=document.getElementById("mid"), a=Math.abs(f);
+  m.style.transform="translateY(-50%) translateX("+(-f*70).toFixed(1)+"vw) skewX("+C.clamp(-vel*18,-25,25).toFixed(1)+"deg) scale("+(1+a*0.6).toFixed(3)+")";
+  m.style.opacity=C.clamp(1-a*2.4,0,1).toFixed(3);
+}});
+})();
+
+</script>
+</body>
+</html>
