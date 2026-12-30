@@ -124,5 +124,33 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("AD voids an unsigned link", assertSucceeds(updateDoc(doc(A, "signReqs", T3), { status: "voided", voidedAt: serverTimestamp(), voidedBy: AD })));
     await t("a voided link can't be signed", assertFails(updateDoc(doc(anon, "signReqs", T3), { status: "signed", signedAt: serverTimestamp(), consent: true, signature: sig, fingerprintSeen: "f1" })));
     await t("signer can't read packets", assertFails(getDoc(doc(anon, "signPackets", "p1")))); }
+  // --- Concessions register (Dec 30): coaches + ADs; items never deleted; nights only close; movement log append-only
+  { const C = as(COACH), A = as(AD), X = as(OTHER), E = as(EV);
+    const item = by => ({ name: "Hot dog", price: 200, icon: "x", img: "", active: true, order: 0, updatedBy: by, updatedAt: serverTimestamp() });
+    await t("coach adds a concessions item", assertSucceeds(setDoc(doc(C, "cxItems", "i1"), item(COACH))));
+    await t("AD edits an item", assertSucceeds(setDoc(doc(A, "cxItems", "i1"), Object.assign(item(AD), { price: 250 }))));
+    await t("nobody deletes an item", assertFails(deleteDoc(doc(A, "cxItems", "i1"))));
+    await t("item with a zero price is refused", assertFails(setDoc(doc(C, "cxItems", "i2"), Object.assign(item(COACH), { price: 0 }))));
+    await t("stranger can't read items", assertFails(getDoc(doc(X, "cxItems", "i1"))));
+    await t("events editor (no teams) can't run the stand", assertFails(getDoc(doc(E, "cxItems", "i1"))));
+    await t("signed-out visitor can't read items", assertFails(getDoc(doc(anonFs(), "cxItems", "i1"))));
+    const night = by => ({ status: "open", label: "Test", stand: "Main", gameIds: [], date: "2026-12-30", float: 5000, startStock: { i1: 40 }, openedBy: by, openedAtMs: 1, openedAt: serverTimestamp(), device: "d" });
+    await t("coach opens a night", assertSucceeds(setDoc(doc(C, "cxNights", "n1"), night(COACH))));
+    await t("can't open a night in someone else's name", assertFails(setDoc(doc(C, "cxNights", "n2"), night(AD))));
+    const mv = (o) => Object.assign({ nightId: "n1", by: COACH, device: "d", clientAt: 1, at: serverTimestamp(), amount: 0, saleId: "", itemId: "i1", itemName: "Hot dog" }, o);
+    await t("coach logs a sale", assertSucceeds(setDoc(doc(C, "cxMoves", "m1"), mv({ type: "sale", qty: -2, amount: 500, price: 250, saleId: "s1" }))));
+    await t("a sale must take stock out and take money in", assertFails(setDoc(doc(C, "cxMoves", "m2"), mv({ type: "sale", qty: 2, amount: 500 }))));
+    await t("waste with money is refused", assertFails(setDoc(doc(C, "cxMoves", "m3"), mv({ type: "waste", qty: -1, amount: 250 }))));
+    await t("coach logs a restock", assertSucceeds(setDoc(doc(C, "cxMoves", "m4"), mv({ type: "restock", qty: 12 }))));
+    await t("coach logs a count correction", assertSucceeds(setDoc(doc(C, "cxMoves", "m5"), mv({ type: "correction", qty: -1, note: "Close-out count" }))));
+    await t("a movement can't be edited", assertFails(updateDoc(doc(C, "cxMoves", "m1"), { qty: -1 })));
+    await t("even the AD can't delete a movement", assertFails(deleteDoc(doc(A, "cxMoves", "m1"))));
+    await t("can't log a movement in someone else's name", assertFails(setDoc(doc(C, "cxMoves", "m6"), mv({ type: "restock", qty: 1, by: AD }))));
+    await t("can't log to a night that doesn't exist", assertFails(setDoc(doc(C, "cxMoves", "m7"), mv({ type: "restock", qty: 1, nightId: "nope" }))));
+    await t("night can't be changed except to close it", assertFails(updateDoc(doc(C, "cxNights", "n1"), { float: 0 })));
+    await t("coach closes the night", assertSucceeds(updateDoc(doc(C, "cxNights", "n1"), { status: "closed", close: { closedBy: COACH, countedCash: 5500 }, closedAt: serverTimestamp() })));
+    await t("a closed night can't be reopened or changed", assertFails(updateDoc(doc(A, "cxNights", "n1"), { status: "open" })));
+    await t("no sales on a closed night", assertFails(setDoc(doc(C, "cxMoves", "m8"), mv({ type: "sale", qty: -1, amount: 250 }))));
+    await t("stranger can't log a movement", assertFails(setDoc(doc(X, "cxMoves", "m9"), mv({ type: "restock", qty: 1, by: OTHER })))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

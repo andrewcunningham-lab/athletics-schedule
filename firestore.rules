@@ -186,5 +186,38 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['gameId','date','slot','name','uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.slot in ['admin','book','clock','clock2','gate','conc'] && id == request.resource.data.gameId + '_' + request.resource.data.slot && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60 && exists(/databases/$(database)/documents/games/$(request.resource.data.gameId))
         && request.resource.data.date == get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.date;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid; }
+    // Concessions stand register (Andrew, Dec 30): coaches and ADs run it. Items are edited (never deleted; hidden instead),
+    // nights are opened and closed, and the movement log is append-only: no one edits or deletes a movement, a wrong count
+    // is fixed with a correction movement. Cash only; amounts are whole cents.
+    function cxStaff() { return isAD() || (request.auth != null && request.auth.token.email_verified == true && exists(coachDoc()) && get(coachDoc()).data.get('teams', []).size() > 0); }
+    function cxMe() { return request.auth.token.email; }
+    match /cxItems/{id} {
+      allow read: if cxStaff();
+      allow create, update: if cxStaff() && request.resource.data.keys().hasOnly(['name','price','icon','img','active','order','updatedBy','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.price is int && request.resource.data.price > 0 && request.resource.data.price <= 100000
+        && request.resource.data.img is string && request.resource.data.img.size() < 200000
+        && request.resource.data.updatedBy == cxMe();
+      allow delete: if false; }
+    match /cxNights/{id} {
+      allow read: if cxStaff();
+      allow create: if cxStaff() && request.resource.data.status == 'open' && request.resource.data.openedBy == cxMe()
+        && request.resource.data.float is int && request.resource.data.float >= 0;
+      // only an open night changes, and only to close it; once closed it stays as it was closed
+      allow update: if cxStaff() && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','close','closedAt'])
+        && request.resource.data.status == 'closed' && request.resource.data.close.closedBy == cxMe();
+      allow delete: if false; }
+    match /cxMoves/{id} {
+      allow read: if cxStaff();
+      allow create: if cxStaff() && request.resource.data.by == cxMe()
+        && request.resource.data.type in ['start','sale','waste','comp','restock','correction']
+        && request.resource.data.qty is int && request.resource.data.amount is int && request.resource.data.amount >= 0
+        && (request.resource.data.type != 'sale' || (request.resource.data.qty < 0 && request.resource.data.amount > 0))
+        && (request.resource.data.type != 'restock' || request.resource.data.qty > 0)
+        && (!(request.resource.data.type in ['waste','comp']) || (request.resource.data.qty < 0 && request.resource.data.amount == 0))
+        && exists(/databases/$(database)/documents/cxNights/$(request.resource.data.nightId))
+        && get(/databases/$(database)/documents/cxNights/$(request.resource.data.nightId)).data.status == 'open';
+      allow update, delete: if false; }
   }
 }
