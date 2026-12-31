@@ -53,13 +53,13 @@
     return out;
   }
   // the decision: answer, offer choices, or log a miss. Thresholds are set by the test set in shtest/help (see help-eval.js).
-  var T = { sure: { sem: 0.7, kw: 0.62 }, maybe: { sem: 0.44, kw: 0.36 } };
+  var T = { sure: { sem: 0.6, kw: 0.62 }, maybe: { sem: 0.36, kw: 0.36 } }; // Dec 31: set on two question sets, checked on a third untouched one (fewer "did you mean" lists)
   function decide(q, results, semantic) {
     var t = semantic ? { sure: T.sure.sem, maybe: T.maybe.sem } : { sure: T.sure.kw, maybe: T.maybe.kw };
     var top = results[0], complaint = NEG.test(q);
     if (!top || top.score < t.maybe) return { kind: "miss", complaint: complaint, best: top ? { id: top.e.id, score: round(top.score) } : null };
     var gap = results[1] ? top.score - results[1].score : 1;
-    if (top.score >= t.sure && (gap >= 0.08 || top.score >= t.sure + 0.12)) return { kind: "answer", hit: top, also: results.slice(1, 3).filter(function (r) { return r.score >= t.maybe; }), complaint: complaint };
+    if (top.score >= t.sure && (gap >= 0.06 || top.score >= t.sure + 0.12)) return { kind: "answer", hit: top, also: results.slice(1, 3).filter(function (r) { return r.score >= t.maybe; }), complaint: complaint };
     return { kind: "choices", hits: results.slice(0, 3).filter(function (r) { return r.score >= t.maybe; }), complaint: complaint, best: { id: top.e.id, score: round(top.score) } };
   }
   function round(x) { return Math.round(x * 1000) / 1000; }
@@ -93,7 +93,8 @@
   function pool(hidden, n, dim) { var v = new Float32Array(dim); for (var t = 0; t < n; t++) for (var d = 0; d < dim; d++) v[d] += hidden[t * dim + d];
     var s = 0; for (var d2 = 0; d2 < dim; d2++) { v[d2] /= n; s += v[d2] * v[d2]; } s = Math.sqrt(s) || 1; for (var d3 = 0; d3 < dim; d3++) v[d3] /= s; return v; }
   // ort = onnxruntime (web or node); returns embed(text) -> Float32Array(384)
-  async function makeEmbedder(ort, session, vocabText) {
+  async function makeEmbedder(ort, session, vocabText, opts) {
+    opts = opts || {};
     var enc = makeTokenizer(vocabText);
     return async function embed(text) {
       var ids = enc(text), n = ids.length, big = function (a) { return BigInt64Array.from(a.map(function (x) { return BigInt(x); })); };
@@ -101,6 +102,7 @@
         var data = name === "input_ids" ? big(ids) : name === "attention_mask" ? big(ids.map(function () { return 1; })) : big(ids.map(function () { return 0; }));
         feeds[name] = new ort.Tensor("int64", data, [1, n]); });
       var out = await session.run(feeds), o = out.last_hidden_state || out[session.outputNames[0]];
+      if (opts.pool === "cls") { var dim = o.dims[2], v = new Float32Array(dim), q = 0; for (var d = 0; d < dim; d++) { v[d] = o.data[d]; q += v[d] * v[d]; } q = Math.sqrt(q) || 1; for (var d2 = 0; d2 < dim; d2++) v[d2] /= q; return v; }
       return pool(o.data, n, o.dims[2]);
     };
   }

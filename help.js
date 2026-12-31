@@ -73,7 +73,7 @@
     $("helpChips").innerHTML = c.join(""); }
   function say(html) { var d = document.createElement("div"); d.className = "bot"; d.innerHTML = html; $("helpBody").appendChild(d); d.scrollIntoView({ block: "end" }); return d; }
   function me(t) { var d = document.createElement("div"); d.className = "me"; d.textContent = t; $("helpBody").appendChild(d); }
-  function hello() { say("<p>Hi! Ask me how to do something in the scheduler, in your own words. For example: <i>where do I put in my practice schedule?</i></p>" + (role().ad || role().coach ? "<p>I can also take a spreadsheet of practices and put them in for you, after showing you a preview.</p>" : "") + '<p class="mut">I answer from the app\'s own guide. If I don\'t know, I\'ll say so, and your question goes to the AD office so the guide gets better.</p>'); }
+  function hello() { say("<h4>How can I help?</h4><p>Ask in your own words, like <i>where do I put in my practice schedule?</i></p>" + (role().ad || role().coach ? "<p>Or hand me a practice spreadsheet. You'll check every row before anything is added.</p>" : "") + '<p class="mut">Answers come from the app\'s own guide. If I don\'t know, I\'ll say so, and your question goes to the AD office.</p>'); }
 
   // ---------------- the meaning model (loads once, then cached by the browser) ----------------
   var embed = null, vectors = null, modelState = "off", modelErr = "";
@@ -110,7 +110,7 @@
     if (d.kind === "answer") { answer(d.hit.e, sorry, d.also.length ? '<p class="mut" style="margin-top:10px">Or did you mean:</p>' + d.also.map(function (h) { return '<button class="hbtn pick" data-pick="' + h.e.id + '">' + esc(h.e.title) + "</button>"; }).join("") : ""); return; }
     if (d.kind === "choices") { say(sorry + "<p>Did you mean one of these?</p>" + d.hits.map(function (h) { return '<button class="hbtn pick" data-pick="' + h.e.id + '" data-unsure="1">' + esc(h.e.title) + "</button>"; }).join("") + '<button class="hbtn pick" data-none="1">None of these</button>'); return; }
     if (!d.complaint) logMiss(q, "unanswered", d.best);
-    say(sorry + "<p>I don't have an answer for that one yet. I've added your question to the list the AD office uses to improve me" + (r.signed ? "" : "") + ".</p><p class=\"mut\">Try other words, take the tour, or ask the AD office.</p><div class=\"row\"><button class=\"hbtn\" data-h=\"tour\">Take the tour</button></div>");
+    say(sorry + "<p>I don't know that one yet. Your question is on the list the AD office uses to teach me.</p><p class=\"mut\">Try other words, or take the tour.</p><div class=\"row\"><button class=\"hbtn\" data-h=\"tour\">Take the tour</button></div>");
   }
   function answer(e, pre, post) {
     var r = role(), ok = HC.allowed(e, r), go = e.go || {}, btn = "";
