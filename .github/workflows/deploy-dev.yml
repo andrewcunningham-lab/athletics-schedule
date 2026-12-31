@@ -79,10 +79,13 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes firebase-tools@13.35.1 deploy --only hosting --project "$PROJECT" --non-interactive
-          sleep 5
-          curl -sS --fail -H 'Cache-Control: no-cache' "$SITE/index.html?v=$GITHUB_SHA" -o /tmp/site-index.html
-          if cmp -s index.html /tmp/site-index.html; then
-            echo "Verified: $SITE serves this commit's index.html ($(sha256sum index.html | cut -c1-16))."
-          else
-            echo "::error::$SITE/index.html doesn't match this commit"; exit 1
-          fi
+          # Hosting's edge can serve the old page for a little while after a deploy (Dec 31 8:28 AM run failed on that alone), so check a few times
+          for try in 1 2 3 4 5 6 7 8; do
+            sleep 10
+            curl -sS --fail -H 'Cache-Control: no-cache' "$SITE/index.html?v=$GITHUB_SHA-$try" -o /tmp/site-index.html || true
+            if cmp -s index.html /tmp/site-index.html; then
+              echo "Verified on try $try: $SITE serves this commit's index.html ($(sha256sum index.html | cut -c1-16))."; exit 0
+            fi
+            echo "Try $try: not this commit's page yet."
+          done
+          echo "::error::$SITE/index.html still doesn't match this commit after 80 seconds"; exit 1
