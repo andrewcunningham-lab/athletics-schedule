@@ -254,6 +254,11 @@
     if(!ev)bits.push('<span class="pill sh'+ha+'">'+(ha==="H"?"H • Home":"A • Away")+'</span>');
     if(ha==="H"&&!ev)bits.push('<span class="pill ven">'+escH(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")+'</span>');
     if(ha==="A"&&g.depart)bits.push('Bus departs '+escH(g.depart));
+    // Eden's plan #5/#6: countdowns on today's games, next to the clock time (countdown.js keeps them current)
+    if(g.date===h.todayIso&&window.SandovalCountdown&&!g.cancelled){ var CD=SandovalCountdown;
+      var st0=!h.isAllDay(g.time)&&isFinite(h.mins(g.time))?CD.at(g.date,h.mins(g.time)):0;
+      if(ha==="A"&&g.depart&&isFinite(h.mins(g.depart)))bits.push('<span class="cd" data-label="Bus leaves" data-at="'+CD.at(g.date,h.mins(g.depart))+'"'+(st0?' data-label2="Starts" data-at2="'+st0+'"':'')+'></span>');
+      else if(st0)bits.push('<span class="cd" data-label="Starts" data-at="'+st0+'"></span>'); }
     if(g.tent)bits.push('May change');
     try{ if(st.canSeeRefs&&h.needsRefs(g)&&st.asg&&st.asg[g.id]!==undefined)bits.push(escH(h.refLabel(g))); }catch(_){}
     if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var i=hourAt(g.date,h.mins(g.time)); if(i>=0)bits.push('WBGT at start ≈ '+Math.round(wbgtAtIndex(i))+'°F (estimate)'); }
@@ -346,7 +351,7 @@
     var ha=$("g-ha"), fac=$("g-fac"); if(!ha||!fac)return;
     if(!$("shHA")){
       var w=document.createElement("div"); w.id="shHA"; w.className="sh-seg"; w.setAttribute("role","group"); w.setAttribute("aria-label","Home or away");
-      w.innerHTML='<button type="button" data-v="H"><b class="ha H">H</b> Home</button><button type="button" data-v="A"><b class="ha A">A</b> Away</button>';
+      w.innerHTML='<span class="seg-thumb" aria-hidden="true"></span><button type="button" data-v="H"><b class="ha H">H</b> Home</button><button type="button" data-v="A"><b class="ha A">A</b> Away</button>';
       w.addEventListener("click",function(e){ var b=e.target.closest("[data-v]"); if(b){ setSel(ha,b.dataset.v); syncForm(); } });
       ha.parentNode.insertBefore(w,ha); ha.classList.add("sh-hide");
       var f=document.createElement("div"); f.id="shFac"; f.className="sh-chips"; f.setAttribute("role","group"); f.setAttribute("aria-label","Venue");
@@ -361,6 +366,7 @@
   function syncForm(){
     var ha=$("g-ha"), fac=$("g-fac");
     document.querySelectorAll("#shHA [data-v]").forEach(function(b){ b.setAttribute("aria-pressed",ha&&b.dataset.v===ha.value?"true":"false"); });
+    var hw=$("shHA"); if(hw&&ha)hw.dataset.v=ha.value; // the switch's thumb slides to the chosen side (Eden's plan #7)
     document.querySelectorAll("#shFac [data-v]").forEach(function(b){ b.setAttribute("aria-pressed",fac&&b.dataset.v===fac.value?"true":"false"); });
     var fw=$("shFac"); if(fw)fw.parentNode.hidden=ha&&ha.value==="A"&&!fac.value;
     // officials: a dropdown of the officials list for each slot; the typed box stays hidden and holds the value
@@ -385,7 +391,7 @@
     var up=(st.games||[]).filter(function(g){ return g.date>=t0&&!g.cancelled&&!h.isEvents(g.team); }).sort(h.sortGames).slice(0,6);
     if(!up.length){ el.innerHTML='<div class="sh-card"><h3>Coming up</h3><p class="sh-muted">No more games this month. Use the arrows to see next month.</p></div>'; return; }
     var g=up[0], FAC=h.FAC, ven=function(x){ return x.ha!=="A"&&x.facility?(FAC[x.facility]?FAC[x.facility].l:x.facility):""; };
-    el.innerHTML='<div class="sh-next"><div class="deyebrow">Next up</div><h2>'+escH(g.team)+' '+escH(h.vs(g))+'</h2><div>'+escH(g.date===t0?"Today":h.fmtDate(g.date))+' • '+escH(g.time||"TBA")+(ven(g)?' • '+escH(ven(g)):'')+(g.ha==="A"&&g.depart?' • Bus '+escH(g.depart):'')+'</div></div>'+
+    el.innerHTML='<div class="sh-next"><div class="deyebrow">Next up</div><h2>'+escH(g.team)+' '+escH(h.vs(g))+'</h2>'+(window.SandovalCountdown&&!h.isAllDay(g.time)&&isFinite(h.mins(g.time))?'<div class="sh-cdl"><span class="cd" data-label="Starts" data-at="'+SandovalCountdown.at(g.date,h.mins(g.time))+'"></span></div>':'')+'<div>'+escH(g.date===t0?"Today":h.fmtDate(g.date))+' • '+escH(g.time||"TBA")+(ven(g)?' • '+escH(ven(g)):'')+(g.ha==="A"&&g.depart?' • Bus '+escH(g.depart):'')+'</div></div>'+
       (up.length>1?'<div class="sh-card"><h3>Coming up</h3>'+up.slice(1).map(function(x){ var ha=x.ha==="A"?"A":"H"; return '<div class="sh-up" style="--c:'+(ha==="A"?"var(--awayc)":"var(--homec)")+'"><div><span class="ha '+ha+'">'+ha+'</span>'+(ven(x)?'<span class="ven">⌖ '+escH(ven(x))+'</span>':'')+'<b>'+escH(x.team)+'</b></div><div class="sh-muted">'+escH(h.vs(x))+' • '+escH(h.fmtDate(x.date))+', '+escH(x.time||"TBA")+'</div></div>'; }).join("")+'</div>':'');
   }
 

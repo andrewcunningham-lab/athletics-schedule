@@ -373,7 +373,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231n"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20261231p"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
@@ -504,13 +504,13 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
       <label><span class="lbl">Date</span><input type="date" id="g-date" required></label>
       <label><span class="lbl">Time</span><input type="text" id="g-time" placeholder="6:00 PM or TBA"><span class="chk" style="margin-top:6px"><input type="checkbox" id="g-allday"> All day</span></label>
     </div>
-    <label><span class="lbl">Team</span><input type="text" id="g-team" list="teamList" placeholder="Type or pick a team" required></label>
+    <label><span class="lbl">Team</span><input type="text" id="g-team" list="teamList" placeholder="Type or pick a team" required maxlength="80"></label>
     <datalist id="teamList"></datalist>
     <div class="two">
       <label><span class="lbl">Home or away</span><select id="g-ha"><option value="H">Home</option><option value="A">Away</option></select></label>
       <label><span class="lbl">Facility</span><select id="g-fac"><option value="">None</option><option>HS gym</option><option>GS gym</option><option>School field</option><option>Park field</option></select></label>
     </div>
-    <label><span class="lbl">Opponent or event</span><input type="text" id="g-opp" required></label>
+    <label><span class="lbl">Opponent or event</span><input type="text" id="g-opp" required maxlength="80"></label>
     <fieldset id="offWrap" class="offs" hidden>
       <legend class="lbl">Officials <span class="small muted">(only you, Ryan, and Cara can see these)</span></legend>
       <div id="offSlots"></div>
@@ -1290,7 +1290,8 @@ async function takeSlot(g,slot,map){
     if(name===null)return false; nm=name.trim().slice(0,60); }
   if(!nm){ toast("Type a name to sign up."); return false; }
   const d={gameId:g.id,date:g.date,slot,name:nm,uid:u.uid};
-  try{ await suCol().doc(g.id+"_"+slot).set(d); (map[g.id]=map[g.id]||{})[slot]=d; toast("You're signed up for "+POSL[slot]);
+  try{ await suCol().doc(g.id+"_"+slot).set(d); (map[g.id]=map[g.id]||{})[slot]=d;
+    if(window.SandovalCelebrate)SandovalCelebrate("You're signed up for "+POSL[slot],g.team+" "+(g.ha==="A"?"@ ":"vs ")+g.opp+" · "+fmtDate(g.date)+(g.time?" · "+g.time:"")); else toast("You're signed up for "+POSL[slot]);
     if(u.email&&!isGroup)fdb.collection("workerAccounts").doc(u.uid).set({email:u.email,name:nm}).catch(()=>{});
     return true; }
   catch(e){ toast(denied(e)?"Someone already has that spot.":"Couldn't sign up. Check your connection."); return false; }
@@ -2674,9 +2675,11 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
   </form>
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
-<script src="shell.js?v=20261231g"></script>
-<script src="gesture.js?v=20261231b"></script>
-<script src="guide.js?v=20261231b"></script>
+<script src="countdown.js?v=20261231b"></script>
+<script src="shell.js?v=20261231i"></script>
+<script src="gesture.js?v=20261231c"></script>
+<script src="celebrate.js?v=20261231b"></script>
+<script src="guide.js?v=20261231c"></script>
 <script src="help-core.js?v=20261231b"></script>
 <script src="import-core.js?v=20261231b"></script>
 <script src="help.js?v=20261231c"></script>

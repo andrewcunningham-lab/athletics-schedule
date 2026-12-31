@@ -53,9 +53,17 @@
     demo: { n: 6, at: "#exportBtn", say: "Print it, or put a team's games on your phone.", roles: ["public", "signed"] } },
   { id: "work-signup", title: "Sign up to work a game", who: ["public", "signed"],
     asks: ["sign up to work", "volunteer at a game", "work the clock", "work the gate", "work concessions", "keep the book", "how do I get on the worker list", "take a worker spot", "work a home game"],
-    answer: "Home games for the next 60 days. Sign in with Google and tap an open spot. New accounts need a one-time OK from the AD office.",
+    answer: "Home games for the next 60 days. Sign in with Google and tap an open spot; you'll get a confirmation with the game and time. New accounts need a one-time OK from the AD office.",
     go: { click: "wkBtn" }, label: "Open Sign up to work",
     demo: { n: 7, at: "#wkBtn", say: "Pick an open clock, book, gate or concessions spot.", roles: ["public", "signed"], pub: { at: "#shCta|#wkBtn", say: "Want to help? Take a clock, book, gate or concessions spot." } } },
+  { id: "swipe", title: "Swiping on a phone", who: ["public", "signed"],
+    asks: ["next month", "change the month", "swipe the calendar", "go back a month", "close this form", "close the game page", "how do I go back", "get out of this screen"],
+    answer: "On a phone, swipe the calendar left for next month and right for the month before. The arrows still work. Swipe a form or a game page to the right to close it.",
+    go: { nav: "schedule" }, label: "See the calendar" },
+  { id: "countdown", title: "Countdowns", who: ["public", "signed"],
+    asks: ["how long until the game", "when does the bus leave", "time until the bus", "countdown", "how long until it starts", "starts in"],
+    answer: "Today's games show how long until they start. Away games show when the bus leaves, then switch to the start time once it's gone. The clock time is always shown too.",
+    go: { nav: "today" }, label: "See Today" },
   { id: "signin", title: "Signing in", who: ["public", "signed"],
     asks: ["how do I log in", "sign in", "staff sign in", "it won't let me sign in", "google sign in not working", "log in from the app", "I can't log in", "sign out", "coach login"],
     answer: "Tap Staff sign in and use your school Google account. Opened the link inside Facebook or a text? Open it in Safari or Chrome instead; Google blocks sign-in there.",
@@ -228,6 +236,6 @@
     asks: ["request a bus", "how do I get a bus", "book transportation", "need a bus for an away game", "order a bus", "transportation request form"],
     answer: "Bus requests aren't in the app yet; ask the AD office. Bus departure times do show on each away game once they're set." }
   ];
-  var api = { version: "2026-12-31d", entries: G };
+  var api = { version: "2026-12-31e", entries: G };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SandovalGuide = api;
 })(typeof window !== "undefined" ? window : this);

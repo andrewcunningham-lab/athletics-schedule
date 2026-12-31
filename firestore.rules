@@ -32,7 +32,11 @@ service cloud.firestore {
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
         && request.resource.data.what is string && request.resource.data.what.size() <= 600; }
     // Games: only the AD deletes (Andrew, Dec 16); coaches' adds/edits must be logged.
-    match /games/{id} { allow read: if true; allow create: if isAD() || (isGameCoachFor(request.resource.data.team) && haOk() && logged(id)); allow update: if isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk() && logged(id)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart', 'logId']) && logged(id)); allow delete: if isAD(); }
+    // Team and opponent names: 80 characters at most (Andrew, Dec 31). An older game with a longer name can still be edited as long as that name isn't changed.
+    function nameOk(k) { return !(k in request.resource.data) || (request.resource.data[k] is string && request.resource.data[k].size() <= 80); }
+    function nameKept(k) { return resource != null && request.resource.data.get(k, null) == resource.data.get(k, null); }
+    function gameNamesOk() { return (nameOk('team') || nameKept('team')) && (nameOk('opp') || nameKept('opp')); }
+    match /games/{id} { allow read: if true; allow create: if gameNamesOk() && (isAD() || (isGameCoachFor(request.resource.data.team) && haOk() && logged(id))); allow update: if gameNamesOk() && (isAD() || (isGameCoachFor(resource.data.team) && isGameCoachFor(request.resource.data.team) && haOk() && logged(id)) || (isCoachFor(resource.data.team) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depart', 'logId']) && logged(id))); allow delete: if isAD(); }
     match /meta/{id} { allow read: if true; allow write: if isAD(); }
     match /refs/{id} { allow read: if seesRefsView(); allow write: if isAD(); }
     match /refAssign/{id} { allow read: if seesRefsView(); allow write: if isAD(); }

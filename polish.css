@@ -332,3 +332,22 @@ button,[role="button"]{-webkit-user-select:none;user-select:none}
 .sh-drawer-col{max-height:100dvh}
 /* gestures: let the browser keep up-and-down scrolling; sideways belongs to swipe-to-close */
 @media (pointer:coarse){ .sheet,.sh-drawer-col{touch-action:pan-y} }
+
+/* ---------- Eden #1: a calendar-shaped placeholder until the month draws (Dec 31) ---------- */
+.grid:empty{border-radius:var(--r-card);background:
+  linear-gradient(180deg,var(--card) calc(100% - 6px),transparent 0) 0 0/100% calc(100%/6),
+  transparent;
+  -webkit-mask:linear-gradient(90deg,#000 calc(100% - 6px),transparent 0) 0 0/calc(100%/7) 100%;mask:linear-gradient(90deg,#000 calc(100% - 6px),transparent 0) 0 0/calc(100%/7) 100%;
+  animation:sh-wait 1.4s ease-in-out infinite alternate}
+@keyframes sh-wait{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){ .grid:empty{animation:none;opacity:.8} }
+@media (pointer:coarse){ #grid{touch-action:pan-y} }
+.sh-cdl{margin:6px 0 2px;font-size:15px}
+
+/* ---------- Eden #7: Home / Away switch, the selection slides across (words stay on both sides) ---------- */
+#shHA{position:relative;isolation:isolate;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;border:0!important;border-radius:12px!important;padding:3px!important;gap:0!important}
+#shHA .seg-thumb{position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.25),0 0 0 .5px var(--hair);transition:transform 260ms var(--ease-in-out)}
+#shHA[data-v="A"] .seg-thumb{transform:translateX(100%)}
+#shHA button,#shHA button[aria-pressed="true"]{background:transparent!important;box-shadow:none!important;border:0!important;font-weight:600}
+#shHA button[aria-pressed="false"]{color:var(--sub)}
+@media (prefers-reduced-motion:reduce){ #shHA .seg-thumb{transition:none} }

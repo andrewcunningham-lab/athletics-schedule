@@ -40,6 +40,15 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   // --- practices unchanged
   { const db = as(COACH); await t("coach still adds a practice with no log", assertSucceeds(setDoc(doc(db, "practices", "p1"), { team: "JH Girls Basketball", date: "2026-12-22", start: "15:30", end: "17:00" }))); await t("coach still deletes own practice", assertSucceeds(deleteDoc(doc(db, "practices", "p1")))); }
   { const db = as(OTHER); await t("stranger can't add a game", assertFails(setDoc(doc(db, "games", "g9"), { team: "JH Girls Basketball", ha: "H" }))); }
+  // --- team and opponent names: 80 characters at most (Andrew, Dec 31)
+  { const db = as(AD); const n80 = "Saint Elizabeth Ann Seton Catholic School and Mount Vernon Christian Academy Co".slice(0, 80), n81 = n80 + "x";
+    await t("an 80-character opponent is fine", assertSucceeds(setDoc(doc(db, "games", "len1"), { date: "2027-01-08", team: "HS Boys Basketball", ha: "A", opp: n80 })));
+    await t("an 81-character opponent is refused", assertFails(setDoc(doc(db, "games", "len2"), { date: "2027-01-08", team: "HS Boys Basketball", ha: "A", opp: n81 })));
+    await t("an 81-character team name is refused", assertFails(setDoc(doc(db, "games", "len3"), { date: "2027-01-08", team: n81, ha: "H", opp: "Odin" })));
+    await t("a name that isn't text is refused", assertFails(setDoc(doc(db, "games", "len4"), { date: "2027-01-08", team: "HS Boys Basketball", ha: "H", opp: 42 })));
+    await t("changing to an 81-character name is refused", assertFails(updateDoc(doc(db, "games", "len1"), { opp: n81 })));
+    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), "games", "old1"), { date: "2027-01-09", team: "HS Boys Basketball", ha: "A", opp: n81 + "yy" }); });
+    await t("an older game with a long name can still get a new time", assertSucceeds(updateDoc(doc(db, "games", "old1"), { time: "7:00 PM" }))); }
   // --- Administration tier (Dec 19): principals view officials and behavior reports, read only
   { const PR = "principal@sandoval501.org";
     await env.withSecurityRulesDisabled(async c => { const db = c.firestore();
