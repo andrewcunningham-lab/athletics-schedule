@@ -19,6 +19,7 @@ try{ if(!location.search&&!location.hash&&/\/(index\.html)?$/.test(location.path
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="demo-fb.js?v=20261231a"></script><!-- only does anything with ?demo=1: the sample-data sandbox -->
 <script src="texting.js?v=20261129a"></script>
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
@@ -1340,7 +1341,7 @@ async function checkSetup(){
 function setEditor(user){
   me=user||null;
   try{ if(user)localStorage.setItem("sbStaff","1"); }catch(e){} // staff skip the public intro from now on
-  canEdit=!!(user&&user.email&&AD_EMAILS.includes(user.email.toLowerCase()));
+  canEdit=!!(user&&user.email&&(AD_EMAILS.includes(user.email.toLowerCase())||(window.__SANDBOX&&window.__SANDBOX.ad===user.email))); // the demo sandbox (?demo=1) has its own sample AD; it never touches the real database
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
@@ -2663,9 +2664,9 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="shell.js?v=20261230c"></script>
-<script src="guide.js?v=20261231a"></script>
-<script src="help-core.js?v=20261231a"></script>
-<script src="import-core.js?v=20261231a"></script>
-<script src="help.js?v=20261231a"></script>
+<script src="guide.js?v=20261231b"></script>
+<script src="help-core.js?v=20261231b"></script>
+<script src="import-core.js?v=20261231b"></script>
+<script src="help.js?v=20261231b"></script>
 </body>
 </html>

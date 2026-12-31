@@ -266,7 +266,19 @@
   var tour = null;
   function stops() { var r = role(); return G.entries.filter(function (e) { return e.demo && e.demo.roles.some(function (x) { return x === "public" ? !r.signed : x === "signed" ? r.signed : r[x]; }); }).sort(function (a, b) { return a.demo.n - b.demo.n; }); }
   function visible(el) { if (!el) return false; var b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; }
-  function startTour() { closePanel(); tour = { list: stops(), i: 0 }; if (!tour.list.length) return; showStop(); }
+  var SANDBOX = !!window.__SANDBOX;
+  function startTour() { closePanel(); if (!SANDBOX) return openDemo(); tour = { list: stops(), i: 0 }; if (!tour.list.length) return; showStop(); }
+  // the demo: the real scheduler on sample data, in a frame over the real page (Andrew: "sample data in a sandbox, not the real screens")
+  function openDemo(as) {
+    var r = role(); as = as || (r.ad ? "ad" : r.coach ? "coach" : "public");
+    var w = $("demoFrame"); if (w) w.remove();
+    w = document.createElement("div"); w.id = "demoFrame";
+    w.innerHTML = '<iframe title="Scheduler demo on sample data" src="' + location.pathname + "?demo=1&as=" + as + '&tour=1"></iframe>';
+    var st = $("demoFrameCss") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "demoFrameCss" }));
+    st.textContent = "#demoFrame{position:fixed;inset:0;z-index:95;background:#000}#demoFrame iframe{width:100%;height:100%;border:0}";
+    document.body.appendChild(w); fab.hidden = true;
+  }
+  addEventListener("message", function (ev) { if (ev.origin === location.origin && ev.data && ev.data.sandovalDemo === "close") { var w = $("demoFrame"); if (w) w.remove(); fab.hidden = false; } });
   function endTour() { tour = null; ["tourShade", "tourTip"].forEach(function (id) { var x = $(id); if (x) x.remove(); }); }
   function showStop() {
     if (!tour) return; var e = tour.list[tour.i]; if (!e) return endTour();
@@ -279,7 +291,7 @@
       var r = el.getBoundingClientRect(), sh = $("tourShade") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "tourShade" })), tip = $("tourTip") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "tourTip" }));
       tip.setAttribute("role", "dialog"); tip.setAttribute("aria-label", "Tour");
       sh.style.left = (r.left - 6) + "px"; sh.style.top = (r.top - 6) + "px"; sh.style.width = (r.width + 12) + "px"; sh.style.height = (r.height + 12) + "px";
-      tip.innerHTML = "<b>" + esc(e.title) + "</b>" + esc(D.say) + '<div class="tr"><span>' + (tour.i + 1) + " of " + tour.list.length + "</span>" + (tour.i ? '<button data-t="back">Back</button>' : "") + '<button data-t="skip">' + (tour.i === tour.list.length - 1 ? "Close" : "Skip tour") + "</button>" + (tour.i < tour.list.length - 1 ? '<button class="pri" data-t="next">Next</button>' : "") + "</div>";
+      tip.innerHTML = "<b>" + esc(e.title) + "</b>" + esc(D.say) + '<div class="tr"><span>' + (tour.i + 1) + " of " + tour.list.length + "</span>" + (tour.i ? '<button data-t="back">Back</button>' : "") + '<button data-t="skip">' + (tour.i === tour.list.length - 1 ? "Close" : "Skip tour") + "</button>" + (tour.i < tour.list.length - 1 ? '<button class="pri" data-t="next">Next</button>' : "") + "</div>" + (tour.i === tour.list.length - 1 ? '<p style="margin:8px 0 0;font:600 13px system-ui">Click around: it\'s all sample data. "Leave the demo" in the yellow bar goes back.</p>' : "");
       var tw = Math.min(360, innerWidth * 0.92), below = r.bottom + 12 + 170 < innerHeight;
       tip.style.left = Math.max(8, Math.min(innerWidth - tw - 8, r.left)) + "px"; tip.style.top = (below ? r.bottom + 12 : Math.max(8, r.top - 12 - (tip.offsetHeight || 170))) + "px";
       var nx = tip.querySelector('[data-t="next"]') || tip.querySelector('[data-t="skip"]'); if (nx) nx.focus();
@@ -293,8 +305,8 @@
   var offered = false;
   setInterval(function () {
     if (offered) return; var r = role(), seen = ""; try { seen = localStorage.getItem("sbTourSeen") || ""; } catch (e) {}
-    if (/[?&]demo=1\b/.test(location.search)) { offered = true; return setTimeout(startTour, 600); }
-    if (r.signed && seen.split(",").indexOf(email()) < 0) { offered = true; setTimeout(startTour, 900); try { localStorage.setItem("sbTourSeen", (seen ? seen + "," : "") + email()); } catch (e) {} }
+    if (SANDBOX) { offered = true; var q = new URLSearchParams(location.search); if (q.get("tour") === "1" || !q.get("as")) setTimeout(startTour, 700); return; }
+    if (r.signed && seen.split(",").indexOf(email()) < 0) { offered = true; setTimeout(openDemo, 900); try { localStorage.setItem("sbTourSeen", (seen ? seen + "," : "") + email()); } catch (e) {} }
   }, 1500);
-  window.SandovalHelp = { ask: ask, open: openPanel, tour: startTour, importStart: startImport, _state: function () { return { modelState: modelState, modelErr: modelErr, imp: imp }; } };
+  window.SandovalHelp = { ask: ask, open: openPanel, tour: startTour, importStart: startImport, openDemo: openDemo, _state: function () { return { modelState: modelState, modelErr: modelErr, imp: imp }; } };
 })();

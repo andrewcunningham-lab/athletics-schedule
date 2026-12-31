@@ -1,0 +1,100 @@
+/* Demo sandbox (Andrew, Dec 30 card + Dec 31: "it needs to run on sample data in a sandbox, not the real screens").
+   Only when the address has ?demo=1. It replaces Firebase in THIS page with an in-memory copy filled with sample data, so the
+   real scheduler runs its real screens on made-up games, practices and workers. Nothing reaches the real database: the real
+   Firebase is never started on a demo page, nothing leaves the page (outside calls are stopped), and a reload starts fresh.
+   ?demo=1&as=public|coach|ad picks who you are. The tour (help.js) runs inside it from guide.js. */
+(function () {
+  "use strict";
+  var P = new URLSearchParams(location.search); if (P.get("demo") !== "1") return;
+  var AS = /^(coach|ad)$/.test(P.get("as") || "") ? P.get("as") : "public";
+  // keep the demo's settings (view, panel, tour) apart from the real ones on this device
+  try { var gi = Storage.prototype.getItem, si = Storage.prototype.setItem, ri = Storage.prototype.removeItem;
+    Storage.prototype.getItem = function (k) { return gi.call(this, "demo:" + k); }; Storage.prototype.setItem = function (k, v) { return si.call(this, "demo:" + k, v); }; Storage.prototype.removeItem = function (k) { return ri.call(this, "demo:" + k); }; } catch (e) {}
+  // no outside calls from a demo page except the weather and the page's own files
+  var realFetch = window.fetch;
+  window.fetch = function (u, o) { var url = new URL(typeof u === "string" ? u : u.url, location.href);
+    if (url.origin === location.origin || url.hostname === "api.open-meteo.com") return realFetch.apply(this, arguments);
+    return Promise.resolve(new Response(JSON.stringify({ ok: true, demo: true }), { status: 200, headers: { "Content-Type": "application/json" } })); };
+  if (navigator.sendBeacon) navigator.sendBeacon = function () { return true; };
+
+  // ---------- sample data, dated around today ----------
+  var T = new Date(), iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  var day = function (n) { var d = new Date(T); d.setDate(d.getDate() + n); return d; };
+  var OPP = ["Riverton", "Lakeview", "Oak Grove", "Pine Hill", "Cedar Falls", "Maple Ridge", "Brookside", "Fox Creek"], DB = { games: {}, practices: {}, events: {}, refAssign: {}, signups: {}, coaches: {}, refs: {}, schools: {}, meta: {} };
+  var n = 0, id = function (p) { return p + (++n) + "demo" + Math.random().toString(36).slice(2, 8); };
+  var TEAMS = [["HS Boys Basketball", "6:30 PM", "HS gym"], ["HS Girls Basketball", "6:00 PM", "HS gym"], ["JH Boys Basketball", "5:00 PM", "GS gym"], ["JH Girls Basketball", "5:00 PM", "GS gym"]];
+  for (var w = -3; w <= 6; w++) TEAMS.forEach(function (t, ti) {
+    var d = day(w * 7 + ((ti * 2 + 1) % 6) - T.getDay() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+    var home = (w + ti) % 2 === 0, gid = id("g");
+    DB.games[gid] = { date: iso(d), time: t[1], team: t[0], ha: home ? "H" : "A", opp: OPP[(w + 8 + ti * 3) % OPP.length], facility: home ? t[2] : "", depart: home ? "" : "3:45 PM", tent: false, cancelled: false };
+    if (home && ti < 2) { DB.refAssign[gid] = { date: iso(d), slots: [{ name: "Sample Official A", confirmed: true }, { name: w > 1 ? "" : "Sample Official B", confirmed: w < 0 }] };
+      DB.signups[gid] = { book: { name: "Sample Parent 1" }, clock: w > 2 ? null : { name: "Sample Parent 2" } }; }
+  });
+  // practices: the two HS basketball teams, Monday to Thursday after school, the next four weeks and the last week
+  for (var k = -7; k <= 28; k++) { var d2 = day(k), dw = d2.getDay(); if (dw < 1 || dw > 4) continue;
+    var busy = Object.values(DB.games).some(function (g) { return g.date === iso(d2) && g.ha === "H"; });
+    DB.practices[id("p")] = { date: iso(d2), team: "HS Girls Basketball", start: "15:30", end: "17:00", facility: busy ? "GS gym" : "HS gym", other: "", notes: "", cancelled: false, series: "demoseries1", createdBy: "demo.coach@sandoval501.org", createdAt: 1 };
+    DB.practices[id("p")] = { date: iso(d2), team: "HS Boys Basketball", start: "17:00", end: "18:30", facility: busy ? "GS gym" : "HS gym", other: "", notes: "", cancelled: false, series: "demoseries2", createdBy: "demo.ad@sandoval501.org", createdAt: 1 }; }
+  DB.events[id("e")] = { title: "Winter Band Concert (sample)", date: iso(day(9)), facility: "HS gym", allDay: false, start: "18:00", end: "20:00" };
+  DB.events[id("e")] = { title: "School Assembly (sample)", date: iso(day(4)), facility: "GS gym", allDay: false, start: "09:00", end: "10:00" };
+  DB.coaches["demo.coach@sandoval501.org"] = { name: "Demo Coach", teams: ["HS Girls Basketball"] };
+  DB.meta.teams = { list: TEAMS.map(function (t) { return t[0]; }) };
+  DB.refs.r1 = { name: "Sample Official A" }; DB.refs.r2 = { name: "Sample Official B" };
+  OPP.forEach(function (o, i) { DB.schools["s" + i] = { name: o, email: "", aliases: [] }; });
+
+  // ---------- a Firebase stand-in that keeps everything in this page ----------
+  var subs = [];
+  function FVdel() { this.__del = 1; } function FVau(v) { this.__au = v; } function FVar(v) { this.__ar = v; }
+  function apply(o, d, merge) { var r = merge ? Object.assign({}, o || {}) : {}; Object.keys(d).forEach(function (k) { var v = d[k];
+    if (merge === 2 && v && typeof v === "object" && !Array.isArray(v) && !(v instanceof FVdel) && !(v instanceof FVau) && !(v instanceof FVar) && r[k] && typeof r[k] === "object") { r[k] = apply(r[k], v, 2); return; }
+    if (v instanceof FVdel) delete r[k]; else if (v instanceof FVau) r[k] = (r[k] || []).concat(v.__au.filter(function (x) { return (r[k] || []).indexOf(x) < 0; }));
+    else if (v instanceof FVar) r[k] = (r[k] || []).filter(function (x) { return v.__ar.indexOf(x) < 0; }); else r[k] = v; }); return r; }
+  function fire() { setTimeout(function () { subs.slice().forEach(function (s) { try { s(); } catch (e) {} }); }, 0); }
+  function snapDoc(c, i) { var x = (DB[c] || {})[i]; return { id: i, exists: !!x, ref: Doc(c, i), data: function () { return x ? JSON.parse(JSON.stringify(x)) : undefined; }, get: function (f) { return x ? x[f] : undefined; } }; }
+  function Doc(c, i) { i = i || ("demo" + Math.random().toString(36).slice(2, 12)); return { id: i, path: c + "/" + i,
+    get: function () { return Promise.resolve(snapDoc(c, i)); },
+    set: function (d, o) { DB[c] = DB[c] || {}; DB[c][i] = apply(DB[c][i], d, o && o.merge ? 2 : false); fire(); return Promise.resolve(); },
+    update: function (d) { if (!DB[c] || !DB[c][i]) return Promise.reject(new Error("No document to update")); DB[c][i] = apply(DB[c][i], d, true); fire(); return Promise.resolve(); },
+    delete: function () { if (DB[c]) delete DB[c][i]; fire(); return Promise.resolve(); },
+    onSnapshot: function (a, b, e) { var cb = typeof a === "function" ? a : b; var f = function () { cb(snapDoc(c, i)); }; subs.push(f); setTimeout(f, 0); return function () { subs = subs.filter(function (s) { return s !== f; }); }; },
+    collection: function (nm) { return Col(c + "/" + i + "/" + nm); } }; }
+  function Col(c, filters, order, lim) { filters = filters || [];
+    var run = function () { var o = DB[c] || {}, ids = Object.keys(o).filter(function (k2) { return filters.every(function (f) { var v = o[k2][f[0]];
+        return f[1] === "==" ? v === f[2] : f[1] === "!=" ? v !== f[2] : f[1] === ">=" ? v >= f[2] : f[1] === "<=" ? v <= f[2] : f[1] === ">" ? v > f[2] : f[1] === "<" ? v < f[2] : f[1] === "in" ? f[2].indexOf(v) >= 0 : f[1] === "array-contains" ? (v || []).indexOf(f[2]) >= 0 : true; }); });
+      if (order) ids.sort(function (x, y) { var a = o[x][order[0]], b = o[y][order[0]]; return (a > b ? 1 : a < b ? -1 : 0) * (order[1] === "desc" ? -1 : 1); });
+      if (lim) ids = ids.slice(0, lim); var docs = ids.map(function (k3) { return snapDoc(c, k3); });
+      return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (cb) { docs.forEach(cb); }, docChanges: function () { return docs.map(function (d) { return { type: "added", doc: d }; }); } }; };
+    var q = { doc: function (i) { return Doc(c, i); }, add: function (d) { var x = Doc(c); return x.set(d).then(function () { return x; }); },
+      where: function (a, b, v) { return Col(c, filters.concat([[a, b, v]]), order, lim); }, orderBy: function (f, dir) { return Col(c, filters, [f, dir], lim); }, limit: function (l) { return Col(c, filters, order, l); }, startAfter: function () { return q; },
+      get: function () { return Promise.resolve(run()); }, onSnapshot: function (a, b) { var cb = typeof a === "function" ? a : b; var f = function () { cb(run()); }; subs.push(f); setTimeout(f, 0); return function () { subs = subs.filter(function (s) { return s !== f; }); }; } };
+    return q; }
+  var USERS = { coach: { email: "demo.coach@sandoval501.org", uid: "democoach", displayName: "Demo Coach" }, ad: { email: "demo.ad@sandoval501.org", uid: "demoad", displayName: "Demo AD" } };
+  var user = USERS[AS] ? Object.assign({ emailVerified: true, getIdToken: function () { return Promise.resolve("demo"); } }, USERS[AS]) : null;
+  window.__SANDBOX = { as: AS, ad: USERS.ad.email, db: DB };
+  var fs = function () { return { collection: function (nm) { return Col(nm); }, doc: function (p) { var s = p.split("/"); return Doc(s[0], s[1]); },
+    runTransaction: function (fn) { var tx = { get: function (r) { return r.get(); }, set: function (r, d, o) { r.set(d, o); return tx; }, update: function (r, d) { r.update(d); return tx; }, delete: function (r) { r.delete(); return tx; } }; return Promise.resolve().then(function () { return fn(tx); }); },
+    batch: function () { var ops = []; return { set: function (r, d, o) { ops.push(function () { return r.set(d, o); }); }, update: function (r, d) { ops.push(function () { return r.update(d); }); }, delete: function (r) { ops.push(function () { return r.delete(); }); }, commit: function () { return Promise.all(ops.map(function (f) { return f(); })); } }; },
+    enablePersistence: function () { return Promise.resolve(); }, settings: function () {} }; };
+  fs.FieldValue = { delete: function () { return new FVdel(); }, arrayUnion: function () { return new FVau([].slice.call(arguments)); }, arrayRemove: function () { return new FVar([].slice.call(arguments)); }, serverTimestamp: function () { return Date.now(); }, increment: function (x) { return x; } };
+  fs.Timestamp = { now: function () { return { toMillis: function () { return Date.now(); }, toDate: function () { return new Date(); } }; }, fromMillis: function (m) { return { toMillis: function () { return m; }, seconds: Math.floor(m / 1000), toDate: function () { return new Date(m); } }; }, fromDate: function (d) { return fs.Timestamp.fromMillis(d.getTime()); } };
+  var listeners = [];
+  var auth = function () { return { get currentUser() { return user; }, onAuthStateChanged: function (cb) { listeners.push(cb); setTimeout(function () { cb(user); }, 0); return function () {}; },
+    signOut: function () { return Promise.resolve(); }, signInWithPopup: function () { return Promise.resolve({ user: user }); }, signInWithRedirect: function () { return Promise.resolve(); }, getRedirectResult: function () { return Promise.resolve({}); }, setPersistence: function () { return Promise.resolve(); } }; };
+  auth.GoogleAuthProvider = function () { this.setCustomParameters = function () {}; this.addScope = function () {}; }; auth.Auth = { Persistence: { LOCAL: 1, SESSION: 2 } };
+  window.firebase = { initializeApp: function () { return {}; }, apps: [], firestore: fs, auth: auth, app: function () { return {}; } };
+
+  // ---------- the sandbox's own bar: who you are, and the way out ----------
+  function bar() {
+    var b = document.createElement("div"); b.id = "demoBar";
+    b.innerHTML = '<b>DEMO</b><span>Sample data. Nothing here is real, and nothing you do is saved.</span><span class="sp"></span>' +
+      '<label>Viewing as <select id="demoAs"><option value="public">Visitor</option><option value="coach">Coach</option><option value="ad">AD office</option></select></label>' +
+      '<button type="button" id="demoTour">Tour</button><button type="button" id="demoLeave">Leave the demo</button>';
+    var st = document.createElement("style"); st.textContent = "#demoBar{position:fixed;left:0;right:0;top:0;z-index:90;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#ffd84d;color:#000;font:700 13px system-ui}#demoBar b{font:900 14px system-ui;background:#000;color:#ffd84d;padding:3px 8px;border-radius:6px}#demoBar .sp{flex:1}#demoBar select,#demoBar button{font:800 13px system-ui;min-height:34px;border-radius:8px;border:1.5px solid #000;background:#fff;color:#000;padding:0 8px}body{padding-top:46px}";
+    document.head.appendChild(st); document.body.appendChild(b);
+    var sel = document.getElementById("demoAs"); sel.value = AS;
+    sel.onchange = function () { var q = new URLSearchParams(location.search); q.set("as", sel.value); q.set("tour", "1"); location.search = q.toString(); };
+    document.getElementById("demoTour").onclick = function () { if (window.SandovalHelp) SandovalHelp.tour(); };
+    document.getElementById("demoLeave").onclick = function () { if (window.parent !== window) window.parent.postMessage({ sandovalDemo: "close" }, location.origin); else location.href = location.pathname; };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bar); else bar();
+})();

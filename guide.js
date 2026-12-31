@@ -19,7 +19,7 @@
   // ---------------- getting around ----------------
   { id: "layout", title: "Getting around the app", who: ["public", "signed"],
     asks: ["how do I use this", "where is everything", "how does this app work", "give me a tour", "I'm new here", "help", "what can this app do", "show me around", "where do I start", "what is this app", "I don't know how any of this works"],
-    answer: "The bar at the bottom (on a phone) or the left side (on a computer) has Today, Schedule and Tools. AD accounts also see Inbox. Today is what's happening now, Schedule is the full calendar, and Tools holds everything your account can use.",
+    answer: "The tour shows you around on sample data, so nothing you click changes the real schedule. The bar at the bottom (on a phone) or the left side (on a computer) has Today, Schedule and Tools. AD accounts also see Inbox. Today is what's happening now, Schedule is the full calendar, and Tools holds everything your account can use.",
     go: { demo: true }, label: "Start the demo tour",
     demo: { n: 1, at: "#shNav", say: "This bar is how you get around: Today for what's happening now, Schedule for the full calendar, Tools for everything your account can do.", roles: ["public", "signed"], pub: { at: "#calView", say: "This is Sandoval's whole athletics schedule: every game, home and away, in one calendar." } } },
   { id: "today", title: "Today page", who: ["public", "signed"],
@@ -228,6 +228,6 @@
     asks: ["request a bus", "how do I get a bus", "book transportation", "need a bus for an away game", "order a bus", "transportation request form"],
     answer: "Bus requests aren't in the app yet; ask the AD office. Bus departure times do show on each away game once they're set." }
   ];
-  var api = { version: "2026-12-31b", entries: G };
+  var api = { version: "2026-12-31c", entries: G };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SandovalGuide = api;
 })(typeof window !== "undefined" ? window : this);
