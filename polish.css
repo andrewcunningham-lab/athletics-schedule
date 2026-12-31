@@ -133,7 +133,7 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
   .sh-nav .rg{margin-bottom:10px}
   .sh-nav .rg-h{display:flex!important;align-items:center;gap:4px;width:100%;padding:4px 9px!important;font-size:11.5px!important;font-weight:650!important;letter-spacing:.01em;color:var(--sub)!important;background:transparent!important;border-radius:6px}
   .sh-nav .rg-chev{width:11px;height:11px;stroke-width:2.6;margin-left:auto;opacity:0;transform:rotate(90deg);transition:transform 200ms var(--ease-out),opacity 150ms ease}
-  .sh-nav .rg:hover .rg-chev,.sh-nav .rg-h:focus-visible .rg-chev,.sh-nav .rg.shut .rg-chev{opacity:1}
+  @media (hover:hover) and (pointer:fine){.sh-nav .rg:hover .rg-chev,.sh-nav .rg-h:focus-visible .rg-chev,.sh-nav .rg.shut .rg-chev{opacity:1}}
   .sh-nav .rg.shut .rg-chev{transform:none}
   .sh-nav .rg.shut .rg-b{display:none}
   .sh-nav.searching .rg.shut .rg-b{display:block}
@@ -163,22 +163,30 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
 .sh-cta b{font-family:var(--ui)!important;font-weight:800!important;letter-spacing:-.02em!important;font-size:22px!important}
 
 /* ---------- motion: purposeful, short, ease-out ---------- */
-/* panel switch: a quick settle so the content change doesn't teleport (opacity only: it's tapped often) */
-.sh-panel{animation:sh-settle 180ms var(--ease-out)}
+/* panel switch: no animation. The tabs are tapped tens of times a day, and Apple's tab bars switch instantly (improve-animations: remove) */
 @keyframes sh-settle{from{opacity:0}}
 /* sheets slide in from the side they live on; the scrim fades */
-.sheet{transition:transform 320ms var(--ease-drawer),opacity 200ms ease;border-radius:var(--r-card) 0 0 var(--r-card)}
-@starting-style{ .sheet{transform:translateX(24px);opacity:0} }
-#scrim{transition:opacity 200ms ease;background:rgba(0,0,0,.32)!important}
+/* forms come in from the right and now also leave to the right (they used to vanish). Exit is a bit faster than entry. The dim behind keeps the same timing, so the two read as one move. */
+.sheet{transition:transform 420ms var(--ease-drawer),display 420ms allow-discrete;border-radius:var(--r-card) 0 0 var(--r-card)}
+.sheet[hidden]{transform:translateX(100%);transition:transform 260ms var(--ease-out),display 260ms allow-discrete}
+@starting-style{ .sheet{transform:translateX(100%)} }
+#scrim{transition:opacity 200ms ease,display 200ms allow-discrete;background:rgba(0,0,0,.32)!important}
+#scrim[hidden]{opacity:0;transition:opacity 160ms ease,display 160ms allow-discrete}
 @starting-style{ #scrim{opacity:0} }
-/* the game page arrives from the right on a laptop, from below on a phone */
-.sh-drawer-col > *{animation:sh-rise 260ms var(--ease-out) both}
-.sh-drawer-col > :nth-child(2){animation-delay:30ms}.sh-drawer-col > :nth-child(3){animation-delay:60ms}.sh-drawer-col > :nth-child(4){animation-delay:90ms}
-@keyframes sh-rise{from{opacity:0;transform:translateY(8px)}}
+/* the game page: on a laptop it's a reading pane, so a new game just appears there (opened tens of times a day; the old staggered rise also replayed on every data update).
+   On a phone it slides in from the right as one piece, the same way a swipe to the right sends it back. */
+@media (max-width:1199px){
+  .sh-drawer-col{transition:transform 380ms var(--ease-drawer),display 380ms allow-discrete}
+  @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:translateX(100%)} }
+  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(100%);transition:transform 300ms var(--ease-out),display 300ms allow-discrete}
+}
 @media (prefers-reduced-motion:reduce){
-  .sh-drawer-col > *{animation:sh-settle 160ms ease both}
-  .sheet{transition:opacity 200ms ease}
-  @starting-style{ .sheet{transform:none} }
+  .sh-drawer-col{transition:opacity 160ms ease}
+  @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:none;opacity:0} }
+  .sheet[hidden]{transform:none}
+  .sheet{transition:opacity 200ms ease,display 200ms allow-discrete}
+  @starting-style{ .sheet{transform:none;opacity:0} }
+  .sheet[hidden]{opacity:0;transition:opacity 160ms ease,display 160ms allow-discrete}
   .btn:active,.hbtn:active,.mbtn:active,.tg:active,.tl-item:active,.sh-cta:active,.ev:active,.seg button:active,.nv:active,#helpFab:active{transform:none}
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
@@ -286,3 +294,41 @@ body.sh-public .bar #authBtn{text-decoration:none!important;font:600 15px var(--
 .sh-next div:last-child{color:var(--sub)}
 .daylist h3{text-transform:none!important;letter-spacing:-.01em!important}
 @media (max-width:480px){body.sh-public .bar h1{font-size:17px!important}}
+
+/* ---------- break-ui fixes (worst-case data, Dec 31) ---------- */
+/* 1. Saturday was clipped when the game page is open on a laptop: let the month scroll sideways instead of cutting it off */
+.gridwrap{overflow-x:auto!important;overflow-y:hidden}
+/* 2. Long team or school names made a week row grow very tall: three lines in the month, the full name on the game page */
+.grid .ev .who{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;overflow-wrap:anywhere}
+.grid{min-width:0!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}
+/* 3. The weather hours and days ran off the edge with no hint there is more: fade the edge */
+.wx-hours,.wx-days{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+/* 4. Times and counts keep their width as they change */
+.tg .r1>span:last-child,.ev .t,.wx-hours b,.wx-days b,.sh-next div:last-child,.dpill{font-variant-numeric:tabular-nums}
+/* 5. A long school name or email never pushes a row's right side off screen */
+.tg>*,.dcard .ro,.tl-tx,.rr span{min-width:0;overflow-wrap:anywhere}
+.dpill,.tg .r1>span:last-child,.sh-cta .arr,.tl-ic,.tl-chev{flex-shrink:0}
+.tg .r1>span:first-child{min-width:0}.tg .r1>span:last-child{white-space:nowrap}
+
+/* ---------- fix-layout-shift (Dec 31) ---------- */
+/* the month grid takes its room before the games arrive, so the day list below doesn't jump */
+.grid:empty{min-height:330px}
+@media (min-width:901px){.grid:empty{min-height:620px}}
+/* laptop staff: the game page column is always there, like Mail's reading pane, so opening a game never moves the calendar */
+@media (min-width:1200px){
+  body.sh-staff.sh-drawer .sh-drawer-col:empty{display:grid;place-items:center;color:var(--sub);font:500 15px var(--ui)}
+  body.sh-staff.sh-drawer .sh-drawer-col:empty::before{content:"No game selected"}
+}
+
+/* ---------- mobile-native (Dec 31): feels installed, not like a web page ---------- */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,a,[role="button"],select,label{touch-action:manipulation}
+button,[role="button"]{-webkit-user-select:none;user-select:none}
+/* scrolling inside a sheet, the game page or Ask stops at its edge instead of dragging the page behind */
+.sheet,.sh-drawer-col,#helpPanel,.sh-nav,.wx-hours,.wx-days,.gridwrap{overscroll-behavior:contain}
+/* phones: no zoom when a field is tapped */
+@media (pointer:coarse){ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important} }
+/* full-height pieces follow the real visible height when the address bar moves */
+.sh-drawer-col{max-height:100dvh}
+/* gestures: let the browser keep up-and-down scrolling; sideways belongs to swipe-to-close */
+@media (pointer:coarse){ .sheet,.sh-drawer-col{touch-action:pan-y} }

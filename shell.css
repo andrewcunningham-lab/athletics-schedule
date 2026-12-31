@@ -59,7 +59,7 @@ body.sh-staff #admBoardsBtn, body.sh-staff #admSpendBtn, body.sh-staff #exportBt
 .tl-item{text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .tl-item b{display:block;font-size:14.5px}
 .tl-item small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.tl-item:hover{border-color:var(--scarlet)}
+@media (hover:hover) and (pointer:fine){.tl-item:hover{border-color:var(--scarlet)}}
 
 /* Navigation */
 .sh-nav{display:none}
@@ -80,12 +80,12 @@ body.sh-staff .sh-nav{display:flex}
     border-right:4px solid var(--scarlet);padding:18px 12px;overflow-y:auto}
   .sh-nav .nv{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-weight:700;font-size:15px;text-align:left;color:#e7e2e3}
   .sh-nav .nv i{font-style:normal;width:22px;text-align:center}
-  .sh-nav .nv:hover{background:#2a2627}
+  @media (hover:hover) and (pointer:fine){.sh-nav .nv:hover{background:#2a2627}}
   .sh-nav .nv[aria-current="page"]{background:var(--scarlet);color:#fff}
   .sh-nav .rail-tools{margin-top:14px;border-top:1px solid #3a3536;padding-top:12px}
   .sh-nav .rail-tools h4{margin:10px 12px 4px;font-size:12px;font-weight:700;color:#a8a0a2}
   .sh-nav .rail-tools button{display:block;width:100%;text-align:left;padding:6px 12px;border-radius:6px;font-size:13.5px;color:#e7e2e3}
-  .sh-nav .rail-tools button:hover{background:#2a2627}
+  @media (hover:hover) and (pointer:fine){.sh-nav .rail-tools button:hover{background:#2a2627}}
   .sh-nav .rail-logo{display:flex;align-items:center;gap:10px;padding:0 8px 14px;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
   .sh-nav .rail-logo img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
 }

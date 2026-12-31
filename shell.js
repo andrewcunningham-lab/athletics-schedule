@@ -153,8 +153,11 @@
   function sync(){
     if(drawerId)try{ drawDrawer(); }catch(_){}
     var staff=signedIn();
+    // until sign-in has answered, keep the early guess (index.html) instead of flashing the visitor layout (fix-layout-shift)
+    if(!staff&&!window.__authKnown&&document.body.classList.contains("sh-staff"))staff=true;
     document.body.classList.toggle("sh-staff",staff);
     document.body.classList.toggle("sh-public",!staff);
+    try{ if(window.__authKnown) localStorage.setItem("sbRole",staff?"staff":"public"); }catch(_){}
     var cta=$("shCta"); if(cta)cta.hidden=staff;
     var psw=$("shPubSwitch"); if(psw)psw.hidden=staff; syncPubSwitch();
     if(!staff)try{ drawNext(); }catch(_){}
@@ -301,7 +304,9 @@
     if(st.fdb&&st.canEdit&&g.ha==="H"===false||st.fdb&&st.canEdit) st.fdb.collection("confSent").doc(g.id).get().then(function(d){ drawerExtra.cf[g.id]=d.exists?d.data():null; if(drawerId===g.id)drawDrawer(); }).catch(function(){ drawerExtra.cf[g.id]="?"; });
   }
   var drawerExtra={su:{},asg:{},cf:{}};
-  function closeDrawer(){ drawerId=null; drawerGame=null; document.body.classList.remove("sh-drawer"); var el=$("shDrawer"); if(el)el.innerHTML=""; }
+  function closeDrawer(){ drawerId=null; drawerGame=null; document.body.classList.remove("sh-drawer"); var el=$("shDrawer"); if(!el)return;
+    // phone: keep the page's content while it slides away to the right, then empty it
+    if(wide()||matchMedia("(prefers-reduced-motion: reduce)").matches) el.innerHTML=""; else setTimeout(function(){ if(!drawerId) el.innerHTML=""; },400); }
   function drawDrawer(){
     var el=$("shDrawer"), g=drawerGame; if(!el||!g)return;
     var h=H(), st=S(), FAC=h.FAC, ev=h.isEvents(g.team), home=g.ha!=="A";

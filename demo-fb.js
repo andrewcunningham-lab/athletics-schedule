@@ -6,6 +6,8 @@
 (function () {
   "use strict";
   var P = new URLSearchParams(location.search); if (P.get("demo") !== "1") return;
+  // reserve the sandbox bar's room before the page draws, so nothing jumps when the bar arrives (fix-layout-shift)
+  (function () { var pre = document.createElement("style"); pre.textContent = "body{padding-top:56px!important}"; document.head.appendChild(pre); })();
   var AS = /^(coach|ad)$/.test(P.get("as") || "") ? P.get("as") : "public";
   // keep the demo's settings (view, panel, tour) apart from the real ones on this device
   try { var gi = Storage.prototype.getItem, si = Storage.prototype.setItem, ri = Storage.prototype.removeItem;
@@ -41,6 +43,35 @@
   DB.meta.teams = { list: TEAMS.map(function (t) { return t[0]; }) };
   DB.refs.r1 = { name: "Sample Official A" }; DB.refs.r2 = { name: "Sample Official B" };
   OPP.forEach(function (o, i) { DB.schools["s" + i] = { name: o, email: "", aliases: [] }; });
+
+  // ---------- dev only: worst-case data (break-ui). ?data=worst|empty|one|many swaps the sample above. Never on the live site. ----------
+  var DEVHOST = /(^|\.)sandoval-schedule-dev\.|^localhost$|^127\.0\.0\.1$|^app\.test$/.test(location.hostname);
+  var DATA = DEVHOST ? (P.get("data") || "demo") : "demo";
+  if (DATA === "empty") { DB.games = {}; DB.practices = {}; DB.events = {}; DB.refAssign = {}; DB.signups = {}; }
+  if (DATA === "one") { var g1 = Object.keys(DB.games).filter(function (k) { return DB.games[k].date >= iso(T); }).sort(function (a, b) { return DB.games[a].date < DB.games[b].date ? -1 : 1; })[0];
+    Object.keys(DB.games).forEach(function (k) { if (k !== g1) delete DB.games[k]; }); var p1 = Object.keys(DB.practices)[0];
+    Object.keys(DB.practices).forEach(function (k) { if (k !== p1) delete DB.practices[k]; }); Object.keys(DB.events).slice(1).forEach(function (k) { delete DB.events[k]; }); }
+  if (DATA === "worst") {
+    // Real shapes: co-op team names, long Catholic/Christian school names, a one-word opponent, TBA times, a busy day, a cancelled game, a date that may change.
+    var LONG = ["HS Girls Basketball Co-op (Sandoval / Patoka / Odin)", "JH Girls Volleyball (7th & 8th Combined)", "HS Boys Basketball", "JH Boys Basketball"];
+    DB.meta.teams = { list: LONG.concat(["HS Cross Country", "HS Scholastic Bowl", "JH Cheerleading", "HS Bass Fishing", "JH Track & Field", "HS Baseball", "HS Softball", "JH Baseball"]) };
+    var gk = Object.keys(DB.games);
+    gk.forEach(function (k, i) { var g = DB.games[k]; g.team = LONG[i % 4];
+      g.opp = ["Mount Vernon Christian Academy", "Saint Elizabeth Ann Seton Catholic School", "Odin", "Salem Community High School", "Centralia Christ Our Rock Lutheran", "Woodlawn"][i % 6]; });
+    var td = iso(T), busyDay = [["HS Girls Basketball Co-op (Sandoval / Patoka / Odin)", "TBA"], ["JH Girls Volleyball (7th & 8th Combined)", "4:15 PM"], ["HS Boys Basketball", "7:45 PM"], ["JH Boys Basketball", "5:00 PM"], ["HS Scholastic Bowl", "3:30 PM"]];
+    busyDay.forEach(function (b, i) { var k = id("g"); DB.games[k] = { date: td, time: b[1], team: b[0], ha: i % 2 ? "A" : "H", opp: i === 4 ? "Mount Vernon Christian Academy" : "Saint Elizabeth Ann Seton Catholic School", facility: i % 2 ? "" : (i === 4 ? "GS gym" : "HS gym"), depart: i % 2 ? "2:10 PM" : "", tent: i === 3, cancelled: i === 2 };
+      if (i === 0) { DB.refAssign[k] = { date: td, slots: [{ name: "Christopher Montgomery-Vanderbilt III", confirmed: true }, { name: "Jo", confirmed: false }] }; DB.signups[k] = { book: { name: "Aleksandra Wiśniewska-Kowalczyk" }, clock: null }; } });
+    DB.events[id("e")] = { title: "Sandoval CUSD #501 Board of Education Special Meeting and Public Budget Hearing", date: td, facility: "HS gym", allDay: true, start: "", end: "" };
+    var pk = Object.keys(DB.practices)[2]; if (pk) { DB.practices[pk].team = LONG[0]; DB.practices[pk].notes = "Bring both home and away jerseys. Film session in the library first if the gym floor is still being waxed."; }
+    DB.coaches["bartholomew.fitzgerald.assistantcoach@sandoval501.org"] = { name: "Bartholomew Fitzgerald", teams: LONG.slice(0, 2) };
+  }
+  if (DATA === "many") { // a full year for every team: the realistic upper bound for a 1A school, about 600 games
+    var MT = ["HS Boys Basketball", "HS Girls Basketball", "JH Boys Basketball", "JH Girls Basketball", "HS Volleyball", "JH Volleyball", "HS Baseball", "HS Softball", "JH Baseball", "JH Softball", "HS Cross Country", "HS Scholastic Bowl"];
+    for (var q = -150; q < 215; q++) { var dq = day(q); if (dq.getDay() === 0) continue; for (var m = 0; m < 2; m++) { var tq = MT[(q * 7 + m * 5 + 120) % MT.length];
+      DB.games[id("g")] = { date: iso(dq), time: m ? "6:30 PM" : "4:30 PM", team: tq, ha: (q + m) % 2 ? "A" : "H", opp: OPP[(q + m + 160) % OPP.length], facility: (q + m) % 2 ? "" : "HS gym", depart: (q + m) % 2 ? "3:00 PM" : "", tent: false, cancelled: false }; } }
+    DB.meta.teams = { list: MT };
+  }
+  window.__DEMO_DATA = DATA;
 
   // ---------- a Firebase stand-in that keeps everything in this page ----------
   var subs = [];
@@ -95,6 +126,16 @@
     sel.onchange = function () { var q = new URLSearchParams(location.search); q.set("as", sel.value); q.set("tour", "1"); location.search = q.toString(); };
     document.getElementById("demoTour").onclick = function () { if (window.SandovalHelp) SandovalHelp.tour(); };
     document.getElementById("demoLeave").onclick = function () { if (window.parent !== window) window.parent.postMessage({ sandovalDemo: "close" }, location.origin); else location.href = location.pathname; };
+    if (DEVHOST) dataSwitch();
+  }
+  // dev only: Demo data / Worst case / Empty / One / 600 games. Plain chrome, not part of the design under test.
+  function dataSwitch() {
+    var w = document.createElement("div"); w.id = "devData"; w.setAttribute("role", "group"); w.setAttribute("aria-label", "Test data (dev only)");
+    [["demo", "Demo data"], ["worst", "Worst case"], ["empty", "Empty"], ["one", "One"], ["many", "600 games"]].forEach(function (o) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; b.setAttribute("aria-pressed", String(DATA === o[0]));
+      b.onclick = function () { var q = new URLSearchParams(location.search); if (o[0] === "demo") q.delete("data"); else q.set("data", o[0]); location.search = q.toString(); }; w.appendChild(b); });
+    var st = document.createElement("style"); st.textContent = "#devData{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:95;display:flex;padding:2px;border-radius:10px;background:#e5e5ea;font:600 12.5px -apple-system,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}#devData button{border:0;background:transparent;color:#000;padding:6px 10px;border-radius:8px;font:inherit;white-space:nowrap}#devData button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}@media (max-width:900px){#devData{bottom:calc(96px + env(safe-area-inset-bottom))}#devData button{padding:6px 7px}}";
+    document.head.appendChild(st); document.body.appendChild(w);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bar); else bar();
 })();
