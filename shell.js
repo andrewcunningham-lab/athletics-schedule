@@ -206,7 +206,7 @@
       list=Object.keys(days).sort().map(function(dt){ return '<h3 class="deck-day">'+(dt===t0?"Today":dt===t1?"Tomorrow":escH(h.fmtDate(dt)))+'</h3>'+days[dt].map(gameCard).join(""); }).join("")||'<p class="sh-muted">No games in the next two weeks.</p>';
     } else list=(gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
-    el.innerHTML='<h2 class="sh-h">Today • '+escH(title)+'</h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
+    el.innerHTML='<h2 class="sh-h">Today<small>'+escH(title)+'</small></h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
     if(wide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
     loadTodayGames(drawToday);
     if(!wx)loadWx(drawToday);

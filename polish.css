@@ -1,0 +1,133 @@
+/* Sharper pass (Andrew, Dec 31, 2026: "the entire Apple reimagine" — look, motion, words, smarter).
+   Loaded last, so it restyles the existing screens without touching how they work. Built from Emil Kowalski's
+   apple-design and emil-design-eng skills: system type with size-specific tracking, translucent chrome over content,
+   one card language, press feedback on everything pressable, and short ease-out motion that respects reduced motion.
+   Home vs away stays the H / A letter (never color alone); venues stay the slate tag with the name. */
+:root{
+  --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable Text","Segoe UI",system-ui,"Source Sans 3",sans-serif;
+  --ground:#f5f5f7; --card:#ffffff; --hair:rgba(0,0,0,.08); --sub:#5f5a5b;
+  --r-card:20px; --r-inner:14px; --r-pill:999px;
+  --lift:0 1px 2px rgba(18,17,18,.05),0 8px 24px rgba(18,17,18,.07);
+  --lift-hi:0 2px 6px rgba(18,17,18,.07),0 18px 40px rgba(18,17,18,.12);
+  --ease-out:cubic-bezier(0.23,1,0.32,1); --ease-in-out:cubic-bezier(0.77,0,0.175,1); --ease-drawer:cubic-bezier(0.32,0.72,0,1);
+  --glass:rgba(255,255,255,.72); --glass-dark:rgba(14,13,14,.78);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#000;--card:#1c1c1e;--hair:rgba(255,255,255,.1);--sub:#a7a1a2;--glass:rgba(28,28,30,.72);
+  --lift:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--lift-hi:0 2px 6px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--ground:#000;--card:#1c1c1e;--hair:rgba(255,255,255,.1);--sub:#a7a1a2;--glass:rgba(28,28,30,.72);
+  --lift:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--lift-hi:0 2px 6px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.5)}
+
+/* ---------- type ---------- */
+body{background:var(--ground);font-family:var(--ui);font-size:15px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.sh-h{font-family:var(--ui);font-weight:800;font-size:34px;line-height:1.08;letter-spacing:-.025em;margin:6px 0 16px}
+.sh-h small{display:block;font-size:15px;font-weight:600;letter-spacing:-.005em;color:var(--sub);margin-top:4px}
+.sh-card h3,.tl-group h3,.deck-day{font-family:var(--ui);font-weight:700;font-size:17px;letter-spacing:-.015em}
+.tl-group h3{font-size:13px;font-weight:700;letter-spacing:.01em;color:var(--sub);text-transform:none;margin:0 4px 8px}
+.mhead h2{font-family:var(--ui)!important;font-weight:800!important;letter-spacing:-.02em;text-transform:none!important}
+.sh-muted,.small.muted{color:var(--sub)}
+.tabular,.wx-big,.wx-wbgt b,.tg .r1 span:last-child{font-variant-numeric:tabular-nums}
+
+/* ---------- header: a slim translucent bar instead of a heavy block ---------- */
+.bar{background:#0b0a0b;border-bottom:0;box-shadow:0 2px 0 var(--scarlet);padding-top:10px;padding-bottom:10px}
+.bar h1{font-size:clamp(18px,2.2vw,22px)!important;letter-spacing:.03em}
+.brand img{width:44px!important}
+.bar .who{color:#d6d0d1}
+body.sh-staff .bar{position:static}
+
+/* ---------- cards, one language ---------- */
+.sh-card,.dcard,.gridwrap,.daylist,.tl-item,.empty{background:var(--card)!important;border:0!important;border-radius:var(--r-card)!important;box-shadow:var(--lift)}
+.sh-card{padding:18px 20px;margin-bottom:16px}
+.dhead{border-radius:var(--r-card);box-shadow:var(--lift)}
+.drow,.wcell{border-radius:var(--r-inner)!important;border-color:transparent}
+/* weather: the number leads, the hours read like a strip, not a row of boxes */
+.wx-big{font-family:var(--ui)!important;font-weight:300!important;font-size:64px!important;letter-spacing:-.04em}
+.wx-wbgt{border:0!important;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:var(--r-inner);padding:10px 14px}
+.wx-wbgt b{font-family:var(--ui)!important;font-weight:700!important;font-size:28px!important;letter-spacing:-.03em}
+.wx-wbgt span{font-weight:600;color:var(--sub)}
+.wx-hours,.wx-days{gap:0;border-radius:var(--r-inner);background:color-mix(in srgb,var(--ink) 4%,transparent);padding:4px;scrollbar-width:none}
+.wx-hours::-webkit-scrollbar,.wx-days::-webkit-scrollbar{display:none}
+.wx-hours div,.wx-days div{border:0!important;border-radius:10px;min-width:72px;padding:8px 6px;font-size:12.5px;color:var(--sub)}
+.wx-hours b,.wx-days b{color:var(--ink);font-size:16px;letter-spacing:-.01em;margin:2px 0}
+/* games: rows inside the card, separated by hairlines; H / A letter does the telling */
+.tg{border:0!important;border-left:0!important;border-radius:var(--r-inner)!important;background:color-mix(in srgb,var(--ink) 3.5%,var(--card))!important;padding:12px 14px;margin:0 0 8px;box-shadow:inset 3px 0 0 var(--c,transparent)}
+.tg .r1{font-weight:700;letter-spacing:-.01em}
+.tg .r2{color:var(--sub)}
+.tg.sel{outline:0;box-shadow:inset 3px 0 0 var(--c,transparent),0 0 0 2px var(--scarlet)}
+.pill{border-radius:var(--r-pill);font-weight:700}
+
+/* ---------- buttons: pills, press feedback ---------- */
+.btn,.hbtn,.mbtn{border-radius:var(--r-pill)!important;min-height:40px;padding:0 16px;font-weight:650;letter-spacing:-.005em;border-color:var(--hair)}
+.btn{background:var(--card)}
+.btn.primary{box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px color-mix(in srgb,var(--scarlet) 32%,transparent)}
+.seg{border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;border-radius:12px!important;padding:3px}
+.seg button{border-radius:9px!important;font-weight:650;color:var(--ink)!important;padding:7px 14px}
+.seg button[aria-pressed="true"]{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+select,input[type=text],input[type=date],input[type=time],input[type=search],textarea{border-radius:12px!important;border-color:var(--hair)!important;min-height:40px}
+.btn,.hbtn,.mbtn,.tg,.tl-item,.sh-cta,.ev,.seg button,.nv,#helpFab,.day,.tl-group button{transition:transform 160ms var(--ease-out),background-color 160ms ease,box-shadow 160ms ease}
+.btn:active,.hbtn:active,.mbtn:active,.tg:active,.tl-item:active,.sh-cta:active,.ev:active,.seg button:active,.nv:active,#helpFab:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){
+  .tl-item:hover,.tg:hover{box-shadow:var(--lift-hi)}
+  .btn:hover{background:color-mix(in srgb,var(--ink) 5%,var(--card))}
+  .btn.primary:hover{background:color-mix(in srgb,#000 8%,var(--scarlet))}
+}
+
+/* ---------- tools: grouped list, like Settings ---------- */
+.tl-grid{gap:10px}
+.tl-item{padding:14px 16px}
+.tl-item b{font-size:15.5px;letter-spacing:-.01em}
+.tl-item small{color:var(--sub);font-size:13px}
+
+/* ---------- calendar ---------- */
+.gridwrap{padding:10px}
+.dow{background:transparent!important;color:var(--sub)!important;font-family:var(--ui)!important;font-weight:700!important;font-size:12px!important;letter-spacing:.02em}
+.day{border-radius:12px;border-color:var(--hair)!important}
+.day .n{font-family:var(--ui)!important;font-weight:650!important}
+th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important;font-size:13px!important}
+.sheet h3{font-family:var(--ui)!important;text-transform:none!important;letter-spacing:-.02em!important;font-weight:800!important;font-size:24px!important;border-left:0!important;padding-left:0!important}
+
+/* ---------- navigation: glass on the phone, a calm rail on the laptop ---------- */
+@media (max-width:900px){
+  .sh-nav{background:var(--glass)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:0!important;box-shadow:inset 0 1px 0 var(--hair)}
+  .sh-nav .nv{font-weight:650!important;letter-spacing:-.005em}
+}
+@media (min-width:901px){
+  .sh-nav{border-right:0!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
+  .sh-nav .nv{border-radius:10px!important;font-weight:650!important;letter-spacing:-.01em}
+  .sh-nav .rail-tools h4{letter-spacing:.01em;font-weight:700}
+  .sh-nav .rail-tools button{color:#cfc9ca!important;border-radius:8px!important}
+  .sh-nav .rail-logo{font-family:var(--display)}
+  .sh-drawer-col{background:var(--ground)!important;border-left:0!important;box-shadow:inset 1px 0 0 var(--hair)}
+}
+
+/* ---------- public: the one big action ---------- */
+.sh-cta{border-radius:var(--r-card)!important;box-shadow:0 10px 30px color-mix(in srgb,var(--scarlet) 30%,transparent)}
+.sh-cta b{font-family:var(--ui)!important;font-weight:800!important;letter-spacing:-.02em!important;font-size:22px!important}
+
+/* ---------- motion: purposeful, short, ease-out ---------- */
+/* panel switch: a quick settle so the content change doesn't teleport (opacity only: it's tapped often) */
+.sh-panel{animation:sh-settle 180ms var(--ease-out)}
+@keyframes sh-settle{from{opacity:0}}
+/* sheets slide in from the side they live on; the scrim fades */
+.sheet{transition:transform 320ms var(--ease-drawer),opacity 200ms ease;border-radius:var(--r-card) 0 0 var(--r-card)}
+@starting-style{ .sheet{transform:translateX(24px);opacity:0} }
+#scrim{transition:opacity 200ms ease;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+@starting-style{ #scrim{opacity:0} }
+/* the game page arrives from the right on a laptop, from below on a phone */
+.sh-drawer-col > *{animation:sh-rise 260ms var(--ease-out) both}
+.sh-drawer-col > :nth-child(2){animation-delay:30ms}.sh-drawer-col > :nth-child(3){animation-delay:60ms}.sh-drawer-col > :nth-child(4){animation-delay:90ms}
+@keyframes sh-rise{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){
+  .sh-drawer-col > *{animation:sh-settle 160ms ease both}
+  .sheet{transition:opacity 200ms ease}
+  @starting-style{ .sheet{transform:none} }
+  .btn:active,.hbtn:active,.mbtn:active,.tg:active,.tl-item:active,.sh-cta:active,.ev:active,.seg button:active,.nv:active,#helpFab:active{transform:none}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .sh-nav{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@media (prefers-reduced-transparency:reduce) and (max-width:900px),(prefers-contrast:more) and (max-width:900px){ .sh-nav{background:var(--card)!important} }
+@media print{ .bar{position:static;background:#121112;backdrop-filter:none} .sh-card,.tg{box-shadow:none} }
+
+/* the demo's floating bar sits above the rail and the game page */
+body.sb-demo .sh-nav,body.sb-demo .sh-drawer-col{top:60px!important}
+@media (max-width:900px){ body.sb-demo .sh-nav{top:auto!important} body.sb-demo .sh-drawer-col{top:60px!important} }

@@ -86,11 +86,11 @@
   // ---------- the sandbox's own bar: who you are, and the way out ----------
   function bar() {
     var b = document.createElement("div"); b.id = "demoBar";
-    b.innerHTML = '<b>DEMO</b><span>Sample data. Nothing here is real, and nothing you do is saved.</span><span class="sp"></span>' +
-      '<label>Viewing as <select id="demoAs"><option value="public">Visitor</option><option value="coach">Coach</option><option value="ad">AD office</option></select></label>' +
-      '<button type="button" id="demoTour">Tour</button><button type="button" id="demoLeave">Leave the demo</button>';
-    var st = document.createElement("style"); st.textContent = "#demoBar{position:fixed;left:0;right:0;top:0;z-index:90;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#ffd84d;color:#000;font:700 13px system-ui}#demoBar b{font:900 14px system-ui;background:#000;color:#ffd84d;padding:3px 8px;border-radius:6px}#demoBar .sp{flex:1}#demoBar select,#demoBar button{font:800 13px system-ui;min-height:34px;border-radius:8px;border:1.5px solid #000;background:#fff;color:#000;padding:0 8px}body{padding-top:46px}";
-    document.head.appendChild(st); document.body.appendChild(b);
+    b.innerHTML = '<b>DEMO</b><span class="dl">Sample data. Nothing here is real, and nothing you do is saved.</span><span class="ds">Sample</span><span class="sp"></span>' +
+      '<label><span class="dl">Viewing as </span><select id="demoAs" aria-label="Viewing as"><option value="public">Visitor</option><option value="coach">Coach</option><option value="ad">AD office</option></select></label>' +
+      '<button type="button" id="demoTour">Tour</button><button type="button" id="demoLeave">Leave<span class="dl"> the demo</span></button>';
+    var st = document.createElement("style"); st.textContent = "#demoBar{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:90;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 8px;border-radius:999px;background:rgba(255,216,77,.9);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);color:#000;font:650 13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.18)}#demoBar b{font:800 12px system-ui;letter-spacing:.04em;background:#000;color:#ffd84d;padding:4px 9px;border-radius:999px}#demoBar .sp{flex:1}#demoBar span,#demoBar label{white-space:nowrap}#demoBar .ds{display:none}#demoBar select,#demoBar button{font:700 13px system-ui;min-height:32px;border-radius:999px;border:0;background:rgba(255,255,255,.85);color:#000;padding:0 12px}#demoBar select{padding-right:8px}@media (max-width:640px){#demoBar .dl{display:none}#demoBar .ds{display:inline}}body{padding-top:56px}";
+    document.head.appendChild(st); document.body.appendChild(b); document.body.classList.add("sb-demo");
     var sel = document.getElementById("demoAs"); sel.value = AS;
     sel.onchange = function () { var q = new URLSearchParams(location.search); q.set("as", sel.value); q.set("tour", "1"); location.search = q.toString(); };
     document.getElementById("demoTour").onclick = function () { if (window.SandovalHelp) SandovalHelp.tour(); };
