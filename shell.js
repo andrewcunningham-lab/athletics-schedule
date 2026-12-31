@@ -11,7 +11,7 @@
 
   // ---------- tools: grouped, each one clicks the button it always had ----------
   var GROUPS=[
-    ["Game Ops",["cxBtn","refBtn","txBtn","cfBtn","psBtn","wrBtn","waBtn","weBtn","bdBtn","admBoardsBtn"]],
+    ["Game Ops",["cxBtn","hpBtn","refBtn","txBtn","cfBtn","psBtn","wrBtn","waBtn","weBtn","bdBtn","admBoardsBtn"]],
     ["Money & Records",["spBtn","admSpendBtn","chBtn","exportBtn","backupBtn"]],
     ["Coach & Safety",["hbBtn","fmBtn","fmCoachBtn","attUpBtn","attBtn","eqBtn","eqCoachBtn","coachBtn"]],
     ["Season setup",["fileBtn","mirrorBtn","renameBtn","dupBtn","importBtn"]]

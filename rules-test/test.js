@@ -152,5 +152,24 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("a closed night can't be reopened or changed", assertFails(updateDoc(doc(A, "cxNights", "n1"), { status: "open" })));
     await t("no sales on a closed night", assertFails(setDoc(doc(C, "cxMoves", "m8"), mv({ type: "sale", qty: -1, amount: 250 }))));
     await t("stranger can't log a movement", assertFails(setDoc(doc(X, "cxMoves", "m9"), mv({ type: "restock", qty: 1, by: OTHER })))); }
+  // --- Hall pass pilot (Dec 30): coaches + ADs; rosters/sessions never deleted; in/out log append-only
+  { const C = as(COACH), A = as(AD), X = as(OTHER);
+    const roster = by => ({ name: "Practice roster 1", practice: true, students: [{ code: "1101", name: "Test Student 01", grade: "" }], owner: by, updatedBy: by, updatedAt: serverTimestamp() });
+    await t("coach makes a practice roster", assertSucceeds(setDoc(doc(C, "hpRosters", "r1"), roster(COACH))));
+    await t("roster can't be saved in someone else's name", assertFails(setDoc(doc(C, "hpRosters", "r2"), roster(AD))));
+    await t("nobody deletes a roster", assertFails(deleteDoc(doc(A, "hpRosters", "r1"))));
+    await t("stranger can't read rosters", assertFails(getDoc(doc(X, "hpRosters", "r1"))));
+    await t("signed-out visitor can't read rosters", assertFails(getDoc(doc(anonFs(), "hpRosters", "r1"))));
+    const sess = by => ({ name: "3rd period", kind: "class", rosterId: "r1", policy: { maxOut: 2 }, owner: by, updatedBy: by, createdAtMs: 1, updatedAt: serverTimestamp(), archived: false });
+    await t("coach makes a session", assertSucceeds(setDoc(doc(C, "hpSessions", "s1"), sess(COACH))));
+    await t("session kind must be class, game or bus", assertFails(setDoc(doc(C, "hpSessions", "s2"), Object.assign(sess(COACH), { kind: "party" }))));
+    const ev = o => Object.assign({ sessionId: "s1", rosterId: "r1", by: COACH, device: "d", atMs: 1, at: serverTimestamp(), code: "1101", name: "Test Student 01" }, o);
+    await t("door logs a student out", assertSucceeds(setDoc(doc(C, "hpEvents", "e1"), ev({ type: "out", dest: "Bathroom" }))));
+    await t("door logs the student back", assertSucceeds(setDoc(doc(C, "hpEvents", "e2"), ev({ type: "in" }))));
+    await t("a pass event can't be edited", assertFails(updateDoc(doc(C, "hpEvents", "e1"), { dest: "Office" })));
+    await t("even the AD can't delete a pass event", assertFails(deleteDoc(doc(A, "hpEvents", "e1"))));
+    await t("pass event in someone else's name is refused", assertFails(setDoc(doc(C, "hpEvents", "e3"), ev({ type: "out", by: AD }))));
+    await t("pass event for a session that doesn't exist is refused", assertFails(setDoc(doc(C, "hpEvents", "e4"), ev({ type: "out", sessionId: "nope" }))));
+    await t("stranger can't log a pass", assertFails(setDoc(doc(X, "hpEvents", "e5"), ev({ type: "out", by: OTHER })))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

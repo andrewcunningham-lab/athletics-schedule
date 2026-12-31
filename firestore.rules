@@ -219,5 +219,24 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/cxNights/$(request.resource.data.nightId))
         && get(/databases/$(database)/documents/cxNights/$(request.resource.data.nightId)).data.status == 'open';
       allow update, delete: if false; }
+    // Hall pass pilot (Andrew, Dec 30): ADs and coaches during the pilot (cxStaff). Rosters and sessions are edited, never
+    // deleted (hidden instead). The in/out log is append-only, like the concessions log. Practice rosters only for now.
+    match /hpRosters/{id} {
+      allow read: if cxStaff();
+      allow create, update: if cxStaff() && request.resource.data.updatedBy == cxMe() && request.resource.data.students is list && request.resource.data.students.size() <= 400
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+      allow delete: if false; }
+    match /hpSessions/{id} {
+      allow read: if cxStaff();
+      allow create, update: if cxStaff() && request.resource.data.updatedBy == cxMe() && request.resource.data.kind in ['class','game','bus']
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+      allow delete: if false; }
+    match /hpEvents/{id} {
+      allow read: if cxStaff();
+      allow create: if cxStaff() && request.resource.data.by == cxMe() && request.resource.data.type in ['out','in']
+        && request.resource.data.code is string && request.resource.data.code.size() > 0 && request.resource.data.code.size() <= 12
+        && request.resource.data.atMs is int
+        && exists(/databases/$(database)/documents/hpSessions/$(request.resource.data.sessionId));
+      allow update, delete: if false; }
   }
 }
