@@ -205,5 +205,29 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("session can't be moved to another athlete", assertFails(updateDoc(doc(A, "cvSessions", "s1"), { athleteId: "p9", updatedBy: AD })));
     await t("nobody deletes a session", assertFails(deleteDoc(doc(A, "cvSessions", "s1"))));
     await t("stranger can't read sessions", assertFails(getDoc(doc(X, "cvSessions", "s1")))); }
+  // --- Assistant (Dec 31): misses list + action log; uploads go through the normal practice rules
+  { const C = as(COACH), A = as(AD), X = as(OTHER);
+    const mi = (by, o) => Object.assign({ q: "where do i put practices", kind: "unanswered", best: null, picked: null, role: "coach", by, atMs: 1, at: serverTimestamp(), smart: true, gv: "x" }, o);
+    await t("coach's unanswered question is logged", assertSucceeds(setDoc(doc(C, "helpMisses", "m1"), mi(COACH))));
+    await t("anyone signed in can log their own", assertSucceeds(setDoc(doc(X, "helpMisses", "m2"), mi(OTHER, { kind: "complaint" }))));
+    await t("can't log in someone else's name", assertFails(setDoc(doc(C, "helpMisses", "m3"), mi(AD))));
+    await t("signed-out visitors can't log", assertFails(setDoc(doc(anonFs(), "helpMisses", "m4"), mi(""))));
+    await t("question capped at 300 characters", assertFails(setDoc(doc(C, "helpMisses", "m5"), mi(COACH, { q: "x".repeat(301) }))));
+    await t("unknown kind refused", assertFails(setDoc(doc(C, "helpMisses", "m6"), mi(COACH, { kind: "other" }))));
+    await t("AD reads the misses list", assertSucceeds(getDoc(doc(A, "helpMisses", "m1"))));
+    await t("coach can't read the misses list", assertFails(getDoc(doc(C, "helpMisses", "m1"))));
+    await t("nobody edits a miss", assertFails(updateDoc(doc(A, "helpMisses", "m1"), { q: "changed" })));
+    await t("nobody deletes a miss", assertFails(deleteDoc(doc(A, "helpMisses", "m1"))));
+    const al = (by, o) => Object.assign({ by, action: "import-practices", batch: "b1", count: 2, what: "Added 2 practices", atMs: 1, at: serverTimestamp() }, o);
+    await t("coach's upload is logged", assertSucceeds(setDoc(doc(C, "agentLog", "a1"), al(COACH))));
+    await t("action log can't be written in someone else's name", assertFails(setDoc(doc(C, "agentLog", "a2"), al(AD))));
+    await t("unknown action refused", assertFails(setDoc(doc(C, "agentLog", "a3"), al(COACH, { action: "send-email" }))));
+    await t("AD reads the action log", assertSucceeds(getDoc(doc(A, "agentLog", "a1"))));
+    await t("coach can't read the action log", assertFails(getDoc(doc(C, "agentLog", "a1"))));
+    await t("nobody erases the action log", assertFails(deleteDoc(doc(A, "agentLog", "a1"))));
+    const pr = (team, o) => Object.assign({ date: "2027-01-05", team, start: "15:30", end: "17:30", facility: "HS gym", other: "", notes: "", cancelled: false, series: "", importBatch: "b1", createdBy: COACH, createdAt: 1 }, o);
+    await t("coach's upload adds a practice for their own team", assertSucceeds(setDoc(doc(C, "practices", "up1"), pr("JH Girls Basketball"))));
+    await t("upload can't add another team's practice", assertFails(setDoc(doc(C, "practices", "up2"), pr("Varsity Boys Basketball"))));
+    await t("coach can undo their own upload (delete)", assertSucceeds(deleteDoc(doc(C, "practices", "up1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

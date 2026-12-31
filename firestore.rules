@@ -264,5 +264,16 @@ service cloud.firestore {
       allow create: if cxStaff() && request.resource.data.owner == cxMe() && request.resource.data.updatedBy == cxMe() && request.resource.data.shots is list && request.resource.data.shots.size() <= 200 && exists(/databases/$(database)/documents/cvAthletes/$(request.resource.data.athleteId));
       allow update: if cxStaff() && request.resource.data.updatedBy == cxMe() && request.resource.data.owner == resource.data.owner && request.resource.data.athleteId == resource.data.athleteId && request.resource.data.shots is list && request.resource.data.shots.size() <= 200;
       allow delete: if false; }
+    // Assistant (Dec 31): questions it couldn't answer (and complaints, "didn't help", "none of these", what was picked) for the ADs to
+    // improve the guide; and an append-only log of what the assistant did. Anyone signed in adds their own; only the ADs read; nobody edits or deletes.
+    match /helpMisses/{id} {
+      allow read: if isAD();
+      allow create: if request.auth != null && request.resource.data.by == cxMe() && request.resource.data.q is string && request.resource.data.q.size() <= 300
+        && request.resource.data.kind in ['unanswered', 'complaint', 'none-of-these', 'not-helpful', 'picked'];
+      allow update, delete: if false; }
+    match /agentLog/{id} {
+      allow read: if isAD();
+      allow create: if request.auth != null && request.resource.data.by == cxMe() && request.resource.data.action in ['import-practices', 'undo-import'];
+      allow update, delete: if false; }
   }
 }

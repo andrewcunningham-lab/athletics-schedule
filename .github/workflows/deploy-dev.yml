@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the assistant's guide (every entry has 5+ ways of asking and points at a real button)
+        run: node guide-check.js
       - name: Run rules tests in the emulator
         working-directory: rules-test
         run: |

@@ -2633,7 +2633,10 @@ $("undoBtn").onclick=async()=>{
   b.disabled=false; renderUndo();
 };
 // Bridge for the new layout (shell.js, Andrew Dec 19): read-only view of who's signed in plus the helpers it reuses.
-window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb}),
+window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb,canEvents}),
+  // for the assistant (help.js): the same checks and write paths the practice form and the AD importer use (Andrew, Dec 31)
+  agent:{ teams:()=>canEdit?[...new Set(teamList.concat(games.map(g=>g.team),practices.map(p=>p.team),pracTeams))].filter(t=>t&&!isEvents(t)).sort():coachTeams.slice().sort(),
+    canPractice:()=>canPractice(), findConflicts:e=>findConflicts(e), pracOverlaps:(e,x)=>pracOverlaps(e,x,null,""), pracCol:()=>pracCol(), logOnly:(c,i,a,b,d)=>logOnly(c,i,a,b,d), addTeams:l=>addTeams(l), fmt12:t=>fmt12(t), fmtDate:d=>fmtDate(d), todayIso:()=>todayIso, auth:()=>fauth },
   openSheet:g=>openSheet(g), closeSheet:()=>closeSheet(), render:()=>render(),
   h:{todayIso,iso,sortGames,isEvents,FAC,vs,mins,isAllDay,MN,needsRefs,refLabel,posFor,hasWork,POSL,slotsFor,canGameFor,fmtDate} };
 })();
@@ -2660,5 +2663,9 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="shell.js?v=20261230c"></script>
+<script src="guide.js?v=20261231a"></script>
+<script src="help-core.js?v=20261231a"></script>
+<script src="import-core.js?v=20261231a"></script>
+<script src="help.js?v=20261231a"></script>
 </body>
 </html>
