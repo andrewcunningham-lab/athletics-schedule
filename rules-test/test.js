@@ -41,7 +41,8 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   { const db = as(COACH); await t("coach still adds a practice with no log", assertSucceeds(setDoc(doc(db, "practices", "p1"), { team: "JH Girls Basketball", date: "2026-12-22", start: "15:30", end: "17:00" }))); await t("coach still deletes own practice", assertSucceeds(deleteDoc(doc(db, "practices", "p1")))); }
   { const db = as(OTHER); await t("stranger can't add a game", assertFails(setDoc(doc(db, "games", "g9"), { team: "JH Girls Basketball", ha: "H" }))); }
   // --- team and opponent names: 80 characters at most (Andrew, Dec 31)
-  { const db = as(AD); const n80 = "Saint Elizabeth Ann Seton Catholic School and Mount Vernon Christian Academy Co".slice(0, 80), n81 = n80 + "x";
+  { const db = as(AD); const n80 = "Saint Elizabeth Ann Seton Catholic School and Mount Vernon Christian Academy Co-op".padEnd(80, ".").slice(0, 80), n81 = n80 + "x";
+    if (n80.length !== 80 || n81.length !== 81) throw new Error("test names are the wrong length");
     await t("an 80-character opponent is fine", assertSucceeds(setDoc(doc(db, "games", "len1"), { date: "2027-01-08", team: "HS Boys Basketball", ha: "A", opp: n80 })));
     await t("an 81-character opponent is refused", assertFails(setDoc(doc(db, "games", "len2"), { date: "2027-01-08", team: "HS Boys Basketball", ha: "A", opp: n81 })));
     await t("an 81-character team name is refused", assertFails(setDoc(doc(db, "games", "len3"), { date: "2027-01-08", team: n81, ha: "H", opp: "Odin" })));
