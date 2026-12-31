@@ -71,32 +71,91 @@ select,input[type=text],input[type=date],input[type=time],input[type=search],tex
   .btn.primary:hover{background:color-mix(in srgb,#000 8%,var(--scarlet))}
 }
 
-/* ---------- tools: grouped list, like Settings ---------- */
-.tl-grid{gap:10px}
-.tl-item{padding:14px 16px}
-.tl-item b{font-size:15.5px;letter-spacing:-.01em}
-.tl-item small{color:var(--sub);font-size:13px}
+/* ---------- Tools page: Settings-style inset groups, icon tile + name + detail + chevron ---------- */
+.tl-group{margin:0 0 24px}
+.tl-group h3{font-size:13px!important;font-weight:600!important;letter-spacing:0!important;color:var(--sub);margin:0 16px 6px!important}
+.tl-grid{background:var(--card)!important;border:0!important;border-radius:var(--r-card)!important;box-shadow:var(--lift);overflow:hidden}
+.tl-item{display:flex!important;align-items:center;gap:12px;padding:10px 14px 10px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;min-height:58px}
+.tl-item::after{content:none!important}
+.tl-item + .tl-item{box-shadow:inset 58px 1px 0 -57.5px var(--hair)!important}
+.tl-ic{flex:0 0 32px;width:32px;height:32px;border-radius:8px;background:var(--t);color:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
+.tl-ic .ic{width:19px;height:19px;stroke-width:2}
+.tl-tx{flex:1;min-width:0}
+.tl-tx b{display:block;font-size:16px;font-weight:500;letter-spacing:-.015em}
+.tl-tx small{display:block;color:var(--sub);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-chev{width:14px;height:14px;color:color-mix(in srgb,var(--sub) 70%,transparent);flex:0 0 14px;stroke-width:2.4}
+@media (hover:hover) and (pointer:fine){ .tl-item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)!important} }
+.tl-item:active{background:color-mix(in srgb,var(--ink) 8%,transparent)!important;transform:none}
+@media (min-width:901px){ .tl-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))} .tl-item{border-right:0!important} .tl-item:nth-child(even){box-shadow:inset 1px 0 0 var(--hair)!important} .tl-item:nth-child(n+3){border-top:1px solid var(--hair)!important} .tl-item + .tl-item{} }
 
 /* ---------- calendar ---------- */
-.gridwrap{padding:10px}
+.gridwrap{padding:0;overflow:hidden}
 .dow{background:transparent!important;color:var(--sub)!important;font-family:var(--ui)!important;font-weight:700!important;font-size:12px!important;letter-spacing:.02em}
 .day{border-radius:12px;border-color:var(--hair)!important}
 .day .n{font-family:var(--ui)!important;font-weight:650!important}
 th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform:none!important;font-size:13px!important}
 .sheet h3{font-family:var(--ui)!important;text-transform:none!important;letter-spacing:-.02em!important;font-weight:800!important;font-size:24px!important;border-left:0!important;padding-left:0!important}
 
-/* ---------- navigation: glass on the phone, a calm rail on the laptop ---------- */
+/* ---------- navigation ---------- */
+.sh-nav .ic{width:22px;height:22px;flex:0 0 auto}
+/* phone: an iOS tab bar. Icon over a short label, selected in scarlet, the rest gray; frosted */
 @media (max-width:900px){
-  .sh-nav{background:var(--glass)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:0!important;box-shadow:inset 0 1px 0 var(--hair)}
-  .sh-nav .nv{font-weight:650!important;letter-spacing:-.005em}
+  .sh-nav{background:var(--glass)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:0!important;box-shadow:inset 0 .5px 0 var(--hair);padding-top:6px!important}
+  .sh-nav .rail-search,.sh-nav .rail-me,.sh-nav .rail-logo,.sh-nav .rail-tools{display:none!important}
+  .sh-nav .rail-main{display:contents}
+  .sh-nav .nv{gap:3px!important;font-size:10.5px!important;font-weight:600!important;letter-spacing:.01em;color:#8e8e93!important;padding:2px 0 4px!important}
+  .sh-nav .nv .ic{width:25px;height:25px;stroke-width:1.7}
+  .sh-nav .nv[aria-current="page"]{color:var(--scarlet)!important;background:transparent!important}
+  .sh-nav .nv[aria-current="page"] .ic{stroke-width:2.2}
 }
+/* laptop: a macOS sidebar. Translucent, light, icons beside names, small gray section heads that fold, a soft selection, search on top, you at the bottom */
 @media (min-width:901px){
-  .sh-nav{border-right:0!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
-  .sh-nav .nv{border-radius:10px!important;font-weight:650!important;letter-spacing:-.01em}
-  .sh-nav .rail-tools h4{letter-spacing:.01em;font-weight:700}
-  .sh-nav .rail-tools button{color:#cfc9ca!important;border-radius:8px!important}
-  .sh-nav .rail-logo{font-family:var(--display)}
-  .sh-drawer-col{background:var(--ground)!important;border-left:0!important;box-shadow:inset 1px 0 0 var(--hair)}
+  body.sh-staff{padding-left:268px!important}
+  body.sh-staff .bar{display:none}
+  .sh-nav{width:252px!important;background:color-mix(in srgb,var(--ground) 82%,transparent)!important;color:var(--ink)!important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+    border-right:0!important;box-shadow:inset -.5px 0 0 var(--hair);padding:14px 10px 10px!important;gap:0!important;scrollbar-width:thin}
+  .sh-nav .rail-logo{display:flex;align-items:center;gap:10px;padding:2px 8px 12px!important;font:inherit!important;text-transform:none!important;letter-spacing:0!important}
+  .sh-nav .rail-logo img{width:30px!important;height:30px!important;object-fit:contain;background:#000!important;border-radius:8px!important;padding:2px!important}
+  .sh-nav .rail-logo span{font-size:15px;font-weight:700;letter-spacing:-.015em;line-height:1.1}
+  .sh-nav .rail-logo small{display:block;font-size:12px;font-weight:500;color:var(--sub);letter-spacing:0}
+  .sh-nav .rail-search{display:flex;align-items:center;gap:6px;margin:0 2px 10px;padding:0 9px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--sub)}
+  .sh-nav .rail-search .ic{width:15px;height:15px;stroke-width:2.2}
+  .sh-nav .rail-search input{all:unset;flex:1;font-size:13.5px;color:var(--ink);min-width:0}
+  .sh-nav .rail-search input::placeholder{color:var(--sub)}
+  .sh-nav .rail-search:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--scarlet) 35%,transparent)}
+  .sh-nav .nv,.sh-nav .rr{display:flex!important;align-items:center;gap:9px!important;width:100%;min-height:30px;padding:0 9px!important;border-radius:8px!important;font-size:13.5px!important;font-weight:500!important;letter-spacing:-.005em!important;color:var(--ink)!important;background:transparent!important;text-align:left}
+  .sh-nav .nv .ic,.sh-nav .rr .ic{width:18px;height:18px;color:var(--scarlet);stroke-width:1.9}
+  .sh-nav .rr span,.sh-nav .nv .nl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sh-nav .nv[aria-current="page"]{background:color-mix(in srgb,var(--scarlet) 14%,transparent)!important;font-weight:650!important}
+  .sh-nav .nv.dim{opacity:.35}
+  @media (hover:hover){ .sh-nav .nv:not([aria-current="page"]):hover,.sh-nav .rr:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)!important} }
+  .sh-nav .rail-tools{margin-top:14px!important;border-top:0!important;padding-top:0!important}
+  .sh-nav .rg{margin-bottom:10px}
+  .sh-nav .rg-h{display:flex!important;align-items:center;gap:4px;width:100%;padding:4px 9px!important;font-size:11.5px!important;font-weight:650!important;letter-spacing:.01em;color:var(--sub)!important;background:transparent!important;border-radius:6px}
+  .sh-nav .rg-chev{width:11px;height:11px;stroke-width:2.6;margin-left:auto;opacity:0;transform:rotate(90deg);transition:transform 200ms var(--ease-out),opacity 150ms ease}
+  .sh-nav .rg:hover .rg-chev,.sh-nav .rg-h:focus-visible .rg-chev,.sh-nav .rg.shut .rg-chev{opacity:1}
+  .sh-nav .rg.shut .rg-chev{transform:none}
+  .sh-nav .rg.shut .rg-b{display:none}
+  .sh-nav.searching .rg.shut .rg-b{display:block}
+  .sh-nav .rail-tools h4{display:none}
+  .sh-nav .rail-me{margin-top:auto;display:flex;align-items:center;gap:8px;padding:10px 6px 2px;box-shadow:inset 0 .5px 0 var(--hair)}
+  .sh-nav .rail-me:empty{display:none}
+  .sh-nav .rail-me .av{flex:0 0 28px;height:28px;border-radius:50%;background:linear-gradient(180deg,#e0384f,#a50d26);color:#fff;font:700 13px var(--ui);display:grid;place-items:center}
+  .sh-nav .rail-me .em{flex:1;min-width:0;font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sh-nav .rail-me .so{font-size:12.5px!important;font-weight:600;color:var(--scarlet)!important;padding:4px 6px!important;border-radius:6px}
+  .sh-nav .nv-count{margin-left:auto;background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--sub)!important;font-weight:650;font-size:11.5px}
+  .sh-nav .nv[aria-current="page"] .nv-count{background:var(--scarlet)!important;color:#fff!important}
+  .sh-drawer-col{background:var(--ground)!important;border-left:0!important;box-shadow:inset .5px 0 0 var(--hair)}
+}
+/* narrower laptops: the sidebar folds to icons, names show on hover */
+@media (min-width:901px) and (max-width:1180px){
+  body.sh-staff{padding-left:84px!important}
+  .sh-nav{width:68px!important;padding:14px 8px!important;align-items:center}
+  .sh-nav .rail-logo span,.sh-nav .rail-search,.sh-nav .nl,.sh-nav .rr span,.sh-nav .rg-h,.sh-nav .rail-me .em,.sh-nav .rail-me .so,.sh-nav .nv-count{display:none!important}
+  .sh-nav .nv,.sh-nav .rr{justify-content:center;padding:0!important;min-height:40px;width:44px}
+  .sh-nav .rg{border-top:.5px solid var(--hair);padding-top:8px}
+  .sh-nav .rg.shut .rg-b{display:block}
+  .sh-nav .rail-logo{padding:2px 0 12px!important}
 }
 
 /* ---------- public: the one big action ---------- */
@@ -110,7 +169,7 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
 /* sheets slide in from the side they live on; the scrim fades */
 .sheet{transition:transform 320ms var(--ease-drawer),opacity 200ms ease;border-radius:var(--r-card) 0 0 var(--r-card)}
 @starting-style{ .sheet{transform:translateX(24px);opacity:0} }
-#scrim{transition:opacity 200ms ease;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+#scrim{transition:opacity 200ms ease;background:rgba(0,0,0,.32)!important}
 @starting-style{ #scrim{opacity:0} }
 /* the game page arrives from the right on a laptop, from below on a phone */
 .sh-drawer-col > *{animation:sh-rise 260ms var(--ease-out) both}
@@ -131,3 +190,74 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
 /* the demo's floating bar sits above the rail and the game page */
 body.sb-demo .sh-nav,body.sb-demo .sh-drawer-col{top:60px!important}
 @media (max-width:900px){ body.sb-demo .sh-nav{top:auto!important} body.sb-demo .sh-drawer-col{top:60px!important} }
+
+/* ---------- the game page: an iOS detail page. Toolbar on top, big title, inset groups of label / value rows ---------- */
+.dtool{display:flex;justify-content:space-between;align-items:center;margin:0 -4px 8px;position:sticky;top:0;z-index:2;padding:6px 0;background:color-mix(in srgb,var(--ground) 85%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.dtb{border:0;background:transparent;color:var(--scarlet);font:500 17px var(--ui);letter-spacing:-.015em;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.dtb.strong{font-weight:650}
+@media (hover:hover){ .dtb:hover{background:color-mix(in srgb,var(--scarlet) 10%,transparent)} }
+.dtb:active{opacity:.6}
+.dhead{background:transparent!important;color:var(--ink)!important;box-shadow:none!important;padding:4px 4px 14px!important;border-radius:0!important}
+.dhead h2{font:800 28px/1.12 var(--ui)!important;letter-spacing:-.025em!important;color:var(--ink)!important;text-transform:none!important;margin:0 0 6px!important}
+.dhead .dmeta{color:var(--sub)!important;font-size:15px;font-weight:500}
+.dhead .deyebrow{display:none}
+.dcard{padding:0!important;overflow:hidden;margin-bottom:18px!important}
+.dcard .dt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;margin:0!important}
+.dcard .dt b{font-weight:500;font-size:16px;letter-spacing:-.015em}
+.dcard > .sh-muted{padding:0 16px 10px;margin-top:-6px;font-size:13.5px}
+.dcard .drow{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:8px 16px;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:inset 16px .5px 0 -15.5px var(--hair)}
+.dcard .dlink{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--scarlet);font:500 16px var(--ui);text-decoration:none!important;box-shadow:inset 16px .5px 0 -15.5px var(--hair);cursor:pointer}
+.dcard .dlink::after{content:"›";color:var(--sub);font-size:22px;font-weight:400}
+.dpill{background:transparent!important;border:0!important;padding:0!important;font:500 15px var(--ui)!important;letter-spacing:-.01em}
+.dpill.ok{color:var(--sub)!important}.dpill.need{color:#c93400!important;font-weight:600!important}.dpill.wait{color:var(--sub)!important}
+:root[data-theme="dark"] .dpill.need{color:#ff9f0a!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dpill.need{color:#ff9f0a!important}}
+.dact{display:none}
+
+/* ---------- phone: no heavy header. Staff see their account at the top of Tools (like Settings); visitors get a slim bar ---------- */
+@media (max-width:900px){
+  body.sh-staff .bar{display:none!important}
+  body:not(.sh-staff) .bar{padding:8px 14px!important;min-height:0}
+  body:not(.sh-staff) .bar h1{font-size:17px!important;letter-spacing:.02em;line-height:1.1}
+  body:not(.sh-staff) .brand img{width:34px!important}
+  body:not(.sh-staff) #authBtn{border:0!important;background:transparent!important;color:#fff!important;font-weight:600;text-decoration:none;padding:0 4px!important;min-height:36px}
+  #helpFab{width:52px;height:52px;padding:0!important;justify-content:center;border-radius:50%}
+  #helpFab span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  #helpFab span:first-child{width:28px;height:28px;font-size:16px}
+}
+.tl-me{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r-card);box-shadow:var(--lift);padding:12px 14px;margin:0 0 24px}
+.tl-me .av{flex:0 0 52px;height:52px;border-radius:50%;background:linear-gradient(180deg,#e0384f,#a50d26);color:#fff;font:700 22px var(--ui);display:grid;place-items:center}
+.tl-me .tx{flex:1;min-width:0}.tl-me b{display:block;font-size:17px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl-me small{color:var(--sub);font-size:13px}
+.tl-me .so{border:0;background:transparent;color:var(--scarlet);font:500 16px var(--ui);padding:8px;border-radius:10px;cursor:pointer}
+@media (min-width:901px){ .tl-me{display:none} }
+
+/* laptop toolbar: tools live in the sidebar now, so the toolbar keeps only what acts on this calendar */
+@media (min-width:901px){
+  body.sh-staff .tools > .btn:not(#addBtn):not(#addPBtn):not(#addEBtn):not(#undoBtn){display:none!important}
+  body.sh-staff .tools label{font-size:13px;font-weight:600;color:var(--sub);text-transform:none;letter-spacing:0}
+}
+/* month header: one line, like Calendar: the month big, small round arrows, Today as a text button */
+.mhead{flex-wrap:wrap}
+.mhead h2{white-space:nowrap;min-width:max-content!important;font-size:clamp(22px,2.2vw,28px)!important}
+.mhead .btn:not(#todayBtn){border:0!important;background:transparent!important;box-shadow:none!important;color:var(--scarlet);font-size:22px;min-width:36px;min-height:36px;padding:0 8px}
+@media (hover:hover){ .mhead .btn:not(#todayBtn):hover{background:color-mix(in srgb,var(--scarlet) 10%,transparent)!important} }
+.mhead #todayBtn{min-height:32px;padding:0 14px;font-size:14px}
+
+/* ---------- forms in sheets: iOS settings-style. Sentence-case gray labels, filled fields, borderless grouped sections ---------- */
+.lbl,.ro dt,.spstat .k,.fin-dh{font-size:13px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--sub)!important}
+.sheet{background:var(--ground)!important}
+.sheet input:not([type=checkbox]):not([type=radio]),.sheet select,.sheet textarea{background:var(--card)!important;border:0!important;box-shadow:0 0 0 .5px var(--hair) inset;border-radius:10px!important;font-size:16px!important}
+.sheet input:focus,.sheet select:focus,.sheet textarea:focus{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--scarlet) 35%,transparent)!important}
+.sheet fieldset,.offs{border:0!important;background:var(--card);border-radius:var(--r-card);box-shadow:var(--lift);padding:12px 14px!important;margin:14px 0!important}
+.sheet legend{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--sub);padding:0!important;float:left;width:100%;margin:0 0 8px}
+.sheet legend + *{clear:both}
+.sheet input[type=checkbox]{accent-color:var(--scarlet);width:18px;height:18px}
+.sh-h,.sheet h3{scroll-margin-top:70px}
+body.sb-demo .sheet{top:60px!important;max-height:calc(100% - 60px)}
+body:has(#scrim:not([hidden])) #helpFab{display:none}
+th,.dow,.mgh,.sph,.flag{text-transform:none!important;letter-spacing:.01em!important}
+
+/* ---------- inbox: filters as a segmented control, a calm empty state ---------- */
+.ix-tabs{display:inline-flex!important;gap:0!important;border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:10px;padding:2px;margin-bottom:14px}
+.ix-tabs button{border:0!important;border-radius:8px!important;padding:6px 14px!important;font:600 13.5px var(--ui)!important;color:var(--ink)!important;background:transparent!important;box-shadow:none!important}
+.ix-tabs button[aria-pressed="true"],.ix-tabs button.on,.ix-tabs button[aria-selected="true"]{background:var(--card)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important}
