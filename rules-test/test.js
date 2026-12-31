@@ -170,6 +170,15 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("even the AD can't delete a pass event", assertFails(deleteDoc(doc(A, "hpEvents", "e1"))));
     await t("pass event in someone else's name is refused", assertFails(setDoc(doc(C, "hpEvents", "e3"), ev({ type: "out", by: AD }))));
     await t("pass event for a session that doesn't exist is refused", assertFails(setDoc(doc(C, "hpEvents", "e4"), ev({ type: "out", sessionId: "nope" }))));
-    await t("stranger can't log a pass", assertFails(setDoc(doc(X, "hpEvents", "e5"), ev({ type: "out", by: OTHER })))); }
+    await t("stranger can't log a pass", assertFails(setDoc(doc(X, "hpEvents", "e5"), ev({ type: "out", by: OTHER }))));
+    const live = by => ({ out: { "1101": { name: "Test Student 01", room: "s1", dest: "Bathroom", outAt: 1 } }, updatedBy: by, updatedAt: serverTimestamp() });
+    await t("door updates the shared who's-out list", assertSucceeds(setDoc(doc(C, "hpLive", "state"), live(COACH))));
+    await t("only the one shared list exists", assertFails(setDoc(doc(C, "hpLive", "other"), live(COACH))));
+    await t("shared list can't be saved in someone else's name", assertFails(setDoc(doc(C, "hpLive", "state"), live(AD))));
+    await t("stranger can't read the shared list", assertFails(getDoc(doc(X, "hpLive", "state"))));
+    await t("nobody deletes the shared list", assertFails(deleteDoc(doc(A, "hpLive", "state"))));
+    const bp = by => ({ rules: [{ label: "HS boys", level: "HS", gender: "M", grade: "", dest: "", from: "", to: "", max: 1 }], updatedBy: by, updatedAt: serverTimestamp() });
+    await t("coach sets building-wide limits", assertSucceeds(setDoc(doc(C, "hpPolicy", "building"), bp(COACH))));
+    await t("stranger can't change building limits", assertFails(setDoc(doc(X, "hpPolicy", "building"), bp(OTHER)))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

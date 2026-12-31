@@ -238,5 +238,14 @@ service cloud.firestore {
         && request.resource.data.atMs is int
         && exists(/databases/$(database)/documents/hpSessions/$(request.resource.data.sessionId));
       allow update, delete: if false; }
+    // the one shared "who's out" list for the whole building (hpLive/state) and the building-wide limits (hpPolicy/building)
+    match /hpLive/{id} {
+      allow read: if cxStaff();
+      allow create, update: if cxStaff() && id == 'state' && request.resource.data.updatedBy == cxMe() && request.resource.data.out is map && request.resource.data.out.size() <= 500;
+      allow delete: if false; }
+    match /hpPolicy/{id} {
+      allow read: if cxStaff();
+      allow create, update: if cxStaff() && id == 'building' && request.resource.data.updatedBy == cxMe() && request.resource.data.rules is list && request.resource.data.rules.size() <= 50;
+      allow delete: if false; }
   }
 }

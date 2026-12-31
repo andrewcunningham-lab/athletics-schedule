@@ -13,6 +13,8 @@
 /* Hall pass pilot (Andrew, Dec 30; hub job 2026-12-30-hall-pass-terminal-claude). Our own build, mechanics borrowed from
    Hallzee (AGPL, no code copied): ID in/out at a door terminal, a live who's-out board, a trip history, simple policies,
    works offline. The unit is a roster + a session, so the same in/out runs a classroom, a game door or a bus.
+   Dec 30 amendment: one shared live "who's out" list (hpLive/state) for the whole building, building-wide limits (e.g. HS boys,
+   1 at a time), checkouts as transactions so two doors can't both take the last spot, best effort offline.
    PILOT: practice roster only ("Test Student 01" and so on). No real student names or IDs. */
 :root{--bg:#0d0b0c;--panel:#171314;--panel2:#1f1a1b;--ink:#f6f1ee;--mut:rgba(246,241,238,.62);--line:rgba(246,241,238,.14);--sc:#c8102e;--sc2:#ff3b52;--gold:#ffd84d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -108,7 +110,7 @@ const fdb=firebase.firestore(), fauth=firebase.auth();
 const ready=fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("hallpass-sw.js",{scope:"./hallpass"}).catch(()=>{});
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-let me=null, rosters=[], sessions=[], events=[], pending=0, online=navigator.onLine, view="home", sel=null, tab="out", q="";
+let me=null, LIVE={}, BRULES=[], rosters=[], sessions=[], events=[], pending=0, online=navigator.onLine, view="home", sel=null, tab="out", q="";
 addEventListener("online",()=>{ online=true; draw(); }); addEventListener("offline",()=>{ online=false; draw(); });
 const params=new URLSearchParams(location.search), TERM=params.get("terminal");
 
@@ -124,7 +126,10 @@ function start(){
   fdb.collection("hpSessions").onSnapshot(sn=>{ sessions=sn.docs.map(d=>Object.assign({id:d.id},d.data())).filter(s=>!s.archived).sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));
     if(TERM&&!sel){ sel=sessions.find(s=>s.id===TERM)||null; if(sel){ view="terminal"; watch(sel); } }
     if(sel)sel=sessions.find(s=>s.id===sel.id)||sel; draw(); });
-  setInterval(()=>{ if(view==="session"&&tab==="out")draw(); },15000); // keep the minutes ticking on the board
+  // ONE shared live state for the whole building: every room and terminal reads and writes the same "who's out" list
+  fdb.collection("hpLive").doc("state").onSnapshot({includeMetadataChanges:true},d=>{ LIVE=(d.exists&&d.data().out)||{}; draw(); });
+  fdb.collection("hpPolicy").doc("building").onSnapshot(d=>{ BRULES=(d.exists&&d.data().rules)||[]; draw(); });
+  setInterval(()=>{ if(view==="session"&&(tab==="out"||tab==="bldg"))draw(); },15000); // keep the minutes ticking on the board
 }
 function watch(s){ if(evUnsub)evUnsub(); events=[];
   evUnsub=fdb.collection("hpEvents").where("sessionId","==",s.id).onSnapshot({includeMetadataChanges:true},sn=>{ events=sn.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.atMs||0)-(b.atMs||0)); pending=sn.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).length; draw(); }); }
@@ -136,7 +141,21 @@ function trips(){ const open={}, list=[];
   events.forEach(e=>{ if(e.type==="out"){ const t={code:e.code,name:e.name,dest:e.dest||"",outAt:e.atMs,outBy:e.by,inAt:null,inBy:"",id:e.id}; list.push(t); open[e.code]=t; }
     else if(e.type==="in"&&open[e.code]){ open[e.code].inAt=e.atMs; open[e.code].inBy=e.by; delete open[e.code]; } });
   return list; }
-function outNow(){ return trips().filter(t=>!t.inAt); }
+function outNow(){ if(sel&&sel.kind==="class")return liveList().filter(t=>t.room===sel.id); return trips().filter(t=>!t.inAt); }
+function liveList(){ return Object.keys(LIVE).map(c=>Object.assign({code:c},LIVE[c])); }
+const levelOf=g=>{ const n=parseInt(g,10); return !n?"":n>=9?"HS":"JH"; };
+// building-wide limits: a rule counts everyone out across the building who matches it (group, grade, place), during its time window
+function ruleHits(r,st,dest,now){ const t=new Date(now), hhmm=String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
+  if(r.from&&hhmm<r.from)return false; if(r.to&&hhmm>r.to)return false;
+  if(dest===null&&r.dest)return false; // checking before they pick a place: only place-free limits apply yet
+  return (!r.level||levelOf(st.grade)===r.level)&&(!r.gender||st.gender===r.gender)&&(!r.grade||String(st.grade)===String(r.grade))&&(!r.dest||dest===r.dest); }
+function blocked(st,dest,out,now){ const p=pol(sel), list=Object.keys(out).map(c=>Object.assign({code:c},out[c])), inRoom=list.filter(t=>t.room===sel.id);
+  if(inRoom.length>=p.maxOut)return {h:"Wait a minute",s:p.maxOut+" already out from this room. Try again when someone's back."};
+  const lim=p.placeMax&&p.placeMax[dest]; if(lim&&inRoom.filter(t=>t.dest===dest).length>=lim)return {h:dest+" is full",s:"Try again in a minute."};
+  for(const r of BRULES){ if(!r.max||!ruleHits(r,st,dest,now))continue;
+    const n=list.filter(t=>ruleHits(r,{grade:t.grade,gender:t.gender},r.dest?t.dest:"",now)).length;
+    if(n>=r.max)return {h:"Limit reached",s:"Try again when someone's back."}; } // never says who is out
+  return null; }
 function pol(s){ return Object.assign({maxOut:2,placeMax:{Bathroom:2},warnMin:8,longMin:15,dailyMax:3,dests:DEF_DESTS},s&&s.policy||{}); }
 function state(t,s){ if(t.inAt)return ""; const p=pol(s), m=mins(Date.now()-t.outAt); return s.kind!=="class"?"":m>=p.longMin?"long":m>=p.warnMin?"warn":""; }
 function todayCount(code){ const d=iso(new Date()); return trips().filter(t=>t.code===code&&iso(new Date(t.outAt))===d).length; }
@@ -150,24 +169,42 @@ function draw(){
   let h=bar(sel&&view==="session"?sel.name:"")+'<div class="wrap">';
   if(view==="home")h+=homeHtml(); else if(view==="session"&&sel)h+=sessionHtml(); else if(view==="roster")h+=rosterHtml(); else if(view==="new")h+=newHtml();
   // keep what someone is typing when a sync redraws the page
-  const keep={}; document.querySelectorAll("input[id]").forEach(i=>{ keep[i.id]=[i.value,document.activeElement===i,i.selectionStart]; });
+  const keep={}; document.querySelectorAll("input[id]").forEach(i=>{ if(!i.dataset.dirty&&document.activeElement!==i)return; keep[i.id]=[i.value,document.activeElement===i,i.selectionStart]; });
+  const keepBR={}; document.querySelectorAll("[data-br]").forEach(el=>{ if(el.dataset.dirty)keepBR[el.dataset.br+"|"+el.dataset.i]=el.value; });
   show(h+'</div>');
-  Object.keys(keep).forEach(id=>{ const i=$(id); if(i&&i.type!=="file"){ i.value=keep[id][0]; if(keep[id][1]){ i.focus(); try{ i.setSelectionRange(keep[id][2],keep[id][2]); }catch(e){} } } });
+  document.querySelectorAll("[data-br]").forEach(el=>{ const k=el.dataset.br+"|"+el.dataset.i; if(k in keepBR){ el.value=keepBR[k]; el.dataset.dirty="1"; } });
+  Object.keys(keep).forEach(id=>{ const i=$(id); if(i&&i.type!=="file"){ i.value=keep[id][0]; i.dataset.dirty="1"; if(keep[id][1]){ i.focus(); try{ i.setSelectionRange(keep[id][2],keep[id][2]); }catch(e){} } } });
 }
 function homeHtml(){
   return '<div class="card"><h2>Sessions</h2><p class="small">A session is one roster at one door: a class period, a game\'s student entrance, or a bus. Open one to see who\'s out, or start its door terminal.</p>'+
     '<div class="sess">'+sessions.map(s=>'<button data-open="'+esc(s.id)+'">'+esc(s.name)+'<small>'+esc(KIND[s.kind||"class"].name)+' · '+esc(rosterOf(s).name||"no roster")+'</small></button>').join("")+
     '<button data-a="new" style="border-style:dashed">+ New session<small>Classroom, game door or bus</small></button></div></div>'+
     '<div class="card"><h2>Rosters</h2>'+(rosters.length?'<table><thead><tr><th>Roster</th><th class="n">Students</th><th></th></tr></thead><tbody>'+rosters.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(r.practice?' <span class="tag">practice</span>':'')+'</td><td class="n">'+(r.students||[]).length+'</td><td class="n"><button class="mbtn" data-roster="'+esc(r.id)+'">Edit</button></td></tr>').join("")+'</tbody></table>':'<p>No rosters yet.</p>')+
-    '<p><button class="mbtn pri" data-a="seed">Make a practice roster (24 test students)</button></p><p class="small">Pilot rule: practice rosters only, "Test Student 01" and so on with made-up codes. A real roster comes later, through the school.</p></div>'+
+    '<p><button class="mbtn pri" data-a="seedbldg">Set up a practice building (60 test students, Rooms A–D)</button> <button class="mbtn" data-a="seed">Just a practice roster (24)</button></p><p class="small">Pilot rule: practice rosters only, "Test Student 01" and so on with made-up codes and grades. A real roster comes later, through the school.</p></div>'+
+    brulesHtml()+
     '<p><a class="mbtn" href="./?from=hallpass">Back to the schedule</a></p>';
 }
+function brulesHtml(){
+  const opt=(v,list)=>list.map(o=>'<option value="'+esc(o[0])+'"'+(String(v||"")===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join("");
+  const places=[...new Set([].concat(...sessions.filter(s=>s.kind==="class").map(s=>pol(s).dests),DEF_DESTS))];
+  return '<div class="card" id="brules"><h2>Building-wide limits</h2><p class="small">These count every student out across every room at once. When a limit is reached, the door just says "Limit reached", never who is out. Example: HS boys, 1 at a time, whole building.</p>'+
+    '<table><thead><tr><th>Name</th><th>School</th><th>Boys / girls</th><th>Grade</th><th>Place</th><th>From</th><th>To</th><th class="n">At once</th><th></th></tr></thead><tbody>'+
+    BRULES.concat([{}]).map((r,i)=>'<tr><td><input data-br="label" data-i="'+i+'" value="'+esc(r.label||"")+'" placeholder="'+(i===BRULES.length?'New limit':'')+'" maxlength="30"></td>'+
+      '<td><select data-br="level" data-i="'+i+'">'+opt(r.level,[["","Any"],["HS","HS"],["JH","JH"]])+'</select></td><td><select data-br="gender" data-i="'+i+'">'+opt(r.gender,[["","Any"],["M","Boys"],["F","Girls"]])+'</select></td>'+
+      '<td><select data-br="grade" data-i="'+i+'">'+opt(r.grade,[["","Any"]].concat([6,7,8,9,10,11,12].map(g=>[String(g),String(g)])))+'</select></td><td><select data-br="dest" data-i="'+i+'">'+opt(r.dest,[["","Any"]].concat(places.map(x=>[x,x])))+'</select></td>'+
+      '<td><input data-br="from" data-i="'+i+'" type="time" value="'+esc(r.from||"")+'"></td><td><input data-br="to" data-i="'+i+'" type="time" value="'+esc(r.to||"")+'"></td>'+
+      '<td class="n"><input data-br="max" data-i="'+i+'" inputmode="numeric" value="'+esc(r.max||"")+'" style="max-width:80px"></td><td class="n">'+(i<BRULES.length?'<button class="mbtn" data-brdel="'+i+'">Remove</button>':'')+'</td></tr>').join("")+
+    '</tbody></table><p><button class="mbtn pri" data-a="savebr">Save limits</button></p></div>';
+}
+function saveBR(){ const rows={}; document.querySelectorAll("[data-br]").forEach(el=>{ const i=el.dataset.i; (rows[i]=rows[i]||{})[el.dataset.br]=el.value.trim(); });
+  const rules=Object.keys(rows).sort((a,b)=>a-b).map(i=>rows[i]).filter(r=>parseInt(r.max,10)>0).map(r=>({label:r.label||"Limit",level:r.level,gender:r.gender,grade:r.grade,dest:r.dest,from:r.from,to:r.to,max:parseInt(r.max,10)}));
+  fdb.collection("hpPolicy").doc("building").set({rules:rules,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); BRULES=rules; document.querySelectorAll("[data-br]").forEach(el=>delete el.dataset.dirty); toast("Limits saved"); draw(); }
 let editR=null;
 function rosterHtml(){
   const r=rosters.find(x=>x.id===editR); if(!r)return '<p>Roster not found.</p>';
   return '<div class="card"><h2>'+esc(r.name)+'</h2><p class="small">The code is what a student types at the door. Practice rosters only during the pilot.</p>'+
-    '<table><thead><tr><th>Code</th><th>Name</th><th>Grade</th><th></th></tr></thead><tbody>'+(r.students||[]).map((s,i)=>'<tr><td>'+esc(s.code)+'</td><td>'+esc(s.name)+'</td><td>'+esc(s.grade||"")+'</td><td class="n"><button class="mbtn" data-rmstu="'+i+'">Remove</button></td></tr>').join("")+'</tbody></table>'+
-    '<h3>Add a test student</h3><div class="grid2"><label class="field"><span>Code (digits)</span><input id="nsCode" inputmode="numeric" maxlength="8"></label><label class="field"><span>Name</span><input id="nsName" maxlength="40" placeholder="Test Student 25"></label></div>'+
+    '<table><thead><tr><th>Code</th><th>Name</th><th>Grade</th><th></th></tr></thead><tbody>'+(r.students||[]).map((s,i)=>'<tr><td>'+esc(s.code)+'</td><td>'+esc(s.name)+'</td><td>'+esc(s.grade||"")+(s.gender?' · '+(s.gender==="M"?"boy":"girl"):'')+'</td><td class="n"><button class="mbtn" data-rmstu="'+i+'">Remove</button></td></tr>').join("")+'</tbody></table>'+
+    '<h3>Add a test student</h3><div class="grid2"><label class="field"><span>Code (digits)</span><input id="nsCode" inputmode="numeric" maxlength="8"></label><label class="field"><span>Name</span><input id="nsName" maxlength="40" placeholder="Test Student 25"></label><label class="field"><span>Grade</span><input id="nsGrade" inputmode="numeric" maxlength="2"></label><label class="field"><span>Boy or girl</span><select id="nsGender"><option value="">Not set</option><option value="M">Boy</option><option value="F">Girl</option></select></label></div>'+
     '<p><button class="mbtn pri" data-a="addstu">Add</button> <button class="mbtn" data-a="home">Done</button></p></div>';
 }
 function newHtml(){
@@ -182,7 +219,7 @@ function sessionHtml(){
   const s=sel, K=KIND[s.kind||"class"], p=pol(s), out=outNow(), all=trips(), r=rosterOf(s);
   let h='<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div style="flex:1"><h2 style="margin:0">'+esc(s.name)+'</h2><div class="small">'+esc(K.name)+' · '+esc(r.name||"")+' · '+(r.students||[]).length+' students</div></div>'+
     '<button class="mbtn pri" data-a="term">Open the door terminal</button><button class="mbtn" data-a="home">All sessions</button></div></div>'+
-    '<div class="tabs">'+[["out",K.list+" ("+out.length+")"],["hist","History"],["pol",s.kind==="class"?"Policies":"Settings"]].map(t=>'<button data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+esc(t[1])+'</button>').join("")+'</div>';
+    '<div class="tabs">'+[["out",K.list+" ("+out.length+")"]].concat(s.kind==="class"?[["bldg","Whole building ("+liveList().length+")"]]:[]).concat([["hist","History"],["pol",s.kind==="class"?"Policies":"Settings"]]).map(t=>'<button data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+esc(t[1])+'</button>').join("")+'</div>';
   if(tab==="out"){
     if(s.kind==="class"){
       h+='<div class="card"><h2>'+esc(K.list)+'</h2>'+(out.length?'<table><thead><tr><th>Student</th><th>Where</th><th>Left at</th><th class="n">Minutes</th><th></th><th></th></tr></thead><tbody>'+out.map(t=>{ const st=state(t,s), m=mins(Date.now()-t.outAt);
@@ -193,6 +230,9 @@ function sessionHtml(){
       h+='<div class="grid2"><div class="card"><h2>'+esc(K.list)+' ('+here.length+')</h2>'+(here.length?'<table><tbody>'+out.map(t=>'<tr><td><b>'+esc(t.name)+'</b><div class="small">#'+esc(t.code)+' · since '+hm(t.outAt)+'</div></td><td class="n"><button class="mbtn" data-back="'+esc(t.code)+'">'+esc(K.in)+'</button></td></tr>').join("")+'</tbody></table>':'<p>Nobody yet.</p>')+'</div>'+
         '<div class="card"><h2>Not '+(s.kind==="bus"?'on':'here')+' ('+(stu.length-here.length)+')</h2><table><tbody>'+stu.filter(x=>here.indexOf(String(x.code))<0).map(x=>'<tr><td>'+esc(x.name)+'<div class="small">#'+esc(x.code)+'</div></td><td class="n"><button class="mbtn" data-mark="'+esc(x.code)+'">'+esc(K.out)+'</button></td></tr>').join("")+'</tbody></table></div></div>';
     }
+  } else if(tab==="bldg"){
+    const all2=liveList().sort((a,b)=>a.outAt-b.outAt);
+    h+='<div class="card"><h2>Out right now, whole building ('+all2.length+')</h2><p class="small">Every room and terminal shares this one list, live.</p>'+(all2.length?'<table><thead><tr><th>Student</th><th>From</th><th>Where</th><th>Left at</th><th class="n">Minutes</th><th></th></tr></thead><tbody>'+all2.map(t=>'<tr><td><b>'+esc(t.name)+'</b><div class="small">#'+esc(t.code)+(t.grade?' · grade '+esc(t.grade):'')+'</div></td><td>'+esc(t.roomName||"")+'</td><td>'+esc(t.dest)+'</td><td>'+hm(t.outAt)+'</td><td class="n big" style="font-size:24px">'+mins(Date.now()-t.outAt)+'</td><td class="n"><button class="mbtn" data-back="'+esc(t.code)+'" data-bldg="1">Mark back</button></td></tr>').join("")+'</tbody></table>':'<p>Nobody is out anywhere.</p>')+'</div>';
   } else if(tab==="hist"){
     const ql=q.toLowerCase(), rows=all.slice().reverse().filter(t=>!ql||String(t.name).toLowerCase().indexOf(ql)>=0||String(t.code).indexOf(ql)>=0||String(t.dest).toLowerCase().indexOf(ql)>=0);
     h+='<div class="card"><h2>History</h2><label class="field"><span>Search by name, code or place</span><input id="hq" value="'+esc(q)+'" data-search></label>'+
@@ -230,18 +270,39 @@ function enter(){
   const s=sel, K=KIND[s.kind||"class"], p=pol(s), c=code; code="";
   const st=student(s,c);
   if(!st)return flash({ok:false,h:"Code not found",s:"Check the number and try again."});
-  const open=outNow().find(t=>t.code===String(st.code));
-  if(open){ logEv({type:"in",code:String(st.code),name:st.name}); const m=mins(Date.now()-open.outAt); return flash({ok:true,h:K.inV,s:s.kind==="class"?"Out "+m+" min. Have a seat.":"Logged at "+hm(Date.now())+"."}); }
+  if(s.kind==="class"&&LIVE[String(st.code)]){ const t=LIVE[String(st.code)], m=mins(Date.now()-t.outAt); checkin(String(st.code)); return flash({ok:true,h:K.inV,s:"Out "+m+" min. Have a seat."}); }
+  const open=s.kind==="class"?null:outNow().find(t=>t.code===String(st.code));
+  if(open){ logEv({type:"in",code:String(st.code),name:st.name}); return flash({ok:true,h:K.inV,s:"Logged at "+hm(Date.now())+"."}); }
   if(s.kind!=="class"){ logEv({type:"out",code:String(st.code),name:st.name,dest:""}); return flash({ok:true,h:K.outV,s:"Logged at "+hm(Date.now())+"."}); }
-  if(outNow().length>=p.maxOut)return flash({ok:false,h:"Wait a minute",s:p.maxOut+" already out. Try again when someone's back."});
+  if(outNow().length>=p.maxOut)return flash({ok:false,h:"Wait a minute",s:p.maxOut+" already out from this room. Try again when someone's back."});
   if(todayCount(String(st.code))>=p.dailyMax)return flash({ok:false,h:"No passes left today",s:"You've used "+p.dailyMax+" today. Ask your teacher."});
+  const pre=blocked(st,null,LIVE,Date.now()); if(pre)return flash(Object.assign({ok:false},pre)); // say no before "Where to?" when a building limit is already full
   pickFor=st; drawTerm();
 }
-function pick(dest){ const st=pickFor, p=pol(sel); pickFor=null;
-  const n=outNow().filter(t=>t.dest===dest).length, lim=p.placeMax&&p.placeMax[dest];
-  if(lim&&n>=lim)return flash({ok:false,h:dest+" is full",s:n+" already there. Try again in a minute."});
-  logEv({type:"out",code:String(st.code),name:st.name,dest:dest});
-  flash({ok:true,h:"Pass started: "+dest,s:"Back by "+hm(Date.now()+p.warnMin*60000)+". Type your code again when you\'re back."}); }
+function pick(dest){ const st=pickFor, p=pol(sel); pickFor=null; checkout(st,dest).then(r=>{
+  if(r&&r.blocked)return flash(Object.assign({ok:false},r.blocked));
+  flash({ok:true,h:"Pass started: "+dest,s:"Back by "+hm(Date.now()+p.warnMin*60000)+". Type your code again when you\'re back."}); }); }
+// Checkout is a transaction on the shared state: two doors racing for the last spot can't both get it.
+// With the internet down it checks the caps against this laptop's last copy (best effort) and queues the trip; the log stays complete.
+function liveEntry(st,dest){ return {name:st.name,grade:st.grade||"",gender:st.gender||"",room:sel.id,roomName:sel.name,dest:dest,outAt:Date.now(),by:me.email}; }
+function evData(type,st,dest,extra){ return Object.assign({sessionId:sel.id,rosterId:sel.rosterId||"",by:me.email,device:DEVICE,atMs:Date.now(),at:TS(),type:type,code:String(st.code),name:st.name,dest:dest||""},extra||{}); }
+function checkout(st,dest){
+  const ref=fdb.collection("hpLive").doc("state"), ev=fdb.collection("hpEvents").doc(), now=Date.now();
+  const offlineWay=()=>{ const b=blocked(st,dest,LIVE,now); if(b)return {blocked:b};
+    ref.set({out:{[String(st.code)]:liveEntry(st,dest)},updatedBy:me.email,updatedAt:TS()},{merge:true}).catch(()=>{}); ev.set(evData("out",st,dest,{offline:true})).catch(()=>{}); return null; };
+  if(!online||!fdb.runTransaction)return Promise.resolve(offlineWay());
+  return fdb.runTransaction(async tx=>{ const d=await tx.get(ref), out=(d.exists&&d.data().out)||{};
+    if(out[String(st.code)])return {blocked:{h:"Already out",s:"Type your code at the door you left from to come back."}};
+    const b=blocked(st,dest,out,now); if(b)return {blocked:b};
+    tx.set(ref,{out:{[String(st.code)]:liveEntry(st,dest)},updatedBy:me.email,updatedAt:TS()},{merge:true}); tx.set(ev,evData("out",st,dest)); return null;
+  }).catch(()=>offlineWay()); }
+function checkin(code){ const t=LIVE[code]; if(!t)return;
+  const ref=fdb.collection("hpLive").doc("state"), roomSel=sel;
+  const s=sessions.find(x=>x.id===t.room)||roomSel, base={sessionId:s.id,rosterId:s.rosterId||"",by:me.email,device:DEVICE,atMs:Date.now(),at:TS(),type:"in",code:code,name:t.name};
+  const offlineWay=()=>ref.update({["out."+code]:firebase.firestore.FieldValue.delete(),updatedBy:me.email,updatedAt:TS()}).catch(()=>{});
+  if(!online||!fdb.runTransaction)offlineWay();
+  else fdb.runTransaction(async tx=>{ const d=await tx.get(ref), out=Object.assign({},(d.exists&&d.data().out)||{}); delete out[code]; tx.set(ref,{out:out,updatedBy:me.email,updatedAt:TS()}); }).catch(offlineWay);
+  fdb.collection("hpEvents").doc().set(base).catch(e=>toast("Didn't save: "+e.message)); }
 let flashT=null;
 function flash(x){ say=x; drawTerm(); clearTimeout(flashT); flashT=setTimeout(()=>{ say=null; drawTerm(); },x.ok?3500:4500); }
 
@@ -252,8 +313,9 @@ document.addEventListener("click",e=>{
   if(t.dataset.dest){ pick(t.dataset.dest); return; }
   if(t.dataset.open){ sel=sessions.find(s=>s.id===t.dataset.open); tab="out"; q=""; view="session"; watch(sel); draw(); return; }
   if(t.dataset.tab){ tab=t.dataset.tab; draw(); return; }
-  if(t.dataset.back){ const tr=outNow().find(x=>x.code===t.dataset.back); if(tr)logEv({type:"in",code:tr.code,name:tr.name,manual:true}); return; }
+  if(t.dataset.back){ if(sel.kind==="class"||t.hasAttribute("data-bldg")){ checkin(t.dataset.back); return; } const tr=outNow().find(x=>x.code===t.dataset.back); if(tr)logEv({type:"in",code:tr.code,name:tr.name,manual:true}); return; }
   if(t.dataset.mark){ const st=student(sel,t.dataset.mark); if(st)logEv({type:"out",code:String(st.code),name:st.name,dest:"",manual:true}); return; }
+  if(t.dataset.brdel){ BRULES=BRULES.filter((r,i)=>i!==+t.dataset.brdel); fdb.collection("hpPolicy").doc("building").set({rules:BRULES,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); draw(); return; }
   if(t.dataset.roster){ editR=t.dataset.roster; view="roster"; draw(); return; }
   if(t.dataset.rmstu!=null&&t.dataset.rmstu!==undefined&&t.hasAttribute("data-rmstu")){ const r=rosters.find(x=>x.id===editR), l=(r.students||[]).slice(); l.splice(+t.dataset.rmstu,1); saveRoster(r,l); return; }
   switch(a){
@@ -262,15 +324,18 @@ document.addEventListener("click",e=>{
     case "seed": seed(); break;
     case "mksess": mkSess(); break;
     case "addstu": { const r=rosters.find(x=>x.id===editR), c=$("nsCode").value.replace(/\D/g,""), n=$("nsName").value.trim(); if(!c||!n)return toast("Add a code and a name");
-      if((r.students||[]).some(x=>String(x.code)===c))return toast("That code is taken"); saveRoster(r,(r.students||[]).concat([{code:c,name:n,grade:""}])); $("nsCode").value=""; $("nsName").value=""; break; }
+      if((r.students||[]).some(x=>String(x.code)===c))return toast("That code is taken"); saveRoster(r,(r.students||[]).concat([{code:c,name:n,grade:$("nsGrade").value.replace(/\D/g,""),gender:$("nsGender").value}])); $("nsCode").value=""; $("nsName").value=""; break; }
     case "savepol": savePol(); break;
+    case "savebr": saveBR(); break;
+    case "seedbldg": seedBldg(); break;
     case "archive": if(confirm("Hide "+sel.name+"? Its history is kept."))fdb.collection("hpSessions").doc(sel.id).update({archived:true,updatedBy:me.email}).then(()=>{}).catch(e=>toast(e.message)), view="home", sel=null, draw(); break;
     case "tcancel": pickFor=null; drawTerm(); break;
     case "term": code=""; say=null; pickFor=null; view="terminal"; history.replaceState(null,"","?terminal="+encodeURIComponent(sel.id)); drawTerm(); if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{}); break;
     case "tleave": view="session"; tab="out"; history.replaceState(null,"",location.pathname); draw(); break;
   }
 });
-document.addEventListener("input",e=>{ if(e.target.matches("[data-search]")){ q=e.target.value; draw(); } });
+document.addEventListener("change",e=>{ if(e.target.matches("select"))e.target.dataset.dirty="1"; });
+document.addEventListener("input",e=>{ if(e.target.matches("input,select"))e.target.dataset.dirty="1"; if(e.target.matches("[data-search]")){ q=e.target.value; draw(); } });
 // names stay in the teacher's view: leaving the terminal takes a 1.5-second press-and-hold, so a student can't just tap into it
 let holdT=null;
 document.addEventListener("pointerdown",e=>{ if(e.target.closest("#tleave")){ const b=e.target.closest("#tleave"); b.textContent="Keep holding…"; holdT=setTimeout(()=>{ view="session"; tab="out"; history.replaceState(null,"",location.pathname); if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); draw(); },1500); } });
@@ -283,6 +348,14 @@ function seed(){
   const n=rosters.filter(r=>r.practice).length+1, ref=fdb.collection("hpRosters").doc();
   const students=Array.from({length:24},(_,i)=>({code:String(1000+n*100+i+1),name:"Test Student "+String(i+1).padStart(2,"0"),grade:""}));
   ref.set({name:"Practice roster "+n,practice:true,students:students,owner:me.email,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); toast("Practice roster made: codes "+students[0].code+"–"+students[23].code);
+}
+function seedBldg(){
+  const rref=fdb.collection("hpRosters").doc(), grades=[6,7,8,9,10,11,12];
+  const students=Array.from({length:60},(_,i)=>({code:String(2001+i),name:"Test Student "+String(i+1).padStart(2,"0"),grade:String(grades[i%7]),gender:i%2?"F":"M"}));
+  rref.set({name:"Practice building roster",practice:true,students:students,owner:me.email,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message));
+  ["Room A (HS)","Room B (HS)","Room C (JH)","Room D (JH)"].forEach((n,k)=>fdb.collection("hpSessions").doc().set({name:n,kind:"class",rosterId:rref.id,policy:{maxOut:2,placeMax:{Bathroom:2},warnMin:8,longMin:15,dailyMax:3,dests:DEF_DESTS},owner:me.email,updatedBy:me.email,createdAtMs:Date.now()+k,updatedAt:TS(),archived:false}).catch(e=>toast(e.message)));
+  if(!BRULES.length){ BRULES=[{label:"HS boys, whole building",level:"HS",gender:"M",grade:"",dest:"",from:"",to:"",max:1}]; fdb.collection("hpPolicy").doc("building").set({rules:BRULES,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); }
+  toast("Practice building ready: codes 2001–2060 (odd codes are boys), Rooms A–D, HS boys limit 1");
 }
 function saveRoster(r,list){ fdb.collection("hpRosters").doc(r.id).update({students:list,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); }
 function mkSess(){ const name=$("ssName").value.trim(); if(!name)return toast("Give it a name");
