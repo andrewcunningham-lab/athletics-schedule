@@ -279,7 +279,10 @@
     } else list=(gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
     el.innerHTML='<h2 class="sh-h">Today<small>'+escH(title)+'</small></h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
-    if(wide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
+    // wide screens open today's first game beside the calendar; with no game today, nothing is held open (Andrew, Dec 31)
+    if(paneWide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
+    else if(!drawerId)document.body.classList.remove("sh-drawer");
+    try{ localStorage.setItem("sbPane",paneWide()&&gt.length?"1":"0"); }catch(_){}
     loadTodayGames(drawToday);
     if(!wx)loadWx(drawToday);
   }
@@ -294,6 +297,7 @@
   // ---------- One Game, One Place (laptop: right column; phone: full page) ----------
   var drawerId=null, drawerGame=null;
   function wide(){ return window.matchMedia("(min-width:1200px)").matches; }
+  function paneWide(){ return window.matchMedia("(min-width:1500px)").matches; } // room for the game page beside the calendar
   function canEditGame(g){ var st=S(), h=H(); return !!st.canEdit||!!(st.gameTeams&&st.gameTeams.length&&h.canGameFor&&h.canGameFor(g.team)); }
   function pillSt(kind,txt){ return '<span class="dpill '+kind+'">'+(kind==="ok"?"✓ ":kind==="need"?"! ":"")+escH(txt)+'</span>'; }
   function openDrawer(g,quiet){
@@ -311,7 +315,7 @@
   var drawerExtra={su:{},asg:{},cf:{}};
   function closeDrawer(){ drawerId=null; drawerGame=null; document.body.classList.remove("sh-drawer"); var el=$("shDrawer"); if(!el)return;
     // phone: keep the page's content while it slides away to the right, then empty it
-    if(wide()||matchMedia("(prefers-reduced-motion: reduce)").matches) el.innerHTML=""; else setTimeout(function(){ if(!drawerId) el.innerHTML=""; },400); }
+    if(paneWide()||matchMedia("(prefers-reduced-motion: reduce)").matches) el.innerHTML=""; else setTimeout(function(){ if(!drawerId) el.innerHTML=""; },400); }
   function drawDrawer(){
     var el=$("shDrawer"), g=drawerGame; if(!el||!g)return;
     var h=H(), st=S(), FAC=h.FAC, ev=h.isEvents(g.team), home=g.ha!=="A";

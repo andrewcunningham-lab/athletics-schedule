@@ -29,7 +29,7 @@ try{ if(!location.search&&!location.hash&&/\/(index\.html)?$/.test(location.path
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261129a"></script>
 <script src="finance.js?v=20261212b"></script>
-<link rel="stylesheet" href="shell.css?v=20261231a">
+<link rel="stylesheet" href="shell.css?v=20261231b">
 <style>
 html,body{margin:0}
 
@@ -373,7 +373,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231p"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20261231q"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
@@ -382,7 +382,8 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   if(q.get("demo")==="1"){ r=(q.get("as")||"public")==="public"?"public":"staff"; b.classList.add("sb-demo"); }
   else { try{ r=localStorage.getItem("sbRole"); }catch(_){} }
   var staff=r==="staff"; b.classList.add(staff?"sh-staff":"sh-public");
-  if(staff&&matchMedia("(min-width:1200px)").matches) b.classList.add("sh-drawer"); })();
+  var pane; try{ pane=localStorage.getItem("sbPane")==="1"; }catch(_){}
+  if(staff&&pane&&matchMedia("(min-width:1500px)").matches) b.classList.add("sh-drawer"); })(); /* hold the game column only if last time it opened with a game */
 </script>
 
 <header class="bar">
@@ -2676,7 +2677,7 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="countdown.js?v=20261231b"></script>
-<script src="shell.js?v=20261231i"></script>
+<script src="shell.js?v=20261231j"></script>
 <script src="gesture.js?v=20261231c"></script>
 <script src="celebrate.js?v=20261231b"></script>
 <script src="guide.js?v=20261231c"></script>

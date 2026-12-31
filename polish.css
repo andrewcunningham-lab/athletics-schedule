@@ -314,10 +314,15 @@ body.sh-public .bar #authBtn{text-decoration:none!important;font:600 15px var(--
 /* the month grid takes its room before the games arrive, so the day list below doesn't jump */
 .grid:empty{min-height:330px}
 @media (min-width:901px){.grid:empty{min-height:620px}}
-/* laptop staff: the game page column is always there, like Mail's reading pane, so opening a game never moves the calendar */
-@media (min-width:1200px){
-  body.sh-staff.sh-drawer .sh-drawer-col:empty{display:grid;place-items:center;color:var(--sub);font:500 15px var(--ui)}
-  body.sh-staff.sh-drawer .sh-drawer-col:empty::before{content:"No game selected"}
+/* laptop: the game page sits beside the calendar only on a wide screen (1500px+). On a regular laptop it floats over the
+   right side instead, so the calendar keeps its full width. An empty game column is never shown (Andrew, Dec 31). */
+body.sh-staff.sh-drawer .sh-drawer-col:empty{display:none!important}
+@media (min-width:1200px) and (max-width:1499px){
+  body.sh-staff.sh-drawer{padding-right:16px!important}
+  .sh-drawer-col{top:12px!important;bottom:12px!important;right:12px!important;border-radius:20px;background:color-mix(in srgb,var(--ink) 6%,var(--ground))!important;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 .5px var(--hair)!important;transition:transform 300ms var(--ease-drawer),opacity 200ms ease,display 300ms allow-discrete}
+  body.sb-demo .sh-drawer-col{top:68px!important}
+  @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:translateX(24px);opacity:0} }
+  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(24px);opacity:0;transition:transform 200ms var(--ease-out),opacity 160ms ease,display 200ms allow-discrete}
 }
 
 /* ---------- mobile-native (Dec 31): feels installed, not like a web page ---------- */
