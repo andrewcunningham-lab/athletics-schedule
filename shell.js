@@ -131,7 +131,7 @@
     var dr=document.createElement("aside"); dr.id="shDrawer"; dr.className="sh-drawer-col"; dr.setAttribute("aria-label","Game page"); document.body.appendChild(dr);
     var mh=document.querySelector(".mhead");
     var cta=document.createElement("button"); cta.className="sh-cta"; cta.id="shCta"; cta.type="button";
-    cta.innerHTML='<span><b>Sign Up to Work a Game</b><small>Gate, book, clock &amp; concessions • Approved worker email</small></span><span class="arr" aria-hidden="true">→</span>';
+    cta.innerHTML='<span class="cta-ic" aria-hidden="true">'+svg("personcheck")+'</span><span class="cta-tx"><b>Sign up to work a game</b><small>Gate, book, clock or concessions. Use your approved worker email.</small></span><span class="arr" aria-hidden="true">'+svg("chev")+'</span>';
     cta.addEventListener("click",function(){ var w=$("wkBtn"); if(w)w.click(); });
     if(mh)mh.parentNode.insertBefore(cta,mh);
     // Public: Games | Practices switch above the month (Andrew, Dec 21). It drives the scheduler's own switch.

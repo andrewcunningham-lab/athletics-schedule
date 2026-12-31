@@ -261,3 +261,28 @@ th,.dow,.mgh,.sph,.flag{text-transform:none!important;letter-spacing:.01em!impor
 .ix-tabs{display:inline-flex!important;gap:0!important;border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:10px;padding:2px;margin-bottom:14px}
 .ix-tabs button{border:0!important;border-radius:8px!important;padding:6px 14px!important;font:600 13.5px var(--ui)!important;color:var(--ink)!important;background:transparent!important;box-shadow:none!important}
 .ix-tabs button[aria-pressed="true"],.ix-tabs button.on,.ix-tabs button[aria-selected="true"]{background:var(--card)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important}
+
+/* ---------- visitor view: quiet header, sign-up as one list row, iOS segmented switch, Next up as a card ---------- */
+body.sh-public .bar{min-height:56px;padding:8px 16px!important}
+body.sh-public .bar .brand img{width:34px;height:auto}
+body.sh-public .bar h1{font:700 19px/1.15 var(--ui)!important;letter-spacing:-.01em!important;text-transform:none!important}
+body.sh-public .bar h1 span{color:inherit!important}
+body.sh-public .bar #who{display:none}
+body.sh-public .bar #authBtn{text-decoration:none!important;font:600 15px var(--ui)!important;color:#fff!important;background:rgba(255,255,255,.14)!important;border-radius:999px!important;padding:7px 14px!important}
+.sh-cta{background:var(--card)!important;color:var(--ink)!important;border-radius:var(--r-card)!important;box-shadow:var(--lift)!important;padding:12px 14px!important;gap:12px!important;justify-content:flex-start!important}
+.sh-cta .cta-ic{flex:none;width:40px;height:40px;border-radius:10px;background:var(--scarlet);color:#fff;display:grid;place-items:center}
+.sh-cta .cta-ic svg{width:22px;height:22px}
+.sh-cta .cta-tx{flex:1;min-width:0}
+.sh-cta b{font:600 17px/1.25 var(--ui)!important;letter-spacing:-.01em!important}
+.sh-cta small{font-size:14px!important;color:var(--sub);opacity:1!important;margin-top:2px}
+.sh-cta span.arr{color:#c7c7cc;display:grid}
+.sh-cta span.arr svg{width:14px;height:14px}
+.sh-pubsw{border:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;padding:2px!important;border-radius:10px!important;gap:0!important}
+.sh-pubsw button{font:600 14.5px var(--ui)!important;padding:7px 0!important;border-radius:8px!important}
+.sh-pubsw button[aria-pressed="true"]{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sh-next{background:var(--card)!important;color:var(--ink)!important;box-shadow:var(--lift);border-radius:var(--r-card)!important;padding:16px 18px!important}
+.sh-next .deyebrow{color:var(--scarlet)!important;font:600 13px var(--ui)!important;letter-spacing:0!important;text-transform:none!important}
+.sh-next h2{font:700 22px/1.2 var(--ui)!important;letter-spacing:-.015em}
+.sh-next div:last-child{color:var(--sub)}
+.daylist h3{text-transform:none!important;letter-spacing:-.01em!important}
+@media (max-width:480px){body.sh-public .bar h1{font-size:17px!important}}
