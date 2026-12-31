@@ -253,5 +253,16 @@ service cloud.firestore {
     match /hpAlerts/{id} {
       allow read: if cxStaff();
       allow write: if false; }
+    // Shot form pilot (Dec 30): practice athletes + their sessions (stats and form notes only; the film stays on the device). Never deleted, archived instead.
+    match /cvAthletes/{id} {
+      allow read: if cxStaff();
+      allow create: if cxStaff() && request.resource.data.owner == cxMe() && request.resource.data.updatedBy == cxMe() && request.resource.data.practice == true && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow update: if cxStaff() && request.resource.data.updatedBy == cxMe() && request.resource.data.owner == resource.data.owner && request.resource.data.practice == true && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow delete: if false; }
+    match /cvSessions/{id} {
+      allow read: if cxStaff();
+      allow create: if cxStaff() && request.resource.data.owner == cxMe() && request.resource.data.updatedBy == cxMe() && request.resource.data.shots is list && request.resource.data.shots.size() <= 200 && exists(/databases/$(database)/documents/cvAthletes/$(request.resource.data.athleteId));
+      allow update: if cxStaff() && request.resource.data.updatedBy == cxMe() && request.resource.data.owner == resource.data.owner && request.resource.data.athleteId == resource.data.athleteId && request.resource.data.shots is list && request.resource.data.shots.size() <= 200;
+      allow delete: if false; }
   }
 }

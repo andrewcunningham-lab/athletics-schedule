@@ -13,7 +13,7 @@
   var GROUPS=[
     ["Game Ops",["cxBtn","hpBtn","refBtn","txBtn","cfBtn","psBtn","wrBtn","waBtn","weBtn","bdBtn","admBoardsBtn"]],
     ["Money & Records",["spBtn","admSpendBtn","chBtn","exportBtn","backupBtn"]],
-    ["Coach & Safety",["hbBtn","fmBtn","fmCoachBtn","attUpBtn","attBtn","eqBtn","eqCoachBtn","coachBtn"]],
+    ["Coach & Safety",["cvBtn","hbBtn","fmBtn","fmCoachBtn","attUpBtn","attBtn","eqBtn","eqCoachBtn","coachBtn"]],
     ["Season setup",["fileBtn","mirrorBtn","renameBtn","dupBtn","importBtn"]]
   ];
   function label(b){ var t=b.childNodes[0]&&b.childNodes[0].nodeType===3?b.childNodes[0].textContent:b.textContent; return String(t).replace(/\s+/g," ").trim(); }

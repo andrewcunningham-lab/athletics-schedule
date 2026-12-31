@@ -189,5 +189,21 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("staff read the sent-alerts log", assertSucceeds(getDoc(doc(C, "hpAlerts", "a1"))));
     await t("nobody in the app writes the sent-alerts log", assertFails(setDoc(doc(A, "hpAlerts", "a1"), { what: "x", sentAtMs: 1 })));
     await t("stranger can't read the sent-alerts log", assertFails(getDoc(doc(X, "hpAlerts", "a1")))); }
+  // --- Shot form pilot (Dec 30): practice athletes only; sessions keep stats + form notes; nothing deleted
+  { const C = as(COACH), A = as(AD), X = as(OTHER);
+    const at = (by, o) => Object.assign({ name: "Practice Shooter 1", practice: true, owner: by, updatedBy: by, createdAtMs: 1, updatedAt: serverTimestamp(), archived: false }, o);
+    await t("coach adds a practice athlete", assertSucceeds(setDoc(doc(C, "cvAthletes", "p1"), at(COACH))));
+    await t("athlete must be marked practice during the pilot", assertFails(setDoc(doc(C, "cvAthletes", "p2"), at(COACH, { practice: false }))));
+    await t("athlete can't be added in someone else's name", assertFails(setDoc(doc(C, "cvAthletes", "p3"), at(AD))));
+    await t("nobody deletes an athlete", assertFails(deleteDoc(doc(A, "cvAthletes", "p1"))));
+    await t("stranger can't read athletes", assertFails(getDoc(doc(X, "cvAthletes", "p1"))));
+    const ss = (by, o) => Object.assign({ athleteId: "p1", mode: "shootaround", view: "side", rimSet: true, shots: [{ t: 1.6, hand: "R", auto: "made", made: true, cp: {} }], owner: by, updatedBy: by, createdAtMs: 1, updatedAt: serverTimestamp(), archived: false }, o);
+    await t("coach saves a session", assertSucceeds(setDoc(doc(C, "cvSessions", "s1"), ss(COACH))));
+    await t("session for an athlete that doesn't exist is refused", assertFails(setDoc(doc(C, "cvSessions", "s2"), ss(COACH, { athleteId: "nope" }))));
+    await t("session is capped at 200 shots", assertFails(setDoc(doc(C, "cvSessions", "s3"), ss(COACH, { shots: Array(201).fill({ t: 1 }) }))));
+    await t("AD fixes a make/miss", assertSucceeds(updateDoc(doc(A, "cvSessions", "s1"), { shots: [{ t: 1.6, made: false }], updatedBy: AD })));
+    await t("session can't be moved to another athlete", assertFails(updateDoc(doc(A, "cvSessions", "s1"), { athleteId: "p9", updatedBy: AD })));
+    await t("nobody deletes a session", assertFails(deleteDoc(doc(A, "cvSessions", "s1"))));
+    await t("stranger can't read sessions", assertFails(getDoc(doc(X, "cvSessions", "s1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
