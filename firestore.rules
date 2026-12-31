@@ -245,7 +245,13 @@ service cloud.firestore {
       allow delete: if false; }
     match /hpPolicy/{id} {
       allow read: if cxStaff();
-      allow create, update: if cxStaff() && id == 'building' && request.resource.data.updatedBy == cxMe() && request.resource.data.rules is list && request.resource.data.rules.size() <= 50;
+      allow create, update: if cxStaff() && request.resource.data.updatedBy == cxMe() && (
+        (id == 'building' && request.resource.data.rules is list && request.resource.data.rules.size() <= 50) ||
+        (id == 'alerts' && request.resource.data.on is bool && request.resource.data.to is list && request.resource.data.to.size() <= 20 && request.resource.data.longMin is int && request.resource.data.longMin >= 1));
       allow delete: if false; }
+    // emails the alerts script has sent (only the script writes these, with its own Google access)
+    match /hpAlerts/{id} {
+      allow read: if cxStaff();
+      allow write: if false; }
   }
 }

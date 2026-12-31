@@ -60,6 +60,14 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 .dests button:disabled{opacity:.4}
 .foot{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font:700 14px system-ui;color:var(--mut)}
 .msg{max-width:520px;margin:12svh auto;padding:24px;text-align:center}.msg img{width:130px}
+.office .owrap{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px}
+.ostats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media (max-width:700px){ .ostats{grid-template-columns:repeat(2,1fr)} }
+.ostat{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px}.ostat b{display:block;font:900 52px/1 system-ui;font-variant-numeric:tabular-nums}.ostat span{font:700 15px system-ui;color:var(--mut)}
+.ostat.long{border-color:var(--sc2)}.ostat.long b{color:var(--sc2)}.ostat.warn{border-color:var(--gold)}.ostat.warn b{color:var(--gold)}
+.ogrid{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:start}@media (max-width:900px){ .ogrid{grid-template-columns:1fr} }
+.oroom{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font:700 15px system-ui}.oroom b{text-align:right}
+.pops{position:fixed;right:16px;top:70px;display:flex;flex-direction:column;gap:10px;z-index:60;width:min(420px,92vw)}
+.pop{background:var(--sc);color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5);display:grid;gap:6px}.pop b{font:900 19px system-ui}.pop span{font:600 14px system-ui}.pop .mbtn{justify-self:start;background:#fff;color:#000;border-color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#000;font:800 17px system-ui;padding:12px 18px;border-radius:14px;z-index:80}
 </style>
 </head>
@@ -110,9 +118,9 @@ const fdb=firebase.firestore(), fauth=firebase.auth();
 const ready=fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("hallpass-sw.js",{scope:"./hallpass"}).catch(()=>{});
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-let me=null, LIVE={}, BRULES=[], rosters=[], sessions=[], events=[], pending=0, online=navigator.onLine, view="home", sel=null, tab="out", q="";
+let me=null, LIVE={}, BRULES=[], ALERTS={}, SENT=[], HIST=[], hf={span:'today',room:'',q:'',long:false}, rosters=[], sessions=[], events=[], pending=0, online=navigator.onLine, view="home", sel=null, tab="out", q="";
 addEventListener("online",()=>{ online=true; draw(); }); addEventListener("offline",()=>{ online=false; draw(); });
-const params=new URLSearchParams(location.search), TERM=params.get("terminal");
+const params=new URLSearchParams(location.search), TERM=params.get("terminal"), OFFICE=params.has("office");
 
 fauth.onAuthStateChanged(async u=>{
   if(!u)return show('<div class="msg"><img alt="" src="'+LOGO+'"><h2>Hall pass</h2><p>Sign in on the schedule first (staff sign-in), then open Hall pass from Tools.</p><p><a class="mbtn" href="./?from=hallpass">Go to the schedule</a></p></div>');
@@ -129,7 +137,11 @@ function start(){
   // ONE shared live state for the whole building: every room and terminal reads and writes the same "who's out" list
   fdb.collection("hpLive").doc("state").onSnapshot({includeMetadataChanges:true},d=>{ LIVE=(d.exists&&d.data().out)||{}; draw(); });
   fdb.collection("hpPolicy").doc("building").onSnapshot(d=>{ BRULES=(d.exists&&d.data().rules)||[]; draw(); });
-  setInterval(()=>{ if(view==="session"&&(tab==="out"||tab==="bldg"))draw(); },15000); // keep the minutes ticking on the board
+  fdb.collection("hpPolicy").doc("alerts").onSnapshot(d=>{ ALERTS=(d.exists&&d.data())||{}; draw(); });
+  fdb.collection("hpAlerts").orderBy("sentAtMs","desc").limit(30).onSnapshot(sn=>{ SENT=sn.docs.map(d=>d.data()); draw(); },()=>{});
+  if(OFFICE){ view="office"; officeWatch(); }
+  setInterval(()=>{ if(view==="session"&&(tab==="out"||tab==="bldg"))draw(); },15000);
+  setInterval(()=>{ if(view==="office")drawOffice(); },5000); // keep the minutes ticking on the board
 }
 function watch(s){ if(evUnsub)evUnsub(); events=[];
   evUnsub=fdb.collection("hpEvents").where("sessionId","==",s.id).onSnapshot({includeMetadataChanges:true},sn=>{ events=sn.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.atMs||0)-(b.atMs||0)); pending=sn.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).length; draw(); }); }
@@ -166,14 +178,15 @@ function bar(sub){ return '<div class="bar"><img alt="" src="'+LOGO+'"><div clas
 function draw(){
   if(!me)return;
   if(view==="terminal"&&sel)return drawTerm();
+  if(view==="office")return drawOffice();
   let h=bar(sel&&view==="session"?sel.name:"")+'<div class="wrap">';
-  if(view==="home")h+=homeHtml(); else if(view==="session"&&sel)h+=sessionHtml(); else if(view==="roster")h+=rosterHtml(); else if(view==="new")h+=newHtml();
+  if(view==="home")h+=homeHtml(); else if(view==="hist")h+=bhistHtml(); else if(view==="alerts")h+=alertsHtml(); else if(view==="session"&&sel)h+=sessionHtml(); else if(view==="roster")h+=rosterHtml(); else if(view==="new")h+=newHtml();
   // keep what someone is typing when a sync redraws the page
-  const keep={}; document.querySelectorAll("input[id]").forEach(i=>{ if(!i.dataset.dirty&&document.activeElement!==i)return; keep[i.id]=[i.value,document.activeElement===i,i.selectionStart]; });
+  const keep={}; document.querySelectorAll("input[id],textarea[id],select[id]").forEach(i=>{ if(!i.dataset.dirty&&document.activeElement!==i)return; keep[i.id]=[i.type==="checkbox"?i.checked:i.value,document.activeElement===i,i.selectionStart]; });
   const keepBR={}; document.querySelectorAll("[data-br]").forEach(el=>{ if(el.dataset.dirty)keepBR[el.dataset.br+"|"+el.dataset.i]=el.value; });
   show(h+'</div>');
   document.querySelectorAll("[data-br]").forEach(el=>{ const k=el.dataset.br+"|"+el.dataset.i; if(k in keepBR){ el.value=keepBR[k]; el.dataset.dirty="1"; } });
-  Object.keys(keep).forEach(id=>{ const i=$(id); if(i&&i.type!=="file"){ i.value=keep[id][0]; i.dataset.dirty="1"; if(keep[id][1]){ i.focus(); try{ i.setSelectionRange(keep[id][2],keep[id][2]); }catch(e){} } } });
+  Object.keys(keep).forEach(id=>{ const i=$(id); if(i&&i.type!=="file"){ if(i.type==="checkbox")i.checked=keep[id][0]; else i.value=keep[id][0]; i.dataset.dirty="1"; if(keep[id][1]){ i.focus(); try{ i.setSelectionRange(keep[id][2],keep[id][2]); }catch(e){} } } });
 }
 function homeHtml(){
   return '<div class="card"><h2>Sessions</h2><p class="small">A session is one roster at one door: a class period, a game\'s student entrance, or a bus. Open one to see who\'s out, or start its door terminal.</p>'+
@@ -181,6 +194,7 @@ function homeHtml(){
     '<button data-a="new" style="border-style:dashed">+ New session<small>Classroom, game door or bus</small></button></div></div>'+
     '<div class="card"><h2>Rosters</h2>'+(rosters.length?'<table><thead><tr><th>Roster</th><th class="n">Students</th><th></th></tr></thead><tbody>'+rosters.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(r.practice?' <span class="tag">practice</span>':'')+'</td><td class="n">'+(r.students||[]).length+'</td><td class="n"><button class="mbtn" data-roster="'+esc(r.id)+'">Edit</button></td></tr>').join("")+'</tbody></table>':'<p>No rosters yet.</p>')+
     '<p><button class="mbtn pri" data-a="seedbldg">Set up a practice building (60 test students, Rooms A–D)</button> <button class="mbtn" data-a="seed">Just a practice roster (24)</button></p><p class="small">Pilot rule: practice rosters only, "Test Student 01" and so on with made-up codes and grades. A real roster comes later, through the school.</p></div>'+
+    '<div class="card"><h2>History and email alerts</h2><p class="small">Every trip from every room is kept for good: nothing in the log can be edited or deleted.</p><p><button class="mbtn pri" data-a="officev">Office screen (whole school)</button> <button class="mbtn" data-a="histv">Building history</button> <button class="mbtn" data-a="alertv">Email alerts</button></p></div>'+
     brulesHtml()+
     '<p><a class="mbtn" href="./?from=hallpass">Back to the schedule</a></p>';
 }
@@ -199,6 +213,67 @@ function brulesHtml(){
 function saveBR(){ const rows={}; document.querySelectorAll("[data-br]").forEach(el=>{ const i=el.dataset.i; (rows[i]=rows[i]||{})[el.dataset.br]=el.value.trim(); });
   const rules=Object.keys(rows).sort((a,b)=>a-b).map(i=>rows[i]).filter(r=>parseInt(r.max,10)>0).map(r=>({label:r.label||"Limit",level:r.level,gender:r.gender,grade:r.grade,dest:r.dest,from:r.from,to:r.to,max:parseInt(r.max,10)}));
   fdb.collection("hpPolicy").doc("building").set({rules:rules,updatedBy:me.email,updatedAt:TS()}).catch(e=>toast(e.message)); BRULES=rules; document.querySelectorAll("[data-br]").forEach(el=>delete el.dataset.dirty); toast("Limits saved"); draw(); }
+// ---------- building history: every trip, every room, every day ----------
+const DAY=86400000, startOf=d=>{ const x=new Date(d); x.setHours(0,0,0,0); return x.getTime(); };
+function spanStart(){ const t=startOf(Date.now()); return hf.span==="today"?t:hf.span==="week"?t-6*DAY:hf.span==="month"?t-29*DAY:hf.span==="year"?t-364*DAY:0; }
+function loadHist(){ let q=fdb.collection("hpEvents"); const st=spanStart(); if(st)q=q.where("atMs",">=",st);
+  q.get().then(sn=>{ const ev=sn.docs.map(d=>d.data()).sort((a,b)=>a.atMs-b.atMs), open={}, list=[];
+    ev.forEach(e=>{ const key=e.sessionId+"|"+e.code; if(e.type==="out"){ const t={code:e.code,name:e.name,dest:e.dest||"",room:e.sessionId,outAt:e.atMs,outBy:e.by,inAt:null,inBy:""}; list.push(t); open[key]=t; }
+      else if(e.type==="in"&&open[key]){ open[key].inAt=e.atMs; open[key].inBy=e.by; delete open[key]; } });
+    HIST=list; if(view==="hist")draw(); }).catch(e=>toast("Couldn't load the history: "+e.message)); }
+function histRows(){ const ql=hf.q.toLowerCase();
+  return HIST.filter(t=>(!hf.room||t.room===hf.room)&&(!ql||String(t.name).toLowerCase().indexOf(ql)>=0||String(t.code).indexOf(ql)>=0||String(t.dest).toLowerCase().indexOf(ql)>=0)&&(!hf.long||(t.inAt?mins(t.inAt-t.outAt):mins(Date.now()-t.outAt))>=pol(sessions.find(s=>s.id===t.room)).longMin)).reverse(); }
+const roomName=id=>(sessions.find(s=>s.id===id)||{}).name||"(hidden room)";
+function bhistHtml(){
+  const rows=histRows(), opt=(v,l,cur)=>'<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>';
+  return '<div class="card"><h2>Building history</h2><div class="grid2"><label class="field"><span>When</span><select id="hfSpan" data-hf="span">'+[["today","Today"],["week","Last 7 days"],["month","Last 30 days"],["year","Last 12 months"],["all","Everything"]].map(x=>opt(x[0],x[1],hf.span)).join("")+'</select></label>'+
+    '<label class="field"><span>Room</span><select id="hfRoom" data-hf="room">'+opt("","All rooms",hf.room)+sessions.filter(s=>s.kind==="class").map(s=>opt(s.id,s.name,hf.room)).join("")+'</select></label>'+
+    '<label class="field"><span>Search by name, code or place</span><input id="hfQ" data-hf="q" value="'+esc(hf.q)+'"></label><label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="hfLong" data-hf="long" style="width:26px;min-height:26px"'+(hf.long?' checked':'')+'><span style="margin:0">Only long trips</span></label></div>'+
+    '<p class="small">'+rows.length+' trips. <button class="mbtn" data-a="csv">Download as a spreadsheet</button> <button class="mbtn" data-a="home">Back</button></p>'+
+    '<table><thead><tr><th>Day</th><th>Student</th><th>Room</th><th>Where</th><th>Out</th><th>Back</th><th class="n">Minutes</th></tr></thead><tbody>'+rows.slice(0,500).map(t=>{ const m=t.inAt?mins(t.inAt-t.outAt):null, long=(m!=null?m:mins(Date.now()-t.outAt))>=pol(sessions.find(s=>s.id===t.room)).longMin;
+      return '<tr><td>'+new Date(t.outAt).toLocaleDateString("en-US",{month:"numeric",day:"numeric"})+'</td><td>'+esc(t.name)+' <span class="small">#'+esc(t.code)+'</span></td><td>'+esc(roomName(t.room))+'</td><td>'+esc(t.dest)+'</td><td>'+hm(t.outAt)+'</td><td>'+(t.inAt?hm(t.inAt):'<span class="tag">still out</span>')+'</td><td class="n">'+(m!=null?m:'')+(long?' <span class="tag long">long</span>':'')+'</td></tr>'; }).join("")+'</tbody></table>'+(rows.length>500?'<p class="small">Showing the newest 500. The spreadsheet has all of them.</p>':'')+'</div>';
+}
+function csv(){ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"', d=ms=>ms?new Date(ms).toLocaleString("en-US"):"";
+  const lines=[["Date out","Student","Code","Room","Where","Back","Minutes","Let out by","Checked back by"].map(q).join(",")].concat(histRows().reverse().map(t=>[d(t.outAt),t.name,t.code,roomName(t.room),t.dest,d(t.inAt),t.inAt?mins(t.inAt-t.outAt):"",t.outBy,t.inBy].map(q).join(",")));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv"})); a.download="hall-pass-history-"+iso(new Date())+".csv"; a.click(); }
+// ---------- email alerts (sent by the hall-pass-alerts Apps Script, which watches the shared list) ----------
+function alertsHtml(){
+  const a=Object.assign({on:false,to:[],longMin:15,daily:false,dailyAt:"15:30",limitHits:false},ALERTS);
+  return '<div class="card"><h2>Email alerts</h2><p class="small">When a student is out too long, these people get an email right away (name, room, where they went, when they left), so someone can go check. Nothing is sent until you add at least one address and turn it on.</p>'+
+    '<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="alOn" style="width:26px;min-height:26px"'+(a.on?' checked':'')+'><span style="margin:0"><b>Send alerts</b></span></label>'+
+    '<label class="field"><span>Who gets them (email addresses, one per line)</span><textarea id="alTo" rows="4" style="width:100%;font:700 16px system-ui;color:var(--ink);background:#000;border:1.5px solid var(--line);border-radius:10px;padding:9px 11px">'+esc((a.to||[]).join("\n"))+'</textarea></label>'+
+    '<div class="grid2"><label class="field"><span>Email when a student has been out this many minutes</span><input id="alLong" inputmode="numeric" value="'+esc(a.longMin)+'"></label>'+
+    '<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="alDaily" style="width:26px;min-height:26px"'+(a.daily?' checked':'')+'><span style="margin:0">Also send a summary of the day\'s trips at</span><input id="alAt" type="time" value="'+esc(a.dailyAt||"15:30")+'" style="max-width:140px"></label></div>'+
+    '<p><button class="mbtn pri" data-a="savealerts">Save</button> <button class="mbtn" data-a="home">Back</button></p>'+
+    '<h3>Sent alerts</h3>'+(SENT.length?'<table><thead><tr><th>When</th><th>What</th><th>To</th></tr></thead><tbody>'+SENT.map(x=>'<tr><td>'+new Date(x.sentAtMs).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})+'</td><td>'+esc(x.what||"")+'</td><td class="small">'+esc((x.to||[]).join(", "))+'</td></tr>').join("")+'</tbody></table>':'<p class="small">None yet.</p>')+'</div>';
+}
+function saveAlerts(){ const to=$("alTo").value.split(/[\s,;]+/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const d={on:$("alOn").checked,to:to,longMin:Math.max(1,parseInt($("alLong").value,10)||15),daily:$("alDaily").checked,dailyAt:$("alAt").value||"15:30",updatedBy:me.email,updatedAt:TS()};
+  if(d.on&&!to.length){ toast("Add at least one email address first"); return; }
+  fdb.collection("hpPolicy").doc("alerts").set(d).catch(e=>toast(e.message)); ALERTS=d; ["alOn","alTo","alLong","alDaily","alAt"].forEach(k=>{ const x=$(k); if(x)delete x.dataset.dirty; }); toast(d.on?"Saved. Alerts are on.":"Saved. Alerts are off."); draw(); }
+// ---------- office screen: the whole school on one screen, with pop-up alerts ----------
+let TODAYEV=[], offUnsub=null, popped={}, pops=[], chime=true;
+function officeWatch(){ if(offUnsub)return; offUnsub=fdb.collection("hpEvents").where("atMs",">=",startOf(Date.now())).onSnapshot(sn=>{ TODAYEV=sn.docs.map(d=>d.data()).sort((a,b)=>b.atMs-a.atMs); if(view==="office")drawOffice(); },()=>{}); }
+function beep(){ if(!chime)return; try{ const C=window.AudioContext||window.webkitAudioContext, c=beep.c||(beep.c=new C()); [0,.22].forEach((d,i)=>{ const o=c.createOscillator(), g=c.createGain(); o.frequency.value=i?660:880; g.gain.setValueAtTime(.0001,c.currentTime+d); g.gain.exponentialRampToValueAtTime(.25,c.currentTime+d+.02); g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d+.35); o.connect(g).connect(c.destination); o.start(c.currentTime+d); o.stop(c.currentTime+d+.4); }); }catch(e){} }
+const limitFor=t=>ALERTS.longMin||pol(sessions.find(s=>s.id===t.room)).longMin;
+function drawOffice(){
+  const out=liveList().map(t=>Object.assign({m:mins(Date.now()-t.outAt)},t)).sort((a,b)=>b.m-a.m), rooms=sessions.filter(s=>s.kind==="class"), now=Date.now();
+  // a pop-up the first time someone passes the alert time (on this screen; the email goes out from the alerts script)
+  out.forEach(t=>{ const key=t.code+"|"+t.outAt; if(t.m>=limitFor(t)&&!popped[key]){ popped[key]=1; pops.unshift({key:key,h:t.name+" has been out "+t.m+" min",s:(t.roomName||"")+" · "+(t.dest||"")+" · left at "+hm(t.outAt)}); beep(); } });
+  pops=pops.filter(p=>out.some(t=>t.code+"|"+t.outAt===p.key)); // gone once they're back
+  const longs=out.filter(t=>t.m>=limitFor(t)).length, warns=out.filter(t=>t.m<limitFor(t)&&t.m>=pol(sessions.find(s=>s.id===t.room)).warnMin).length;
+  const br=BRULES.map(r=>{ const n=out.filter(t=>ruleHits(r,{grade:t.grade,gender:t.gender},r.dest?t.dest:"",now)).length; return {r:r,n:n}; });
+  const tile=(n,l,cls)=>'<div class="ostat'+(cls?' '+cls:'')+'"><b>'+n+'</b><span>'+esc(l)+'</span></div>';
+  show('<div class="term office">'+bar("Office screen · whole school")+'<div class="owrap">'+
+    '<div class="ostats">'+tile(out.length,"out right now")+tile(longs,"out too long",longs?"long":"")+tile(warns,"getting long",warns?"warn":"")+tile(TODAYEV.filter(e=>e.type==="out").length,"passes today")+'</div>'+
+    '<div class="ogrid"><div class="card"><h2>Out right now</h2>'+(out.length?'<table><thead><tr><th>Student</th><th>Room</th><th>Where</th><th>Left</th><th class="n">Min</th><th></th></tr></thead><tbody>'+out.map(t=>{ const L=limitFor(t), st=t.m>=L?"long":t.m>=pol(sessions.find(s=>s.id===t.room)).warnMin?"warn":"";
+        return '<tr><td><b>'+esc(t.name)+'</b><div class="small">#'+esc(t.code)+(t.grade?' · grade '+esc(t.grade):'')+'</div></td><td>'+esc(t.roomName||"")+'</td><td>'+esc(t.dest)+'</td><td>'+hm(t.outAt)+'</td><td class="n big" style="font-size:26px">'+t.m+'</td><td>'+(st==="long"?'<span class="tag long">Too long</span>':st==="warn"?'<span class="tag warn">Getting long</span>':'')+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Nobody is out anywhere.</p>')+'</div>'+
+    '<div><div class="card"><h2>Rooms</h2>'+rooms.map(r=>{ const n=out.filter(t=>t.room===r.id).length, p=pol(r); return '<div class="oroom"><span>'+esc(r.name)+'</span><b>'+n+' of '+p.maxOut+' out'+(n>=p.maxOut?' · full':'')+'</b></div>'; }).join("")+'</div>'+
+    (br.length?'<div class="card"><h2>Building limits</h2>'+br.map(x=>'<div class="oroom"><span>'+esc(x.r.label||"Limit")+'</span><b>'+x.n+' of '+x.r.max+(x.n>=x.r.max?' · full':'')+'</b></div>').join("")+'</div>':'')+
+    '<div class="card"><h2>Latest</h2>'+(TODAYEV.slice(0,12).map(e=>'<div class="oroom small"><span>'+hm(e.atMs)+' · '+esc(e.name)+'</span><b>'+(e.type==="out"?'out to '+esc(e.dest||""):'back')+' · '+esc(roomName(e.sessionId))+'</b></div>').join("")||'<p class="small">Nothing yet today.</p>')+'</div></div></div></div>'+
+    '<div class="foot"><span>Updates live. Alerts pop up here at '+(ALERTS.longMin?ALERTS.longMin+' min':'each room\'s long-trip time')+(ALERTS.on?'; emails are on too':'; emails are off')+'.</span><span><button class="mbtn" data-a="chime">'+(chime?'Sound on':'Sound off')+'</button> <button class="mbtn" data-a="offfull">Full screen</button> <button class="mbtn" data-a="offleave">Leave</button></span></div>'+
+    '<div class="pops">'+pops.map((p,i)=>'<div class="pop" role="alert"><b>'+esc(p.h)+'</b><span>'+esc(p.s)+'</span><button class="mbtn" data-pop="'+i+'">Got it</button></div>').join("")+'</div></div>');
+}
 let editR=null;
 function rosterHtml(){
   const r=rosters.find(x=>x.id===editR); if(!r)return '<p>Roster not found.</p>';
@@ -311,6 +386,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-a]"); if(!t)return; const a=t.dataset.a;
   if(t.dataset.k){ const k=t.dataset.k; say=null; if(k==="⌫")code=code.slice(0,-1); else if(k==="Enter"){ if(code)enter(); return; } else code=(code+k).slice(0,8); drawTerm(); return; }
   if(t.dataset.dest){ pick(t.dataset.dest); return; }
+  if(t.dataset.pop){ pops.splice(+t.dataset.pop,1); drawOffice(); return; }
   if(t.dataset.open){ sel=sessions.find(s=>s.id===t.dataset.open); tab="out"; q=""; view="session"; watch(sel); draw(); return; }
   if(t.dataset.tab){ tab=t.dataset.tab; draw(); return; }
   if(t.dataset.back){ if(sel.kind==="class"||t.hasAttribute("data-bldg")){ checkin(t.dataset.back); return; } const tr=outNow().find(x=>x.code===t.dataset.back); if(tr)logEv({type:"in",code:tr.code,name:tr.name,manual:true}); return; }
@@ -327,6 +403,14 @@ document.addEventListener("click",e=>{
       if((r.students||[]).some(x=>String(x.code)===c))return toast("That code is taken"); saveRoster(r,(r.students||[]).concat([{code:c,name:n,grade:$("nsGrade").value.replace(/\D/g,""),gender:$("nsGender").value}])); $("nsCode").value=""; $("nsName").value=""; break; }
     case "savepol": savePol(); break;
     case "savebr": saveBR(); break;
+    case "officev": view="office"; officeWatch(); history.replaceState(null,"","?office=1"); draw(); break;
+    case "offleave": view="home"; history.replaceState(null,"",location.pathname); if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); draw(); break;
+    case "offfull": if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{}); break;
+    case "chime": chime=!chime; if(chime)beep(); drawOffice(); break;
+    case "histv": view="hist"; HIST=[]; draw(); loadHist(); break;
+    case "alertv": view="alerts"; draw(); break;
+    case "csv": csv(); break;
+    case "savealerts": saveAlerts(); break;
     case "seedbldg": seedBldg(); break;
     case "archive": if(confirm("Hide "+sel.name+"? Its history is kept."))fdb.collection("hpSessions").doc(sel.id).update({archived:true,updatedBy:me.email}).then(()=>{}).catch(e=>toast(e.message)), view="home", sel=null, draw(); break;
     case "tcancel": pickFor=null; drawTerm(); break;
@@ -334,8 +418,9 @@ document.addEventListener("click",e=>{
     case "tleave": view="session"; tab="out"; history.replaceState(null,"",location.pathname); draw(); break;
   }
 });
-document.addEventListener("change",e=>{ if(e.target.matches("select"))e.target.dataset.dirty="1"; });
-document.addEventListener("input",e=>{ if(e.target.matches("input,select"))e.target.dataset.dirty="1"; if(e.target.matches("[data-search]")){ q=e.target.value; draw(); } });
+document.addEventListener("change",e=>{ if(e.target.matches("select,input[type=checkbox]"))e.target.dataset.dirty="1"; });
+document.addEventListener("change",e=>{ const f=e.target.dataset&&e.target.dataset.hf; if(!f)return; if(f==="long")hf.long=e.target.checked; else if(f!=="q")hf[f]=e.target.value; if(f==="span"){ HIST=[]; loadHist(); } draw(); });
+document.addEventListener("input",e=>{ if(e.target.dataset&&e.target.dataset.hf==="q"){ hf.q=e.target.value; draw(); return; } if(e.target.matches("input,select"))e.target.dataset.dirty="1"; if(e.target.matches("[data-search]")){ q=e.target.value; draw(); } });
 // names stay in the teacher's view: leaving the terminal takes a 1.5-second press-and-hold, so a student can't just tap into it
 let holdT=null;
 document.addEventListener("pointerdown",e=>{ if(e.target.closest("#tleave")){ const b=e.target.closest("#tleave"); b.textContent="Keep holding…"; holdT=setTimeout(()=>{ view="session"; tab="out"; history.replaceState(null,"",location.pathname); if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); draw(); },1500); } });

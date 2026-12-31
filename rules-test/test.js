@@ -179,6 +179,15 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
     await t("nobody deletes the shared list", assertFails(deleteDoc(doc(A, "hpLive", "state"))));
     const bp = by => ({ rules: [{ label: "HS boys", level: "HS", gender: "M", grade: "", dest: "", from: "", to: "", max: 1 }], updatedBy: by, updatedAt: serverTimestamp() });
     await t("coach sets building-wide limits", assertSucceeds(setDoc(doc(C, "hpPolicy", "building"), bp(COACH))));
-    await t("stranger can't change building limits", assertFails(setDoc(doc(X, "hpPolicy", "building"), bp(OTHER)))); }
+    await t("stranger can't change building limits", assertFails(setDoc(doc(X, "hpPolicy", "building"), bp(OTHER))));
+    const al = (by, o) => Object.assign({ on: true, to: ["office@example.org"], longMin: 15, daily: false, dailyAt: "15:30", updatedBy: by, updatedAt: serverTimestamp() }, o);
+    await t("staff turn on email alerts", assertSucceeds(setDoc(doc(C, "hpPolicy", "alerts"), al(COACH))));
+    await t("alert list is capped at 20 addresses", assertFails(setDoc(doc(C, "hpPolicy", "alerts"), al(COACH, { to: Array(21).fill("a@example.org") }))));
+    await t("alert time must be at least a minute", assertFails(setDoc(doc(C, "hpPolicy", "alerts"), al(COACH, { longMin: 0 }))));
+    await t("no other policy docs", assertFails(setDoc(doc(C, "hpPolicy", "other"), al(COACH))));
+    await t("stranger can't change email alerts", assertFails(setDoc(doc(X, "hpPolicy", "alerts"), al(OTHER))));
+    await t("staff read the sent-alerts log", assertSucceeds(getDoc(doc(C, "hpAlerts", "a1"))));
+    await t("nobody in the app writes the sent-alerts log", assertFails(setDoc(doc(A, "hpAlerts", "a1"), { what: "x", sentAtMs: 1 })));
+    await t("stranger can't read the sent-alerts log", assertFails(getDoc(doc(X, "hpAlerts", "a1")))); }
   await env.cleanup(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
