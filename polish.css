@@ -435,3 +435,45 @@ button.slot.mine .go{background:color-mix(in srgb,var(--ink) 10%,transparent);co
 /* the sheet is a flex column: anything that scrolls or clips must not be squeezed to nothing */
 .sheet > *,.sheet .seg,.sheet details,.fmSeg{flex-shrink:0}
 #bdSheet > .sh-sbar{margin:0;padding:8px 16px 0}
+
+/* ---------- Eden plan phase 2: motion as structure (Dec 31) ---------- */
+/* 2.1 depth: dark surfaces get a thin top highlight instead of a bigger black shadow */
+:root,:root[data-theme]{--lift:var(--shadow-d2);--lift-hi:var(--shadow-d3)}
+/* 2.2 the first time Today or Tools is drawn in a session, its cards rise in one after another (at most 6, 40 ms apart). Never on a data refresh or a tab switch back. */
+.sh-enter > :nth-child(-n+6),.sh-enter .tl-group:nth-child(-n+6){animation:sh-in var(--t-slow) var(--ease-emph) both}
+.sh-enter > :nth-child(2){animation-delay:40ms}.sh-enter > :nth-child(3){animation-delay:80ms}.sh-enter > :nth-child(4){animation-delay:120ms}.sh-enter > :nth-child(5){animation-delay:160ms}.sh-enter > :nth-child(6){animation-delay:200ms}
+@keyframes sh-in{from{opacity:0;transform:translateY(8px) scale(.99)}}
+/* 2.3 the weather card holds its final size while it loads, so "Games today" never gets pushed down */
+.wx-wait{min-height:511px}
+@media (min-width:901px){.wx-wait{min-height:402px}}
+.wx-ph{display:grid;gap:12px;margin-top:14px}.wx-ph i{display:block;height:64px;border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,transparent);animation:sh-wait 1.4s ease-in-out infinite alternate}
+.wx-ph i:first-child{height:96px;width:55%}
+.sh-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* 2.4 live: in the last 30 minutes before the bus leaves or the game starts, the game's row pulses once every 1.6 s. It always has the words next to it. */
+.tg.soon{position:relative}
+.tg.soon::after{content:"";position:absolute;inset:-3px;border-radius:inherit;border:2px solid #ff3b52;animation:sh-ping 1.6s var(--ease-emph) infinite;pointer-events:none}
+@keyframes sh-ping{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.04)}}
+.cd.soon{color:#ff6b7f}
+/* 2.6 toasts: rise in, settle, and drop away; one at a time */
+.toast{background:var(--d4)!important;border-radius:14px!important;box-shadow:var(--shadow-d4)!important;font:600 15px var(--ui)!important;padding:12px 18px!important;transform:translate(-50%,12px)!important;transition:opacity var(--t-normal) ease,transform var(--t-slow) var(--ease-emph)!important}
+.toast.on{transform:translate(-50%,0)!important}
+body.sh-staff .toast,body.sh-public .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+@media (min-width:901px){ body.sh-staff .toast,body.sh-public .toast{bottom:24px} }
+@media (prefers-reduced-motion:reduce){
+  .sh-enter > *,.sh-enter .tl-group{animation:sh-settle var(--t-normal) ease both!important;animation-delay:0s!important}
+  .tg.soon::after{animation:none;opacity:1;transform:none}
+  .wx-ph i{animation:none}
+  .toast{transform:translate(-50%,0)!important;transition:opacity var(--t-normal) ease!important}
+}
+/* fix-layout-shift: the visitor header has one fixed height, so the sign-in button arriving can't move the page */
+body.sh-public .bar{height:58px;min-height:58px!important;max-height:58px;box-sizing:border-box;overflow:hidden;padding-top:0!important;padding-bottom:0!important;align-items:center}
+body.sh-public .bar .brand{min-width:0}
+body.sh-public .bar h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.1!important}
+body.sh-public #authBtn{visibility:hidden}
+body.sh-public #authBtn:not([hidden]){visibility:visible}
+body.sh-public .bar .authbox{flex-shrink:0}
+/* margins of whatever comes first inside the page never leak out of it, so adding the sign-up row or panels can't move the page */
+.wrap{display:flow-root}
+/* the visitor's sign-up row and Games/Practices switch are added by shell.js; until then their space is held, so the month doesn't drop down */
+body.sh-public .wrap:not(:has(#shCta)) > .mhead{margin-top:146px}
+@media (min-width:901px){ body.sh-public .wrap:not(:has(#shCta)) > .mhead{margin-top:126px} }

@@ -27,8 +27,10 @@
       var left = +el.dataset.at - now;
       // after the bus has left, the same spot counts down to the start instead
       if (!(left > 0) && el.dataset.at2) { el.dataset.at = el.dataset.at2; el.dataset.label = el.dataset.label2; delete el.dataset.at2; el.dataset.shown = ""; el.textContent = ""; left = +el.dataset.at - now; }
-      if (!(left > 0)) { el.hidden = true; return; }
+      if (!(left > 0)) { el.hidden = true; el.classList.remove("soon"); var r0 = el.closest(".tg"); if (r0) r0.classList.remove("soon"); return; }
       el.hidden = false; var text = el.dataset.label + " in " + fmt(left);
+      // the last 30 minutes: the game row pulses (Eden plan 2.4)
+      var soon = left <= 30 * 60000; el.classList.toggle("soon", soon); var row = el.closest(".tg"); if (row) row.classList.toggle("soon", soon);
       if (!el.querySelector(".dg") && el.dataset.shown !== text) { el.innerHTML = [].map.call(text, function (ch) { return '<span class="dg"><i>' + ch + "</i></span>"; }).join(""); el.dataset.shown = text; el.setAttribute("aria-label", text); return; }
       paint(el, text); el.setAttribute("aria-label", text);
     });

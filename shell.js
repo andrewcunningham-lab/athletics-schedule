@@ -74,6 +74,7 @@
       return '<div class="tl-group"><h3>'+escH(g[0])+'</h3><div class="tl-grid">'+g[1].map(function(b){ var ti=TI[b.id]||["dot","#8e8e93"];
         return '<button class="tl-item" data-tool="'+b.id+'"><span class="tl-ic" style="--t:'+ti[1]+'">'+svg(ti[0])+'</span><span class="tl-tx"><b>'+escH(label(b))+'</b>'+(sub(b)?'<small>'+escH(sub(b))+'</small>':'')+'</span>'+svg("chev","tl-chev")+'</button>'; }).join("")+'</div></div>'; }).join("")
       :'<p class="sh-muted">No tools for this account.</p>');
+    if(gs.length)enterOnce($("shTools"),"tools");
     var rail=document.querySelector("#shNav .rail-tools"), f=folded();
     if(rail) rail.innerHTML=gs.map(function(g){ var shut=f[g[0]]!==false; // folded unless opened by hand (Andrew, Dec 31)
       return '<div class="rg'+(shut?' shut':'')+'"><button class="rg-h" type="button" data-fold="'+escH(g[0])+'" aria-expanded="'+(!shut)+'">'+escH(g[0])+svg("chev","rg-chev")+'</button><div class="rg-b">'+
@@ -220,7 +221,7 @@
   function wbgtAtIndex(i){ var h=wx.hourly; return wbgtF(h.temperature_2m[i],h.relative_humidity_2m[i],h.wind_speed_10m[i],h.shortwave_radiation[i],h.direct_radiation[i],h.diffuse_radiation[i],wxDate(h.time[i])); }
   function hourLabel(s){ var h=+s.slice(11,13); return (h%12||12)+(h<12?" AM":" PM"); }
   function wxHtml(){
-    if(!wx)return '<div class="sh-card"><h3>Sandoval weather</h3><p class="sh-muted">Loading…</p></div>';
+    if(!wx)return '<div class="sh-card wx-wait" aria-busy="true"><h3>Sandoval weather</h3><div class="wx-ph"><i></i><i></i><i></i></div><span class="sh-vh">Loading the weather</span></div>';
     if(wx.err||!wx.current)return '<div class="sh-card"><h3>Sandoval weather</h3><p class="sh-muted">Weather couldn\'t load right now. Check the connection and open Today again.</p></div>';
     var c=wx.current, h=wx.hourly, now=new Date(), nowKey=c.time.slice(0,13)+":00", i0=h.time.indexOf(nowKey);
     var wNow=i0>=0?wbgtF(c.temperature_2m,c.relative_humidity_2m,c.wind_speed_10m,h.shortwave_radiation[i0],h.direct_radiation[i0],h.diffuse_radiation[i0],now):null;
@@ -267,6 +268,8 @@
       '<div class="r1"><span>'+(g.cancelled?'CANCELLED • ':'')+escH(g.team)+' <span style="font-weight:400">'+escH(h.vs(g))+'</span></span><span>'+escH(g.time||"TBA")+'</span></div>'+
       '<div class="r2">'+bits.join(" ")+'</div></button>';
   }
+  var entered={}; // panels that already had their entrance this session (Eden plan 2.2)
+  function enterOnce(el,key){ if(!el||entered[key])return; entered[key]=true; el.classList.add("sh-enter"); setTimeout(function(){ el.classList.remove("sh-enter"); },900); }
   function drawToday(){
     var el=$("shToday"); if(!el)return;
     var h=H(), d=new Date(), title=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]+", "+h.MN[d.getMonth()]+" "+d.getDate();
@@ -280,6 +283,7 @@
     } else list=(gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
     el.innerHTML='<h2 class="sh-h">Today<small>'+escH(title)+'</small></h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
+    enterOnce(el,"today");
     // wide screens open today's first game beside the calendar; with no game today, nothing is held open (Andrew, Dec 31)
     if(paneWide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
     else if(!drawerId)document.body.classList.remove("sh-drawer");

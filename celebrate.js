@@ -14,6 +14,7 @@
     "@keyframes yay-ck{to{stroke-dashoffset:0}}" +
     "#shYay b{display:block;font:800 20px/1.2 var(--ui,system-ui);letter-spacing:-.02em;margin-bottom:4px}#shYay .sub{color:var(--sub,#aaa)}#shYay .ok{margin-top:14px;min-height:44px;width:100%;border:0;border-radius:12px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;font:600 16px var(--ui,system-ui)}" +
     "#shYayFx{position:fixed;inset:0;z-index:95;pointer-events:none}" +
+    "#shYayDim{position:fixed;inset:0;z-index:94;background:rgba(0,0,0,.5);transition:opacity 200ms ease,display 200ms allow-discrete}#shYayDim[hidden]{opacity:0}@starting-style{#shYayDim{opacity:0}}" +
     // Eden's plan #10: the Blackhawk swoops in from the upper right the way it faces, beats its wings twice, lands, and the check pops on
     "#shYay .hawk{position:relative;width:96px;height:86px;margin:-58px auto 6px}#shYay .hawk img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.85)) drop-shadow(0 8px 14px rgba(0,0,0,.5));transform-origin:60% 70%;animation:yay-swoop 760ms cubic-bezier(0.23,1,0.32,1) both,yay-flap 180ms 120ms ease-in-out 2 alternate,yay-nod 420ms 760ms cubic-bezier(0.23,1,0.32,1) both}" +
     "#shYay .hawk .ck{position:absolute;right:-4px;bottom:-2px;width:34px;height:34px;margin:0;border:3px solid var(--card,#1c1c1e);animation:yay-pop 300ms 620ms cubic-bezier(0.23,1,0.32,1) both}" +
@@ -48,7 +49,9 @@
     var logo = document.querySelector(".brand img"), ck = '<div class="ck" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>';
     el.innerHTML = (logo ? '<div class="hawk" aria-hidden="true"><img alt="" src="' + logo.src + '">' + ck.replace('<svg width="28" height="28"', '<svg width="16" height="16"') + "</div>" : ck) +
       "<b>" + esc(title) + "</b><div class=\"sub\">" + esc(detail) + '</div><button type="button" class="ok">Done</button>';
-    el.hidden = false; if (!RM.matches) confetti();
+    var dim = document.getElementById("shYayDim"); if (!dim) { dim = document.createElement("div"); dim.id = "shYayDim"; dim.hidden = true; document.body.appendChild(dim); dim.addEventListener("click", function () { el.hidden = true; }); }
+    new MutationObserver(function (m, o) { if (el.hidden) { dim.hidden = true; o.disconnect(); } }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    dim.hidden = false; el.hidden = false; if (!RM.matches) confetti();
     clearTimeout(timer); timer = setTimeout(function () { el.hidden = true; }, 4200);
   };
 })();
