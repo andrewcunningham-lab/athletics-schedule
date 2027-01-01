@@ -309,6 +309,7 @@
     drawerId=g.id; drawerGame=g;
     var el=$("shDrawer"); if(!el)return;
     document.body.classList.add("sh-drawer");
+    if(el.__gid!==g.id){ el.__html=null; el.scrollTop=0; el.__gid=g.id; } // a different game starts at its top
     drawDrawer(); if(!quiet&&!wide())window.scrollTo(0,0);
     document.querySelectorAll(".tg[data-gid]").forEach(function(b){ b.classList.toggle("sel",b.dataset.gid===g.id); });
     var st=S();
@@ -408,7 +409,10 @@
       cards.push('<div class="dcard"><div class="dt"><b>Game workers</b>'+(open?pillSt("need",open+" open"):pillSt("ok","All filled"))+'</div><div class="wgrid">'+cells+'</div>'+(!signedIn()&&open?'<button class="dlink" data-tool="wkBtn">Sign up to work this game</button>':'')+'</div>'); }
     if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var wi=hourAt(g.date,h.mins(g.time)); if(wi>=0)cards.push('<div class="dcard"><div class="dt"><b>Heat at start time</b><span class="dpill wait">WBGT ≈ '+Math.round(wbgtAtIndex(wi))+'°F</span></div><div class="sh-muted">Estimate from the forecast. Take the on-site reading.</div></div>'); }
     if(isAD()&&inbox){ var em=inbox.filter(function(x){ return x.gameId===g.id; }); if(em.length)cards.push('<div class="dcard"><div class="dt"><b>Emails about this game</b>'+pillSt("wait",em.length+"")+'</div>'+em.slice(0,6).map(function(x){ return '<button class="dlink" data-iopen="'+escH(x.id)+'">'+escH((x.fromName||x.fromEmail)+': '+(x.subject||''))+'</button>'; }).join('')+'</div>'); }
-    el.innerHTML=head+cards.join(""); // Close and Edit live in the toolbar at the top, like an iPhone detail page
+    // Redraws happen after every render. Skip them when nothing changed, and keep the scroll spot when something did,
+    // so scrolling the game page with a mouse wheel isn't yanked back to the top (Andrew, Jan 1).
+    var html=head+cards.join(""); if(el.__html===html)return; var keep=el.scrollTop; el.__html=html;
+    el.innerHTML=html; if(keep)el.scrollTop=keep; // Close and Edit live in the toolbar at the top, like an iPhone detail page
     $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
     $("shClose").onclick=vtClose;
   }
