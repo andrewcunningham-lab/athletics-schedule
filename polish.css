@@ -345,7 +345,10 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 button,a,[role="button"],select,label{touch-action:manipulation}
 button,[role="button"]{-webkit-user-select:none;user-select:none}
 /* scrolling inside a sheet, the game page or Ask stops at its edge instead of dragging the page behind */
-.sheet,.sh-drawer-col,#helpPanel,.sh-nav,.wx-hours,.wx-days,.gridwrap{overscroll-behavior:contain}
+.sheet,.sh-drawer-col,#helpPanel,.sh-nav{overscroll-behavior:contain}
+/* side-scrolling strips only contain sideways: a vertical wheel or swipe over them still scrolls the page. The calendar
+   (.gridwrap) had both axes contained, so the mouse wheel did nothing over the calendar on a laptop (Andrew, Jan 1). */
+.wx-hours,.wx-days,.gridwrap{overscroll-behavior-x:contain;overscroll-behavior-y:auto}
 /* phones: no zoom when a field is tapped */
 @media (pointer:coarse){ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important} }
 /* full-height pieces follow the real visible height when the address bar moves */
@@ -595,6 +598,3 @@ body.sh-public .sh-drawer-col{z-index:60}
 .skip:focus{top:12px}
 /* dev only: the DEV banner goes behind an open game page or sheet, so it never covers their Close (Andrew, Jan 1) */
 body.sh-drawer #devNote,body:has(.sheet:not([hidden])) #devNote,body:has(#scrim:not([hidden])) #devNote{z-index:1!important}
-/* laptops: when the game page has nothing more to scroll, the mouse wheel goes on to scroll the schedule behind it
-   instead of stopping dead (Andrew, Jan 1). Phones keep the page from dragging the schedule underneath. */
-@media (hover:hover) and (pointer:fine){ .sh-drawer-col{overscroll-behavior:auto!important} }
