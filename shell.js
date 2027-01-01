@@ -282,7 +282,10 @@
       list=Object.keys(days).sort().map(function(dt){ return '<h3 class="deck-day">'+(dt===t0?"Today":dt===t1?"Tomorrow":escH(h.fmtDate(dt)))+'</h3>'+days[dt].map(gameCard).join(""); }).join("")||'<p class="sh-muted">No games in the next two weeks.</p>';
     } else list=(gt.length?gt.map(gameCard).join(""):'<p class="sh-muted">No games today.</p>')+
       '<h3 style="margin:14px 0 8px">Tomorrow</h3>'+(gm.length?gm.map(gameCard).join(""):'<p class="sh-muted">No games tomorrow.</p>');
-    el.innerHTML='<h2 class="sh-h">Today<small>'+escH(title)+'</small></h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
+    // Eden audit #2 S2: a Sandoval game today marks Today as a game day; the rule under the title draws once per day
+    var gday=gt.some(function(g){ return !g.cancelled&&!h.isEvents(g.team); }), gdKey="gdAnim"+t0, gdFirst=false;
+    if(gday){ try{ gdFirst=!localStorage.getItem(gdKey); if(gdFirst)localStorage.setItem(gdKey,"1"); }catch(_){} }
+    el.innerHTML='<h2 class="sh-h'+(gday?' gday'+(gdFirst?' gd-first':''):'')+'">Today<small>'+escH(title)+(gday?' <span class="gd-tag">Game day</span>':'')+'</small></h2>'+wxHtml()+'<div class="sh-card"><h3>'+(wide()?"Games, next two weeks":"Games today")+'</h3>'+list+'</div>';
     enterOnce(el,"today");
     // wide screens open today's first game beside the calendar; with no game today, nothing is held open (Andrew, Dec 31)
     if(paneWide()&&!drawerId&&gt.length)openDrawer(gt[0],true);
@@ -343,6 +346,11 @@
   function loadLogos(){ var st=S(); if(LOGOS||logosBusy||!st.fdb)return; logosBusy=true;
     st.fdb.collection("meta").doc("schoolLogos").get().then(function(d){ LOGOS=(d.exists&&d.data())||{}; logosBusy=false; if(drawerId)drawDrawer(); }).catch(function(){ LOGOS={}; logosBusy=false; }); }
   function initials(n){ var w=String(n||"").replace(/\b(high|school|hs|jr|sr|junior|senior|the|of|community|unit|cusd|district|academy)\b/gi," ").split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length>1?w[0][0]+w[w.length-1][0]:(w[0]||"?").slice(0,2)).toUpperCase(); }
+  // Eden audit #2 S3: the bus sits at Sandoval until the last hour before it leaves, then creeps along the road and
+  // reaches the other school at departure. motion.js nudges it once a minute. No bus time: it drives the whole way.
+  function busPos(g){ var h=H(), CD=window.SandovalCountdown; if(!g.depart||!CD||!isFinite(h.mins(g.depart)))return "";
+    var dep=CD.at(g.date,h.mins(g.depart)), f=Math.max(0,Math.min(1,1-(dep-Date.now())/3600000));
+    return ' data-dep="'+dep+'" style="--f:'+f.toFixed(3)+'"'; }
   function tripArt(g){
     loadLogos();
     var theirs=LOGOS&&oppKeys(g.opp).map(function(k){ return LOGOS[k]; }).filter(Boolean)[0], ours=ourLogo(), st=S();
@@ -352,7 +360,7 @@
       st.canEdit&&theirs?'<button type="button" class="trip-add quiet" data-logo-up="'+escH(g.opp)+'">Change their logo</button>':'';
     return '<div class="trip" aria-label="'+escH('Away at '+g.opp+'. '+when+'.')+'"><div class="trip-stage">'+
       '<div class="trip-end us"><div class="medal">'+(ours?'<img alt="" src="'+ours+'">':'<span class="mono">SB</span>')+'</div><b>Sandoval</b></div>'+
-      '<div class="trip-road" aria-hidden="true"><i class="lane"></i><i class="bm"><svg class="bus" viewBox="0 0 48 28"><rect x="2" y="3" width="42" height="18" rx="5" fill="#ffc72c"/><rect x="6" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="16" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="26" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="36" y="7" width="6" height="9" rx="1.5" fill="#1c1c1e"/><rect x="2" y="15" width="42" height="2" fill="#1c1c1e" opacity=".6"/><circle cx="12" cy="22" r="4" fill="#111"/><circle cx="34" cy="22" r="4" fill="#111"/><circle cx="12" cy="22" r="1.6" fill="#888"/><circle cx="34" cy="22" r="1.6" fill="#888"/></svg></i></div>'+
+      '<div class="trip-road" aria-hidden="true"><i class="lane"></i><i class="bm"'+busPos(g)+'><svg class="bus" viewBox="0 0 48 28"><rect x="2" y="3" width="42" height="18" rx="5" fill="#ffc72c"/><rect x="6" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="16" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="26" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="36" y="7" width="6" height="9" rx="1.5" fill="#1c1c1e"/><rect x="2" y="15" width="42" height="2" fill="#1c1c1e" opacity=".6"/><circle cx="12" cy="22" r="4" fill="#111"/><circle cx="34" cy="22" r="4" fill="#111"/><circle cx="12" cy="22" r="1.6" fill="#888"/><circle cx="34" cy="22" r="1.6" fill="#888"/></svg></i></div>'+
       '<div class="trip-end them"><div class="medal">'+them+'</div><b>'+escH(g.opp)+'</b></div></div>'+
       '<div class="trip-cap"><span>'+when+'</span><span>Away at '+escH(g.opp)+'</span></div>'+add+'</div>';
   }

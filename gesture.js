@@ -64,6 +64,30 @@
       setTimeout(function () { el.style.transition = el.style.transform = ""; if (s.t.scrim) s.t.scrim.style.transition = ""; }, ms);
     }
   }
+  // ---------- Pull down to close the phone game page (Eden audit #2 S5) ----------
+  // Only when the page is scrolled to its top and the finger moves down. It follows the finger, shrinks a touch, and
+  // past 120 px (or a quick flick) it closes with the usual shrink back to the row. Reduce Motion: Close only.
+  var pd = null;
+  document.addEventListener("touchstart", function (e) {
+    if (RM.matches || e.touches.length !== 1) return;
+    var d = e.target.closest(".sh-drawer-col"); if (!d || !matchMedia("(max-width:900px)").matches || d.scrollTop > 0 || e.target.closest(IGNORE)) return;
+    pd = { d: d, y0: e.touches[0].clientY, x0: e.touches[0].clientX, on: false, t: performance.now(), y: 0 };
+  }, { passive: true });
+  document.addEventListener("touchmove", function (e) {
+    if (!pd) return; var t = e.touches[0], dy = t.clientY - pd.y0, dx = t.clientX - pd.x0;
+    if (!pd.on) { if (dy < 8 || Math.abs(dx) > dy || pd.d.scrollTop > 0) { if (Math.abs(dx) > 8 || dy < -4) pd = null; return; } pd.on = true; pd.d.style.transition = "none"; }
+    e.preventDefault(); pd.y = dy; var k = Math.min(dy / 600, 1);
+    pd.d.style.transform = "translate3d(0," + dy + "px,0) scale(" + (1 - 0.04 * k) + ")"; pd.d.style.borderRadius = Math.min(24, dy / 4) + "px";
+  }, { passive: false });
+  document.addEventListener("touchend", function () {
+    if (!pd) return; var s = pd; pd = null; if (!s.on) return;
+    window.__swiped = true; setTimeout(function () { window.__swiped = false; }, 60);
+    var v = s.y / Math.max(performance.now() - s.t, 16) * 1000, d = s.d;
+    if (s.y > 120 || v > 900) { d.style.transition = "transform var(--t-move,260ms) cubic-bezier(0.4,0,1,1),opacity var(--t-move,260ms) ease"; d.style.transform = "translate3d(0," + (innerHeight * 0.6) + "px,0) scale(.92)"; d.style.opacity = "0";
+      setTimeout(function () { var b = document.getElementById("shClose"); d.style.transition = "none"; if (b) b.click(); void d.offsetWidth; d.style.transition = d.style.transform = d.style.opacity = d.style.borderRadius = ""; }, 260); }
+    else { d.style.transition = "transform var(--t-normal,200ms) cubic-bezier(0.2,0.9,0.1,1),border-radius var(--t-normal,200ms) ease"; d.style.transform = ""; d.style.borderRadius = ""; setTimeout(function () { d.style.transition = ""; }, 220); }
+  }, { passive: true });
+
   // ---------- Swipe the month (Eden's plan #4): left for the next month, right for the one before. The arrows stay. ----------
   var mg = null;
   document.addEventListener("pointerdown", function (e) {

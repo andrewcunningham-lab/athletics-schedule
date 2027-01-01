@@ -525,14 +525,14 @@ body.sh-vt .sh-drawer-col{transition:none!important}
 .trip-end.us .medal{animation-name:medal-in-us}@keyframes medal-in-us{from{opacity:0;transform:rotateY(-70deg) scale(.8)}}
 .trip-road{position:relative;height:58px;transform:rotateX(55deg);transform-origin:50% 60%;transform-style:preserve-3d;border-radius:6px;background:linear-gradient(90deg,#2a2a2d,#3a3a3d 50%,#2a2a2d);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 14px 18px -8px rgba(0,0,0,.7)}
 .trip-road .lane{position:absolute;left:6%;right:6%;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,#ffd84d 0 10px,transparent 10px 20px);opacity:.75}
-.trip-road .bm{position:absolute;left:4%;right:4%;top:50%;height:0;transform-style:preserve-3d;animation:bus-go 1.6s 300ms var(--ease-emph) both;transform:translateX(calc(100% - 46px))}
+.trip-road .bm{position:absolute;left:4%;right:4%;top:50%;height:0;transform-style:preserve-3d;animation:bus-go 1.6s 300ms var(--ease-emph) both;transform:translateX(calc((100% - 46px) * var(--f,1)));transition:transform var(--t-slow) ease-in-out}
 .trip-road .bus{position:absolute;left:0;bottom:-2px;width:46px;height:27px;transform:rotateX(-55deg);transform-origin:50% 100%;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6))}
-@keyframes bus-go{from{transform:translateX(0)}to{transform:translateX(calc(100% - 46px))}}
+@keyframes bus-go{from{transform:translateX(0)}to{transform:translateX(calc((100% - 46px) * var(--f,1)))}}
 .trip-cap{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font:600 14px var(--ui);color:var(--ink)}
 .trip-cap span:last-child{color:var(--sub);font-weight:500;text-align:right}
 .trip-add{margin-top:10px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);font:600 14px var(--ui);padding:8px 14px;min-height:38px;cursor:pointer}
 .trip-add.quiet{background:transparent;color:var(--sub);padding-left:0}
-@media (prefers-reduced-motion:reduce){ .medal,.trip-end.us .medal{animation:none} .trip-road .bm{animation:none;transform:translateX(calc(50% - 23px))} }
+@media (prefers-reduced-motion:reduce){ .medal,.trip-end.us .medal{animation:none} .trip-road .bm{animation:none;transition:none} }
 
 /* ---------- Eden audit #1 fixes (Dec 31) ---------- */
 /* M1: the venue pin in Add game and Coming up is icon-sized, so venue chips are one-line pills again */
@@ -598,3 +598,52 @@ body.sh-public .sh-drawer-col{z-index:60}
 .skip:focus{top:12px}
 /* dev only: the DEV banner goes behind an open game page or sheet, so it never covers their Close (Andrew, Jan 1) */
 body.sh-drawer #devNote,body:has(.sheet:not([hidden])) #devNote,body:has(#scrim:not([hidden])) #devNote{z-index:1!important}
+
+/* ---------- Eden audits #2/#3 bugs (Jan 1) ---------- */
+/* J2: under Filters & options each tool's description sits on its own line, quieter than the name */
+@media (max-width:900px){ .tools .btn:has(small){display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px} .tools .btn small{display:block;font:400 12.5px/1.3 var(--ui);color:var(--sub);white-space:normal} }
+/* B1: at small widths the month row stays one line (Today included) */
+@media (max-width:380px){ .mhead{gap:2px!important} .mhead #calKey{flex:1 1 100%!important;order:9} .mhead h2{font-size:19px!important;min-width:0!important} .mhead .btn:not(#todayBtn){min-width:28px!important;padding:0 3px!important;font-size:20px} .mhead #todayBtn{padding:0 10px!important;margin-left:auto} }
+/* B2: the visitor title may wrap to two lines instead of being cut */
+@media (max-width:380px){ .brand{min-width:0} .brand h1{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block!important;-webkit-line-clamp:unset!important;font-size:15px!important;line-height:1.2} #authBtn{padding:0 12px!important;font-size:14px!important;white-space:nowrap} }
+/* J2: two-line tool buttons get rounded corners instead of a pill */
+@media (max-width:900px){ .tools .btn:has(small){border-radius:16px!important} }
+/* B3: on phones the help button steps aside while a game page is open, so it can't cover a row */
+@media (max-width:900px){ body.sh-drawer #helpFab{display:none!important} }
+/* NB3: a visitor laptop page never scrolls sideways */
+html:has(body.sh-public),body.sh-public{overflow-x:clip}
+
+/* ---------- Eden ideas audits #2/#3 (Jan 1) ---------- */
+/* S2: game day. A quiet label by the date, and a scarlet rule under Today that draws once per day */
+.sh-h.gday{position:relative;padding-bottom:10px}
+.sh-h.gday::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:3px;border-radius:2px;background:var(--scarlet);transform-origin:left}
+.gd-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--scarlet) 18%,transparent);color:#ff6b7f;font:700 12px/1.6 var(--ui);vertical-align:2px}
+@media (prefers-reduced-motion:no-preference){
+  .sh-h.gd-first::after{animation:gd-rule var(--t-slow) var(--ease-emph) both} @keyframes gd-rule{from{transform:scaleX(0)}}
+  .sh-h.gd-first .gd-tag{animation:gd-tag var(--t-normal) ease 260ms both} @keyframes gd-tag{from{opacity:0}}
+}
+/* S4: in the last hour the countdown fills an underline as time runs down (motion.js sets --cdf once a minute) */
+.cd.soon{background-image:linear-gradient(var(--scarlet),var(--scarlet));background-repeat:no-repeat;background-position:0 100%;background-size:calc(var(--cdf,0) * 100%) 2px;padding-bottom:2px;transition:background-size 1s linear}
+/* T-a: day labels in the laptop games list stay in view while their games scroll under them */
+.deck-day{position:sticky;top:0;z-index:2;margin:0 -4px;padding:8px 4px 6px;background:color-mix(in srgb,var(--ink) 4%,var(--ground))}
+body:has(#devNote) .deck-day{top:40px}
+/* T-c: the hourly weather strip snaps to whole hours and starts at now */
+.wx-hours{scroll-snap-type:x proximity}
+.wx-hours > *{scroll-snap-align:start}
+/* audit #3 L1: with a mouse, Today game rows lift like the tool rows */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .tg[data-gid]{transition:transform var(--t-fast) ease,box-shadow var(--t-fast) ease}
+  .tg[data-gid]:hover{transform:translateY(-1px)}
+}
+/* audit #3 L3: the keyboard focus ring fades in instead of snapping on */
+@media (prefers-reduced-motion:no-preference){
+  :where(button,a,input,select,textarea,[tabindex]){transition-property:outline-color,outline-offset,box-shadow,transform,background-color,opacity;transition-duration:var(--t-fast)}
+  :where(button,a,[tabindex]):focus-visible{animation:mo-ring var(--t-fast) ease-out} @keyframes mo-ring{from{outline-color:transparent}}
+}
+/* audit #2 S1: the compact bar that takes over when the big title scrolls away (motion.js drives it) */
+#moBar{position:fixed;left:0;right:0;top:0;z-index:38;height:44px;display:flex;align-items:center;justify-content:center;font:700 17px var(--ui);color:var(--ink);background:color-mix(in srgb,var(--ground) 78%,transparent);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);box-shadow:0 .5px 0 var(--hair);opacity:0;pointer-events:none;padding-top:env(safe-area-inset-top)}
+body.sb-demo #moBar{top:60px}
+@media (min-width:901px){ #moBar{display:none} }
+/* SG3: tour progress line under "n of 8" */
+#tourTip .tr span{display:flex;flex-direction:column;gap:4px}
+#tourTip .mo-prog{display:block;height:2px;width:100%;max-width:120px;border-radius:1px;background:#c8102e;transform-origin:left}

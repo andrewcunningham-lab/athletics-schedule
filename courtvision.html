@@ -75,7 +75,7 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="demo-fb.js?v=20270101a"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
+<script src="demo-fb.js?v=20270101b"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
 <script src="vendor/mediapipe-pose/pose.js"></script>
 <script src="form-core.js?v=20261230"></script>
 <script>
@@ -358,6 +358,6 @@ $("recFile").addEventListener("change",e=>gotFile(e.target.files[0]));
 window.__cv={get frames(){ return frames; }, get S(){ return S; }, summary:()=>summary(), finishWith:(fr,mo,r,W,Hh,dur,f)=>{ frames=fr; motion=mo; rim=r; film=f; return finish(W,Hh,dur); }};
 })();
 </script>
-<script src="motion.js?v=20270101b"></script><!-- motion pass: animates what changed (Eden checklist) -->
+<script src="motion.js?v=20270101c"></script><!-- motion pass: animates what changed (Eden checklist) -->
 </body>
 </html>

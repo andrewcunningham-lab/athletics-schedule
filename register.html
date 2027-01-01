@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style><script>/* demo bar room before first paint (Eden audit S5) */if(/[?&]demo=1(&|$)/.test(location.search))document.write("<style>body{padding-top:56px!important}</style>")</script>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}/* SG1 (Eden audit #3): "Give back" is the number said out loud, so it lands clearly; keypad keys press in (CX2) */
+@media (prefers-reduced-motion:no-preference){ .pay button:active,.bills button:active,.tile:active{transform:scale(.97)} .pay button,.bills button{transition:transform 160ms ease} }
+</style><script>/* demo bar room before first paint (Eden audit S5) */if(/[?&]demo=1(&|$)/.test(location.search))document.write("<style>body{padding-top:56px!important}</style>")</script>
 <meta charset="utf-8">
 <script>(function(){var m={"sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},t=m[location.hostname];if(t)location.replace("https://"+t+location.pathname+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -92,6 +94,7 @@ td input{min-height:44px;width:100px;text-align:right;padding:6px 8px}
 .small{font-size:13px;color:var(--mut)}
 /* small phones: the title gives way and the connection chip drops to its own line, so Menu always fits (Eden audit M5) */
 .bar .t{min-width:0}.bar .t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){ .bar:has(.box){flex-wrap:wrap;row-gap:6px} .bar:has(.box) .chip{order:10;flex:1 1 100%;text-align:center} }
 @media (max-width:360px){ .bar{flex-wrap:wrap;row-gap:6px;gap:8px} .bar img{height:28px} .bar .chip{order:10;flex:1 1 100%;text-align:center} .mbtn{padding:0 12px} }
 </style>
 <meta name="color-scheme" content="dark">
@@ -104,7 +107,7 @@ td input{min-height:44px;width:100px;text-align:right;padding:6px 8px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="demo-fb.js?v=20270101a"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
+<script src="demo-fb.js?v=20270101b"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
 <script>
 (function(){
 "use strict";
@@ -207,7 +210,7 @@ function sellHtml(){
   const act=items.filter(i=>i.active!==false);
   const total=orderTotal();
   return '<div class="sell"><div class="tiles">'+(act.length?act.map(i=>{ const q=order[i.id]||0, left=stockOf(i.id)-q;
-      return '<button class="tile" data-add="'+esc(i.id)+'" aria-label="'+esc(i.name)+', '+money(i.price)+(q?', '+q+' in this order':'')+'"><span class="left'+(left<=5?' low':'')+'">'+left+' left</span>'+(q?'<span class="q">'+q+'</span>':'')+
+      return '<button class="tile" data-add="'+esc(i.id)+'" aria-label="'+esc(i.name)+', '+money(i.price)+(q?', '+q+' in this order':'')+'"><span class="left'+(left<=5?' low':'')+'">'+(left<=0?'Out':left+' left')+'</span>'+(q?'<span class="q">'+q+'</span>':'')+
         '<span class="ic">'+(i.img?'<img alt="" src="'+esc(i.img)+'">':esc(i.icon||"🛒"))+'</span><span class="nm">'+esc(i.name)+'</span><span class="pr">'+money(i.price)+'</span></button>'; }).join("")
       :'<div class="empty">No items yet. Open the Menu, then Items &amp; prices, to add what you sell.</div>')+'</div>'+
     '<div class="order"><div class="lines">'+(Object.keys(order).length?Object.keys(order).map(id=>{ const i=items.find(x=>x.id===id); if(!i)return ""; const q=order[id];
@@ -223,7 +226,7 @@ function payHtml(){
   const t=orderTotal(), ch=tender-t;
   return '<div class="ov"><div class="card"><div class="pay"><div><div class="owe">Customer owes<b>'+money(t)+'</b></div>'+
     '<div class="tend">They handed you: <b>'+money(tender)+'</b></div>'+
-    '<div class="chg'+(tender&&ch<0?' short':'')+'">'+(!tender?'<span>Tap the cash they hand you</span><b>—</b>':ch>=0?'<span>Give back</span><b>'+money(ch)+'</b>':'<span>Still short</span><b>'+money(-ch)+'</b>')+'</div>'+
+    '<div class="chg'+(tender&&ch<0?' short':'')+'">'+(!tender?'<span>Tap the cash they hand you</span><b>—</b>':ch===0?'<span>Exact amount, no change</span><b>'+money(0)+'</b>':ch>0?'<span>Give back</span><b>'+money(ch)+'</b>':'<span>Still short</span><b>'+money(-ch)+'</b>')+'</div>'+
     '<div class="row2"><button class="big clr" data-a="paycancel">Back</button><button class="big go" data-a="paydone"'+(tender>=t?'':' disabled')+'>Sale done</button></div></div>'+
     '<div><div class="bills"><button class="exact" data-tend="exact">Exact amount ('+money(t)+')</button>'+[100,500,1000,2000,5000,10000].map(c=>'<button data-tend="'+c+'">+'+money(c).replace(".00","")+'</button>').join("")+'</div>'+
     '<div class="keys">'+["1","2","3","4","5","6","7","8","9","00","0","⌫"].map(k=>'<button data-key="'+k+'">'+k+'</button>').join("")+'</div>'+
@@ -403,6 +406,6 @@ document.addEventListener("change",e=>{ if(e.target.id==="itPhoto"&&e.target.fil
 new MutationObserver(()=>{ const s=$("opGame"); if(s&&!s._asked){ s._asked=1; fillGames(); } }).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
-<script src="motion.js?v=20270101b"></script><!-- motion pass: animates what changed (Eden checklist) -->
+<script src="motion.js?v=20270101c"></script><!-- motion pass: animates what changed (Eden checklist) -->
 </body>
 </html>

@@ -54,6 +54,12 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 .say{text-align:center}.say .h{font:900 clamp(34px,6vw,64px)/1.05 system-ui}.say .s{font:700 clamp(17px,2.6vw,24px)/1.35 system-ui;color:var(--mut);margin-top:10px}
 .say .code{font:900 clamp(56px,10vw,110px)/1 system-ui;letter-spacing:.12em;font-variant-numeric:tabular-nums;min-height:1.05em}
 .say.ok .h{color:var(--ink)}.say.no .h{color:var(--sc2)}
+.code .dg{display:inline-block}
+@media (prefers-reduced-motion:no-preference){
+  .code .dnew{animation:hp-dig 160ms cubic-bezier(.2,.9,.1,1) both} @keyframes hp-dig{from{transform:scale(.7);opacity:0}}
+  .say.ok,.say.no{animation:hp-fade 200ms ease both} @keyframes hp-fade{from{opacity:0}}
+  .say.no .h{animation:hp-shake 260ms linear} @keyframes hp-shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .pad button{min-height:88px;border-radius:18px;border:2px solid var(--line);background:var(--panel2);font:900 34px system-ui}
 .pad button.go{background:var(--sc);border-color:var(--sc);color:#fff;font-size:24px}
@@ -86,7 +92,7 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="demo-fb.js?v=20270101a"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
+<script src="demo-fb.js?v=20270101b"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
 <script>
 (function(){
 "use strict";
@@ -346,9 +352,9 @@ function drawTerm(){
     left='<div class="say"><div class="h">Where to?</div><div class="s">Tap where you\'re going.</div><div class="dests">'+p.dests.map(d=>{ const lim=p.placeMax&&p.placeMax[d], full=lim&&(counts[d]||0)>=lim;
       return '<button data-dest="'+esc(d)+'"'+(full?' disabled':'')+'>'+esc(d)+'<small>'+(full?'Full ('+counts[d]+' out)':lim?(counts[d]||0)+' of '+lim+' out':'')+'</small></button>'; }).join("")+'</div><p><button class="mbtn" data-a="tcancel" style="min-height:56px;margin-top:16px">Cancel</button></p></div>';
   } else if(say){ left='<div class="say '+(say.ok?'ok':'no')+'"><div class="h">'+esc(say.h)+'</div><div class="s">'+esc(say.s||"")+'</div></div>'; }
-  else left='<div class="say"><div class="h">'+(s.kind==="class"?'Leaving or coming back?':s.kind==="bus"?'Getting on or off?':'Checking in?')+'</div><div class="s">Type your code and tap Enter.</div><div class="code">'+(code?esc(code):'&nbsp;')+'</div></div>';
+  else left='<div class="say"><div class="h">'+(s.kind==="class"?'Leaving or coming back?':s.kind==="bus"?'Getting on or off?':'Checking in?')+'</div><div class="s">Type your code and tap Enter.</div><div class="code">'+(code?digits(code):'&nbsp;')+'</div></div>';
   show('<div class="term">'+bar(s.name+" · door terminal")+'<div class="tmain"><div>'+left+'</div>'+
-    (pickFor?'':'<div><div class="say"><div class="code" style="font-size:44px">'+(code?esc(code):'—')+'</div></div><div class="pad">'+["1","2","3","4","5","6","7","8","9","⌫","0","Enter"].map(k=>'<button data-k="'+k+'"'+(k==="Enter"?' class="go"':'')+'>'+k+'</button>').join("")+'</div></div>')+
+    (pickFor?'':'<div><div class="say"><div class="code" style="font-size:44px">'+(code?digits(code):'—')+'</div></div><div class="pad">'+["1","2","3","4","5","6","7","8","9","⌫","0","Enter"].map(k=>'<button data-k="'+k+'"'+(k==="Enter"?' class="go"':'')+'>'+k+'</button>').join("")+'</div></div>')+
     '</div><div class="foot"><span>'+out.length+' '+esc(K.list.toLowerCase())+(s.kind==="class"?' (limit '+p.maxOut+')':'')+'</span><button class="mbtn" id="tleave">Hold for teacher view</button></div></div>');
 }
 function enter(){
@@ -389,6 +395,8 @@ function checkin(code){ const t=LIVE[code]; if(!t)return;
   else fdb.runTransaction(async tx=>{ const d=await tx.get(ref), out=Object.assign({},(d.exists&&d.data().out)||{}); delete out[code]; tx.set(ref,{out:out,updatedBy:me.email,updatedAt:TS()}); }).catch(offlineWay);
   fdb.collection("hpEvents").doc().set(base).catch(e=>toast("Didn't save: "+e.message)); }
 let flashT=null;
+// door terminal motion (Eden audit #3 SG2): the newest digit pops in; results crossfade; a wrong code shakes
+function digits(c){ c=String(c); return c.split('').map((ch,i)=>'<span class="dg'+(i===c.length-1?' dnew':'')+'">'+esc(ch)+'</span>').join(''); }
 function flash(x){ say=x; drawTerm(); clearTimeout(flashT); flashT=setTimeout(()=>{ say=null; drawTerm(); },x.ok?3500:4500); }
 
 // ---------- taps ----------
@@ -464,6 +472,6 @@ function savePol(){ const n=v=>Math.max(0,parseInt(v,10)||0), d={name:$("pName")
   fdb.collection("hpSessions").doc(sel.id).update(d).catch(e=>toast(e.message)); toast("Saved"); }
 })();
 </script>
-<script src="motion.js?v=20270101b"></script><!-- motion pass: animates what changed (Eden checklist) -->
+<script src="motion.js?v=20270101c"></script><!-- motion pass: animates what changed (Eden checklist) -->
 </body>
 </html>
