@@ -325,8 +325,44 @@
     var gym=/gym/i.test(g.facility||ven), c="rgba(255,255,255,.55)", s='<svg viewBox="0 0 200 110" aria-hidden="true" fill="none" stroke="'+c+'" stroke-width="1.6">';
     if(gym) s+='<rect x="6" y="6" width="188" height="98" rx="3"/><line x1="100" y1="6" x2="100" y2="104"/><circle cx="100" cy="55" r="14"/><path d="M6 33h30v44H6M194 33h-30v44h30"/><path d="M36 43a12 12 0 0 1 0 24M164 43a12 12 0 0 0 0 24"/><path d="M6 14a52 52 0 0 1 0 82M194 14a52 52 0 0 0 0 82" stroke-opacity=".7"/>';
     else s+='<path d="M100 100L30 40A100 100 0 0 1 170 40Z" fill="rgba(255,255,255,.04)"/><path d="M100 100L72 72L100 44L128 72Z"/><circle cx="100" cy="72" r="4"/><rect x="97" y="97" width="6" height="6" transform="rotate(45 100 100)"/>';
-    return '<div class="venue-art" title="'+escH(ven)+'">'+s+'</svg><span>'+escH(ven)+'</span></div>';
+    // our Blackhawk sits in the center circle of the court
+    var ours=ourLogo(), mark=gym&&ours?'<img class="va-logo" alt="" src="'+ours+'">':'';
+    return '<div class="venue-art" title="'+escH(ven)+'"><div class="va-stage">'+s+'</svg>'+mark+'</div><span>'+escH(ven)+'</span></div>';
   }
+  // ---------- Away games: the trip, from our Blackhawk to their school (Andrew, Dec 31) ----------
+  // Their logo comes from the AD: "Add their logo" on the game page saves a small copy in meta/schoolLogos, so coaches
+  // and workers see it too. Until then their school shows as a badge with its initials. Nothing is fetched from the web.
+  var LOGOS=null, logosBusy=false;
+  function logoKey(n){ return String(n||"").toLowerCase().replace(/[^a-z0-9]+/g,""); }
+  function ourLogo(){ var i=document.querySelector(".brand img")||document.querySelector(".rail-logo img"); return i?i.src:""; }
+  function loadLogos(){ var st=S(); if(LOGOS||logosBusy||!st.fdb)return; logosBusy=true;
+    st.fdb.collection("meta").doc("schoolLogos").get().then(function(d){ LOGOS=(d.exists&&d.data())||{}; logosBusy=false; if(drawerId)drawDrawer(); }).catch(function(){ LOGOS={}; logosBusy=false; }); }
+  function initials(n){ var w=String(n||"").replace(/\b(high|school|hs|jr|sr|junior|senior|the|of|community|unit|cusd|district|academy)\b/gi," ").split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length>1?w[0][0]+w[w.length-1][0]:(w[0]||"?").slice(0,2)).toUpperCase(); }
+  function tripArt(g){
+    loadLogos();
+    var theirs=LOGOS&&LOGOS[logoKey(g.opp)], ours=ourLogo(), st=S();
+    var them=theirs?'<img alt="" src="'+theirs+'">':'<span class="mono" aria-hidden="true">'+escH(initials(g.opp))+'</span>';
+    var when=g.depart?'Bus leaves '+escH(g.depart):'Bus time not set';
+    var add=st.canEdit&&!theirs?'<button type="button" class="trip-add" data-logo-up="'+escH(g.opp)+'">Add '+escH(g.opp)+'\'s logo</button>':
+      st.canEdit&&theirs?'<button type="button" class="trip-add quiet" data-logo-up="'+escH(g.opp)+'">Change their logo</button>':'';
+    return '<div class="trip" aria-label="'+escH('Away at '+g.opp+'. '+when+'.')+'"><div class="trip-stage">'+
+      '<div class="trip-end us"><div class="medal">'+(ours?'<img alt="" src="'+ours+'">':'<span class="mono">SB</span>')+'</div><b>Sandoval</b></div>'+
+      '<div class="trip-road" aria-hidden="true"><i class="lane"></i><i class="bm"><svg class="bus" viewBox="0 0 48 28"><rect x="2" y="3" width="42" height="18" rx="5" fill="#ffc72c"/><rect x="6" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="16" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="26" y="7" width="8" height="6" rx="1.5" fill="#1c1c1e"/><rect x="36" y="7" width="6" height="9" rx="1.5" fill="#1c1c1e"/><rect x="2" y="15" width="42" height="2" fill="#1c1c1e" opacity=".6"/><circle cx="12" cy="22" r="4" fill="#111"/><circle cx="34" cy="22" r="4" fill="#111"/><circle cx="12" cy="22" r="1.6" fill="#888"/><circle cx="34" cy="22" r="1.6" fill="#888"/></svg></i></div>'+
+      '<div class="trip-end them"><div class="medal">'+them+'</div><b>'+escH(g.opp)+'</b></div></div>'+
+      '<div class="trip-cap"><span>'+when+'</span><span>Away at '+escH(g.opp)+'</span></div>'+add+'</div>';
+  }
+  // AD only: pick an image, it's shrunk to 128 px and saved for everyone who opens an away game there
+  document.addEventListener("click",function(e){ var b=e.target.closest("[data-logo-up]"); if(!b)return; var st=S(); if(!st.canEdit||!st.fdb)return;
+    var name=b.dataset.logoUp, inp=document.createElement("input"); inp.type="file"; inp.accept="image/*";
+    inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f)return; var img=new Image(), url=URL.createObjectURL(f);
+      img.onload=function(){ var k=128, r=Math.min(k/img.width,k/img.height,1), cv=document.createElement("canvas"); cv.width=Math.round(img.width*r); cv.height=Math.round(img.height*r);
+        cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url);
+        var d=cv.toDataURL("image/webp",.86); if(d.indexOf("data:image/webp")!==0)d=cv.toDataURL("image/png");
+        if(d.length>60000){ alert("That picture is too detailed to save. Try a simpler logo image."); return; }
+        var o={}; o[logoKey(name)]=d; st.fdb.collection("meta").doc("schoolLogos").set(o,{merge:true}).then(function(){ LOGOS=LOGOS||{}; LOGOS[logoKey(name)]=d; if(drawerId)drawDrawer(); })
+          .catch(function(){ alert("Couldn't save the logo. Check your connection."); }); };
+      img.onerror=function(){ alert("That file isn't a picture this browser can open."); }; img.src=url; };
+    inp.click(); });
   // Eden plan 3.1: on a phone (and the floating page on a laptop) the game's row grows into the game page, and Close
   // shrinks it back into its row. Browsers without View Transitions, and Reduce Motion, keep the plain slide.
   function vtOk(){ return !!document.startViewTransition&&!paneWide()&&!matchMedia("(prefers-reduced-motion: reduce)").matches; }
@@ -354,7 +390,7 @@
     var fresh=(st.games||[]).find(function(x){ return x.id===g.id; }); if(fresh){ g=fresh; drawerGame=fresh; }
     var ven=home&&!ev?(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set"):"";
     var head='<div class="dtool"><button class="dtb" id="shClose" type="button">Close</button>'+(canEditGame(g)?'<button class="dtb strong" id="shEdit" type="button">Edit</button>':'<button class="dtb" id="shEdit" type="button">Details</button>')+'</div><div class="dhead"><h2>'+(g.cancelled?"CANCELLED • ":"")+escH(g.team)+' '+escH(h.vs(g))+'</h2>'+
-      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div>'+venueArt(g,home,ven)+'</div>';
+      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div>'+(ev?'':home?venueArt(g,home,ven):tripArt(g))+'</div>';
     var cards=[];
     if(st.canEdit&&!ev){ var c=drawerExtra.cf[g.id];
       var cs=c===undefined?pillSt("wait","Checking…"):c==="?"?pillSt("wait","Couldn't check"):!c?pillSt("need","Not sent"):c.status==="confirmed"?pillSt("ok","Confirmed"):c.status==="sent"?pillSt("wait","Sent, waiting"):pillSt("wait",String(c.status||"Sent"));
