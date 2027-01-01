@@ -593,3 +593,5 @@ body.sh-public .sh-drawer-col{z-index:60}
 /* N4: keyboard users can jump past the sidebar */
 .skip{position:fixed;left:12px;top:-60px;z-index:200;padding:10px 16px;border-radius:999px;background:var(--scarlet);color:#fff!important;font:600 15px var(--ui);text-decoration:none!important;transition:top var(--t-fast) ease}
 .skip:focus{top:12px}
+/* dev only: the DEV banner goes behind an open game page or sheet, so it never covers their Close (Andrew, Jan 1) */
+body.sh-drawer #devNote,body:has(.sheet:not([hidden])) #devNote,body:has(#scrim:not([hidden])) #devNote{z-index:1!important}
