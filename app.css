@@ -1,0 +1,66 @@
+/* app.css: the scheduler's look for the separate pages (Eden plan 1.2, Dec 31).
+   Loaded last on hallpass, handbook, sign, register, respond, courtvision and cal, so it wins over each page's own styles.
+   Dark only, like the scheduler (Andrew, Dec 31). Same system font, cards, pill buttons and filled fields as polish.css.
+   Home/away and status are always told with words, never by color alone. */
+:root{
+  color-scheme:dark;
+  --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;
+  --t-fast:160ms; --t-normal:200ms; --t-move:260ms; --t-slow:320ms; --t-sheet:420ms;
+  --ease-emph:cubic-bezier(0.23,1,0.32,1); --ease-standard:cubic-bezier(0.2,0,0,1);
+  --d1:#111113; --d2:#1c1c1e; --d3:#2a2a2d; --edge-hi:rgba(255,255,255,.10); --hair:rgba(255,255,255,.12);
+  --shadow-d2:inset 0 .5px 0 var(--edge-hi),0 1px 2px rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.45);
+  /* both families of page variables mapped onto one dark palette */
+  --bg:#000; --panel:#1c1c1e; --panel2:#2a2a2d; --card:#1c1c1e; --ink:#f5f5f7; --mut:#a1a1a6; --muted:#a1a1a6; --line:rgba(255,255,255,.12);
+  --black:#000; --scarlet:#c8102e; --scarlet-d:#ff4d63; --sc:#c8102e; --sc2:#ff4d63;
+  --todo:#ffb86b; --todo-bg:rgba(255,159,10,.14); --done:#8ab4ff; --done-bg:rgba(100,150,255,.16); --upd:#ffd84d; --upd-bg:rgba(255,216,77,.14);
+}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{background:#000!important;color:var(--ink)!important;font-family:var(--ui)!important;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:var(--ui)}
+button,a,[role="button"]{touch-action:manipulation}
+
+/* header: the same quiet black bar as the visitor view */
+.bar{background:#0b0a0b!important;border-bottom:0!important;box-shadow:0 2px 0 var(--scarlet);color:#fff}
+.bar h1{font-family:var(--ui)!important;text-transform:none!important;letter-spacing:-.01em!important;font-weight:700!important;font-size:19px!important}
+.bar h1 span{color:inherit!important}
+.dev{font-family:var(--ui)}
+
+/* cards and grouped rows */
+.card,.box,.sess,.office,.stage,.doc,.ack,.consent,.prior,.tile{background:var(--d2)!important;border:0!important;border-radius:20px!important;box-shadow:var(--shadow-d2)!important;color:var(--ink)}
+.item,.ln,.row{background:var(--d2)!important;border:0!important;border-radius:12px!important;color:var(--ink)!important}
+.item + .item{margin-top:2px!important}
+.sec,h2,h3{font-family:var(--ui)!important;text-transform:none!important;letter-spacing:-.01em!important}
+.sec{color:var(--mut)!important;font-size:13px!important;font-weight:600!important}
+.muted,.small,.mut{color:var(--mut)}
+
+/* buttons: one scarlet pill for the main action, gray pills for the rest */
+.btn,.mbtn,.tabs button{font-family:var(--ui)!important;border:0!important;border-radius:999px!important;background:rgba(255,255,255,.10)!important;color:var(--ink)!important;font-weight:600!important;min-height:40px;padding:8px 16px!important;transition:transform var(--t-fast) var(--ease-emph),background-color var(--t-fast) ease}
+.btn:active,.mbtn:active,.tabs button:active{transform:scale(.97)}
+.btn.primary,.mbtn.primary,.mbtn.pri,.btn.pri{background:var(--scarlet)!important;color:#fff!important}
+.tabs{gap:0!important;background:rgba(255,255,255,.08);border-radius:10px;padding:2px;display:inline-flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs button{min-height:32px;padding:6px 14px!important;border-radius:8px!important;background:transparent!important;white-space:nowrap}
+.tabs button[aria-pressed="true"],.tabs button.on{background:var(--d3)!important;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+a{color:#ff6b7f}
+a.btn{color:var(--ink)!important;text-decoration:none}
+
+/* fields: filled, no borders, 16px so phones don't zoom */
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{background:var(--d2)!important;color:var(--ink)!important;border:0!important;box-shadow:inset 0 0 0 .5px var(--hair);border-radius:10px!important;font-size:16px!important}
+input:focus,select:focus,textarea:focus{outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--scarlet) 40%,transparent)!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--scarlet)}
+label,.field{color:var(--ink)}
+
+/* chips say their status in words; colors only support them */
+.chip,.tag{border-radius:999px!important;font-family:var(--ui)!important;text-transform:none!important;letter-spacing:0!important}
+.toast{background:var(--d3)!important;color:#fff!important;border-radius:14px!important;box-shadow:0 12px 28px rgba(0,0,0,.6)}
+.err{color:#ff6b7f!important}
+
+/* the separate pages hand off to each other like one app (Eden plan 3.2) */
+@view-transition{navigation:auto}
+.bar{view-transition-name:appbar}
+@media (prefers-reduced-motion:reduce){ @view-transition{navigation:none} .btn,.mbtn,.tabs button{transition:none} .btn:active,.mbtn:active,.tabs button:active{transform:none} }
+/* the yellow demo bar keeps its own look */
+#demoBar select,#demoBar button{background:rgba(255,255,255,.85)!important;color:#000!important;box-shadow:none!important;font-size:13px!important;min-height:32px!important;border-radius:999px!important}
+#devData select{background:#e5e5ea!important;color:#000!important;font-size:13px!important}
+th{text-transform:none!important;letter-spacing:0!important;font-family:var(--ui)!important;color:var(--mut);font-weight:600}
+.bar button,.bar a.btn,.bar .btn{border:0!important;border-radius:999px!important;background:rgba(255,255,255,.14)!important;color:#fff!important;font-weight:600!important}
+.msg a.mbtn,.msg .mbtn{background:var(--scarlet)!important;color:#fff!important;text-decoration:none!important;display:inline-flex;align-items:center;min-height:44px;padding:0 20px!important}

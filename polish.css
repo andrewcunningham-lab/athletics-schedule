@@ -392,3 +392,7 @@ button.slot.mine .go{background:color-mix(in srgb,var(--ink) 10%,transparent);co
 .wcell small{font:500 15px var(--ui)!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
 .wcell b{font:600 15px var(--ui)!important;color:var(--ink)}
 .wcell.open b{color:var(--sub)!important;font-weight:500!important}
+
+/* pages hand off to each other like one app: the separate pages opt in too (Eden plan 3.2) */
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){ @view-transition{navigation:none} }

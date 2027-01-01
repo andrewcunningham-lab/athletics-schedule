@@ -59,6 +59,9 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 .tip{border-left:4px solid var(--gold);padding:8px 12px;background:var(--panel2);border-radius:10px;margin:8px 0;font:600 14px/1.45 system-ui}
 .credit{font:600 12px system-ui;color:var(--mut);padding:10px 14px 30px;text-align:center}
 </style>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="app.css?v=20261231b"><!-- the scheduler's look, dark only (Dec 31) -->
 </head>
 <body>
 <div class="dev" id="devBar" hidden>DEV - shot form pilot. Practice athletes only.</div>
@@ -69,6 +72,7 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="demo-fb.js?v=20261231f"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
 <script src="vendor/mediapipe-pose/pose.js"></script>
 <script src="form-core.js?v=20261230"></script>
 <script>

@@ -71,6 +71,12 @@
       DB.games[id("g")] = { date: iso(dq), time: m ? "6:30 PM" : "4:30 PM", team: tq, ha: (q + m) % 2 ? "A" : "H", opp: OPP[(q + m + 160) % OPP.length], facility: (q + m) % 2 ? "" : "HS gym", depart: (q + m) % 2 ? "3:00 PM" : "", tent: false, cancelled: false }; } }
     DB.meta.teams = { list: MT };
   }
+  // the separate pages in the demo (Andrew, Dec 31): Concessions, Hall pass and Shot form open with made-up sample data
+  [["Hot dog", 2, 40], ["Nachos", 3, 24], ["Popcorn", 1, 60], ["Candy bar", 1, 48], ["Bottled water", 1, 72], ["Gatorade", 2, 36], ["Pizza slice", 3, 16], ["Pickle", 1, 20]]
+    .forEach(function (x, i) { (DB.cxItems = DB.cxItems || {})["cx" + i] = { name: x[0], price: x[1], order: i, stock: x[2], active: true }; });
+  DB.cvAthletes = { a1: { name: "Sample Player 1", team: "HS Girls Basketball" }, a2: { name: "Sample Player 2", team: "HS Boys Basketball" } };
+  DB.hpPolicy = DB.hpPolicy || {}; DB.hpRosters = DB.hpRosters || {}; DB.hpLive = DB.hpLive || {}; DB.hpSessions = DB.hpSessions || {}; DB.hpEvents = DB.hpEvents || {}; DB.hpAlerts = DB.hpAlerts || {};
+  DB.cxNights = DB.cxNights || {}; DB.cxMoves = DB.cxMoves || {}; DB.cvSessions = DB.cvSessions || {};
   window.__DEMO_DATA = DATA;
 
   // ---------- a Firebase stand-in that keeps everything in this page ----------
@@ -81,7 +87,7 @@
     if (v instanceof FVdel) delete r[k]; else if (v instanceof FVau) r[k] = (r[k] || []).concat(v.__au.filter(function (x) { return (r[k] || []).indexOf(x) < 0; }));
     else if (v instanceof FVar) r[k] = (r[k] || []).filter(function (x) { return v.__ar.indexOf(x) < 0; }); else r[k] = v; }); return r; }
   function fire() { setTimeout(function () { subs.slice().forEach(function (s) { try { s(); } catch (e) {} }); }, 0); }
-  function snapDoc(c, i) { var x = (DB[c] || {})[i]; return { id: i, exists: !!x, ref: Doc(c, i), data: function () { return x ? JSON.parse(JSON.stringify(x)) : undefined; }, get: function (f) { return x ? x[f] : undefined; } }; }
+  function snapDoc(c, i) { var x = (DB[c] || {})[i]; return { id: i, exists: !!x, ref: Doc(c, i), metadata: { hasPendingWrites: false, fromCache: false }, data: function () { return x ? JSON.parse(JSON.stringify(x)) : undefined; }, get: function (f) { return x ? x[f] : undefined; } }; }
   function Doc(c, i) { i = i || ("demo" + Math.random().toString(36).slice(2, 12)); return { id: i, path: c + "/" + i,
     get: function () { return Promise.resolve(snapDoc(c, i)); },
     set: function (d, o) { DB[c] = DB[c] || {}; DB[c][i] = apply(DB[c][i], d, o && o.merge ? 2 : false); fire(); return Promise.resolve(); },
@@ -94,7 +100,7 @@
         return f[1] === "==" ? v === f[2] : f[1] === "!=" ? v !== f[2] : f[1] === ">=" ? v >= f[2] : f[1] === "<=" ? v <= f[2] : f[1] === ">" ? v > f[2] : f[1] === "<" ? v < f[2] : f[1] === "in" ? f[2].indexOf(v) >= 0 : f[1] === "array-contains" ? (v || []).indexOf(f[2]) >= 0 : true; }); });
       if (order) ids.sort(function (x, y) { var a = o[x][order[0]], b = o[y][order[0]]; return (a > b ? 1 : a < b ? -1 : 0) * (order[1] === "desc" ? -1 : 1); });
       if (lim) ids = ids.slice(0, lim); var docs = ids.map(function (k3) { return snapDoc(c, k3); });
-      return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (cb) { docs.forEach(cb); }, docChanges: function () { return docs.map(function (d) { return { type: "added", doc: d }; }); } }; };
+      return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false, fromCache: false }, forEach: function (cb) { docs.forEach(cb); }, docChanges: function () { return docs.map(function (d) { return { type: "added", doc: d }; }); } }; };
     var q = { doc: function (i) { return Doc(c, i); }, add: function (d) { var x = Doc(c); return x.set(d).then(function () { return x; }); },
       where: function (a, b, v) { return Col(c, filters.concat([[a, b, v]]), order, lim); }, orderBy: function (f, dir) { return Col(c, filters, [f, dir], lim); }, limit: function (l) { return Col(c, filters, order, l); }, startAfter: function () { return q; },
       get: function () { return Promise.resolve(run()); }, onSnapshot: function (a, b) { var cb = typeof a === "function" ? a : b; var f = function () { cb(run()); }; subs.push(f); setTimeout(f, 0); return function () { subs = subs.filter(function (s) { return s !== f; }); }; } };
@@ -143,5 +149,10 @@
     document.head.appendChild(st); document.body.appendChild(w);
   }
 
+  // moving to another page keeps you in the demo: links and the scheduler's page buttons carry ?demo=1&as=...
+  function keepDemo(href) { try { var u = new URL(href, location.href); if (u.origin !== location.origin || !/\.html$|\/$/.test(u.pathname)) return href; ["demo", "as", "data"].forEach(function (k) { if (P.get(k) && !u.searchParams.get(k)) u.searchParams.set(k, P.get(k)); }); return u.pathname + u.search + u.hash; } catch (_) { return href; } }
+  document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a && !a.target) { var h = keepDemo(a.getAttribute("href")); if (h !== a.getAttribute("href")) { e.preventDefault(); location.href = h; } } }, true);
+  document.addEventListener("DOMContentLoaded", function () { [["hbBtn", "handbook.html"], ["cxBtn", "register.html"], ["cvBtn", "courtvision.html"], ["hpBtn", "hallpass.html"]].forEach(function (x) { var b = document.getElementById(x[0]); if (b) b.onclick = function () { location.href = keepDemo(x[1]); }; }); });
+  window.__keepDemo = keepDemo;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bar); else bar();
 })();
