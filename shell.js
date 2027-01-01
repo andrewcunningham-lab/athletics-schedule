@@ -394,7 +394,7 @@
     var fresh=(st.games||[]).find(function(x){ return x.id===g.id; }); if(fresh){ g=fresh; drawerGame=fresh; }
     var ven=home&&!ev?(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set"):"";
     var head='<div class="dtool"><button class="dtb" id="shClose" type="button">Close</button>'+(canEditGame(g)?'<button class="dtb strong" id="shEdit" type="button">Edit</button>':'<button class="dtb" id="shEdit" type="button">Details</button>')+'</div><div class="dhead"><h2>'+(g.cancelled?"CANCELLED • ":"")+escH(g.team)+' '+escH(h.vs(g))+'</h2>'+
-      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div>'+(ev?'':home?venueArt(g,home,ven):tripArt(g))+'</div>';
+      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+'\u00a0• '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?'\u00a0• May change':'')+'</div>'+(ev?'':home?venueArt(g,home,ven):tripArt(g))+'</div>';
     var cards=[];
     if(st.canEdit&&!ev){ var c=drawerExtra.cf[g.id];
       var cs=c===undefined?pillSt("wait","Checking…"):c==="?"?pillSt("wait","Couldn't check"):!c?pillSt("need","Not sent"):c.status==="confirmed"?pillSt("ok","Confirmed"):c.status==="sent"?pillSt("wait","Sent, waiting"):pillSt("wait",String(c.status||"Sent"));

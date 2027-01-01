@@ -22,7 +22,7 @@ try{ if(!location.search&&!location.hash&&/\/(index\.html)?$/.test(location.path
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="demo-fb.js?v=20261231f"></script><!-- only does anything with ?demo=1: the sample-data sandbox -->
+<script src="demo-fb.js?v=20270101a"></script><!-- only does anything with ?demo=1: the sample-data sandbox -->
 <script src="texting.js?v=20261129a"></script>
 <script src="texting-ui.js?v=20261129a"></script>
 <script src="attendance.js?v=20261129a"></script>
@@ -30,7 +30,7 @@ try{ if(!location.search&&!location.hash&&/\/(index\.html)?$/.test(location.path
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261231a"></script>
 <script src="finance.js?v=20261231a"></script>
-<link rel="stylesheet" href="shell.css?v=20261231c">
+<link rel="stylesheet" href="shell.css?v=20270101a">
 <style>
 html,body{margin:0}
 
@@ -374,9 +374,10 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231z"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20270101a"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
+<a id="skipLink" class="skip" href="#calView">Skip to the schedule</a>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
    The last role on this device is the best guess; the demo knows from ?as=. shell.js corrects it after sign-in either way. */
 (function(){ var b=document.body, q=new URLSearchParams(location.search), r;
@@ -2680,7 +2681,7 @@ window.Sched={ showSheet:id=>showSheet(id), closeSheet:()=>closeSheet(), st:()=>
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="countdown.js?v=20261231c"></script>
-<script src="shell.js?v=20261231q"></script>
+<script src="shell.js?v=20270101a"></script>
 <script src="gesture.js?v=20261231e"></script>
 <script src="logos.js?v=20261231a"></script>
 <script src="celebrate.js?v=20261231c"></script>
@@ -2688,5 +2689,6 @@ window.Sched={ showSheet:id=>showSheet(id), closeSheet:()=>closeSheet(), st:()=>
 <script src="help-core.js?v=20261231b"></script>
 <script src="import-core.js?v=20261231b"></script>
 <script src="help.js?v=20261231c"></script>
+<script src="motion.js?v=20261231a"></script><!-- motion pass: animates what changed (Eden checklist) -->
 </body>
 </html>

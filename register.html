@@ -104,7 +104,7 @@ td input{min-height:44px;width:100px;text-align:right;padding:6px 8px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="demo-fb.js?v=20261231f"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
+<script src="demo-fb.js?v=20270101a"></script><!-- only does anything with ?demo=1: sample data, nothing saved -->
 <script>
 (function(){
 "use strict";
@@ -403,5 +403,6 @@ document.addEventListener("change",e=>{ if(e.target.id==="itPhoto"&&e.target.fil
 new MutationObserver(()=>{ const s=$("opGame"); if(s&&!s._asked){ s._asked=1; fillGames(); } }).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script src="motion.js?v=20261231a"></script><!-- motion pass: animates what changed (Eden checklist) -->
 </body>
 </html>

@@ -10,7 +10,7 @@
 .ha.H{background:var(--homec)} .ha.A{background:var(--awayc)}
 /* Venue badges: one quiet slate style, the name is the label */
 .flag,.flag.gym,.flag.field,.flag.park,.flag.gsg{background:var(--slatebg)!important;color:var(--slate)!important;border:1px solid color-mix(in srgb,var(--slate) 35%,transparent);text-transform:none;letter-spacing:0;font-size:11px}
-.flag::before{content:"⌖ ";font-weight:400}
+.flag::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:4px;vertical-align:-1px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat}
 
 /* Public: one big button, no clutter */
 .sh-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;background:var(--scarlet);color:#fff;border:0;border-radius:14px;padding:16px 20px;margin:14px 0 6px;cursor:pointer;font:inherit}

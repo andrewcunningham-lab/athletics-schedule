@@ -574,3 +574,22 @@ body.sh-public .sh-drawer-col{z-index:60}
   #prev,#next,#prevY,#nextY,#todayBtn,.seg button,.fmSeg button,.ix-tabs button,.sheet .seg button,.so,.sheet .btn,.sheet button.pill{position:relative}
   #prev::after,#next::after,#prevY::after,#nextY::after,#todayBtn::after,.seg button::after,.fmSeg button::after,.ix-tabs button::after,.so::after,.sheet .btn::after,.sheet button.pill::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 }
+
+/* ---------- motion pass (Eden's checklist, Dec 31): motion.js draws these ---------- */
+.mo-seg{position:relative!important;isolation:isolate}
+.mo-seg > button{position:relative;z-index:1;background:transparent!important;box-shadow:none!important}
+.mo-thumb{position:absolute;left:0;z-index:0;border-radius:8px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.25),0 0 0 .5px var(--hair);pointer-events:none;transition:opacity var(--t-fast) ease}
+.sh-pubsw .mo-thumb,.seg .mo-thumb{border-radius:9px}
+.mo-busy{position:relative;color:transparent!important;pointer-events:none}
+.mo-busy::before{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:mo-spin .7s linear infinite}
+@keyframes mo-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){ .mo-busy::before{animation:none;border-color:#fff;border-right-color:transparent} }
+/* L2: with a mouse, calendar chips and tool rows lift a little under the pointer */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  #grid .ev,.tl-item,.sh-nav .rr{transition:transform var(--t-fast) ease,box-shadow var(--t-fast) ease}
+  #grid .ev:hover{transform:translateY(-1px);box-shadow:var(--shadow-d3)}
+  .tl-item:hover{transform:translateY(-1px)}
+}
+/* N4: keyboard users can jump past the sidebar */
+.skip{position:fixed;left:12px;top:-60px;z-index:200;padding:10px 16px;border-radius:999px;background:var(--scarlet);color:#fff!important;font:600 15px var(--ui);text-decoration:none!important;transition:top var(--t-fast) ease}
+.skip:focus{top:12px}

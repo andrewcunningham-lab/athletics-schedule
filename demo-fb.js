@@ -142,11 +142,16 @@
     L.forEach(function (o) { var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; b.setAttribute("aria-pressed", String(DATA === o[0])); b.onclick = function () { go(o[0]); }; w.appendChild(b); });
     // phones: one small menu instead of five buttons, so it never sits on top of the tour or the page
     var sel = document.createElement("select"); sel.setAttribute("aria-label", "Test data (dev only)");
-    L.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = "Test data: " + o[1]; sel.appendChild(op); }); sel.value = DATA; sel.onchange = function () { go(sel.value); }; w.appendChild(sel);
+    L.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = "Data: " + o[1]; sel.appendChild(op); }); sel.value = DATA; sel.onchange = function () { go(sel.value); }; w.appendChild(sel);
     var st = document.createElement("style"); st.textContent = "#devData{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:79;display:flex;padding:2px;border-radius:10px;background:#e5e5ea;font:600 12.5px -apple-system,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}#devData button{border:0;background:transparent;color:#000;padding:6px 10px;border-radius:8px;font:inherit;white-space:nowrap}#devData button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}#devData select{display:none}" +
       "@media (max-width:900px){#devData{left:12px;transform:none;bottom:calc(92px + env(safe-area-inset-bottom));padding:0;background:transparent;box-shadow:none}#devData button{display:none}#devData select{display:block;font:600 13px -apple-system,system-ui,sans-serif;color:#000;background:#e5e5ea;border:0;border-radius:999px;padding:7px 12px;box-shadow:0 4px 14px rgba(0,0,0,.3)}}" +
       "body:has(#tourTip) #devData,body:has(#scrim:not([hidden])) #devData,body.sh-drawer #devData,body:has(#helpPanel:not([hidden])) #devData{display:none}";
-    document.head.appendChild(st); document.body.appendChild(w);
+    document.head.appendChild(st);
+    // dev only (Eden audit N1): the switch lives inside the demo bar, next to "Viewing as", so it never covers the page
+    var bar = document.getElementById("demoBar"), tour = bar && [].filter.call(bar.querySelectorAll("button"), function (x) { return /tour/i.test(x.textContent); })[0];
+    if (bar) { w.classList.add("docked"); bar.insertBefore(w, tour || null); } else document.body.appendChild(w);
+    var st2 = document.createElement("style"); st2.textContent = "#devData.docked{position:static;transform:none;box-shadow:none;background:transparent;padding:0;display:flex!important}#devData.docked button{display:none}#devData.docked select{display:block;font:700 13px system-ui;min-height:32px;border-radius:999px;border:0;background:rgba(255,255,255,.85);color:#000;padding:0 10px;max-width:150px}@media (max-width:430px){#devData.docked select{max-width:64px;padding:0 6px}}@media (max-width:380px){#demoBar:has(#devData) #demoTour{display:none}#demoBar:has(#devData) select{max-width:96px}}body:has(#tourTip) #devData.docked{display:flex!important}";
+    document.head.appendChild(st2);
   }
 
   // moving to another page keeps you in the demo: links and the scheduler's page buttons carry ?demo=1&as=...
