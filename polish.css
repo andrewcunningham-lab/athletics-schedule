@@ -336,6 +336,10 @@ body.sh-staff.sh-drawer .sh-drawer-col:empty{display:none!important}
   body:not(.sh-drawer) .sh-drawer-col{transform:translateX(24px);opacity:0;transition:transform var(--t-normal) var(--ease-out),opacity var(--t-fast) ease,display var(--t-normal) allow-discrete}
 }
 
+/* tablets and small laptops (901-1199px): the game page fills the screen, so it sits above the side rail instead of
+   under its left edge (found Dec 31 at 1024px: the rail covered the title and the Sandoval medal) */
+@media (min-width:901px) and (max-width:1199px){ .sh-drawer-col{z-index:41} }
+
 /* ---------- mobile-native (Dec 31): feels installed, not like a web page ---------- */
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 button,a,[role="button"],select,label{touch-action:manipulation}

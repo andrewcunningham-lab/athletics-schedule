@@ -61,8 +61,8 @@
     answer: "On a phone, swipe the calendar left for next month and right for the month before. The arrows still work. Swipe a form or a game page to the right to close it.",
     go: { nav: "schedule" }, label: "See the calendar" },
   { id: "school-logo", title: "Other schools' logos on away games", who: ["signed"],
-    asks: ["add a school logo", "opponent logo", "their logo", "change a school's logo", "logo on away games", "put the other team's logo", "where does the away logo come from"],
-    answer: "Open an away game and tap Add [school]'s logo, then pick a picture of their logo. It's shrunk and saved for everyone who opens their games. Until then their school shows as a badge with its initials. AD office only.",
+    asks: ["add a school logo", "opponent logo", "their logo", "change a school's logo", "logo on away games", "put the other team's logo", "where does the away logo come from", "approve logos", "school logos waiting", "found logos", "stop using a logo"],
+    answer: "Logos we found for the schools on our schedule wait in Tools, then School logos, and none of them show until you tap Approve. Tap Not this one if it's the wrong school, or Stop using to take an approved one back off. You can also open an away game and tap Add [school]'s logo to pick a picture yourself. Until a school has a logo it shows as a badge with its initials. AD office only.",
     go: { nav: "schedule" }, label: "Open the schedule" },
   { id: "countdown", title: "Countdowns", who: ["public", "signed"],
     asks: ["how long until the game", "when does the bus leave", "time until the bus", "countdown", "how long until it starts", "starts in"],
@@ -240,6 +240,6 @@
     asks: ["request a bus", "how do I get a bus", "book transportation", "need a bus for an away game", "order a bus", "transportation request form"],
     answer: "Bus requests aren't in the app yet; ask the AD office. Bus departure times do show on each away game once they're set." }
   ];
-  var api = { version: "2026-12-31f", entries: G };
+  var api = { version: "2026-12-31g", entries: G };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SandovalGuide = api;
 })(typeof window !== "undefined" ? window : this);
