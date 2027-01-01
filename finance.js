@@ -29,7 +29,7 @@ const cents=v=>{ const t=String(v==null?"":v).trim(); if(t==="")return null;
   const [w,f=""]=t.replace(/[$,]/g,"").split("."); const c=Number(w)*100+Number((f+"00").slice(0,2)); return c>MAXC?NaN:c; };
 const dollars=c=>c==null?"":(c/100).toFixed(2);
 const money=c=>{ const n=Math.round(c||0)/100, s=Math.abs(n).toLocaleString("en-US",{style:"currency",currency:"USD"}); return n<0?"−"+s:s; };
-const net=c=>c===0?`<span class="fin-net">● Even ${money(0)}</span>`:`<span class="fin-net ${c<0?"neg":"pos"}">${c<0?"▼ Loss ":"▲ Gain "}${money(c)}</span>`;
+const net=c=>c===0?`<span class="fin-net"><span class="fin-w">● Even</span> <span class="fin-a">${money(0)}</span></span>`:`<span class="fin-net ${c<0?"neg":"pos"}"><span class="fin-w">${c<0?"▼ Loss":"▲ Gain"}</span> <span class="fin-a">${money(c)}</span></span>`;
 const take=(a,b)=>(a!=null&&b!=null)?b-a:null;
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtD=d=>{ const x=new Date(d+"T12:00:00"); return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getDay()]+" "+(x.getMonth()+1)+"/"+x.getDate()+"/"+String(x.getFullYear()).slice(2); };

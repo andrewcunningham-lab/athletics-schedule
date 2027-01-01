@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
 <head>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style><script>/* demo bar room before first paint (Eden audit S5) */if(/[?&]demo=1(&|$)/.test(location.search))document.write("<style>body{padding-top:56px!important}</style>")</script>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
@@ -28,8 +29,8 @@ try{ if(!location.search&&!location.hash&&/\/(index\.html)?$/.test(location.path
 <script src="equipment.js?v=20261130b"></script>
 <script src="forms.js?v=20261219b"></script>
 <script src="boards.js?v=20261231a"></script>
-<script src="finance.js?v=20261212b"></script>
-<link rel="stylesheet" href="shell.css?v=20261231b">
+<script src="finance.js?v=20261231a"></script>
+<link rel="stylesheet" href="shell.css?v=20261231c">
 <style>
 html,body{margin:0}
 
@@ -373,7 +374,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231y"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20261231z"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
@@ -1357,7 +1358,7 @@ function setEditor(user){
   me=user||null; window.__authKnown=true;
   try{ if(user)localStorage.setItem("sbStaff","1"); }catch(e){} // staff skip the public intro from now on
   canEdit=!!(user&&user.email&&(AD_EMAILS.includes(user.email.toLowerCase())||(window.__SANDBOX&&window.__SANDBOX.ad===user.email))); // the demo sandbox (?demo=1) has its own sample AD; it never touches the real database
-  canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
+  canSeeRefs=!!(user&&user.email&&(REF_VIEWERS.includes(user.email.toLowerCase())||(window.__SANDBOX&&window.__SANDBOX.ad===user.email))); /* the demo AD can open Spending too (Eden audit S7, Dec 31) */
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
   $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("logoBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
@@ -2679,8 +2680,8 @@ window.Sched={ showSheet:id=>showSheet(id), closeSheet:()=>closeSheet(), st:()=>
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="countdown.js?v=20261231c"></script>
-<script src="shell.js?v=20261231p"></script>
-<script src="gesture.js?v=20261231d"></script>
+<script src="shell.js?v=20261231q"></script>
+<script src="gesture.js?v=20261231e"></script>
 <script src="logos.js?v=20261231a"></script>
 <script src="celebrate.js?v=20261231c"></script>
 <script src="guide.js?v=20261231e"></script>

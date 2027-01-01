@@ -50,7 +50,7 @@ body.sh-staff #admBoardsBtn, body.sh-staff #admSpendBtn, body.sh-staff #exportBt
 .pill.shH{background:color-mix(in srgb,var(--homec) 14%,transparent);color:var(--homec)}
 .pill.shA{background:color-mix(in srgb,var(--awayc) 14%,transparent);color:var(--awayc)}
 .pill.ven{background:var(--slatebg);color:var(--slate)}
-.pill.ven::before{content:"⌖ "}
+.pill.ven::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:4px;vertical-align:-1px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat}
 
 /* Tools */
 .tl-group{margin:0 0 18px}
@@ -267,7 +267,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .ib-mb{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:6px;line-height:1.45}
 
 /* ---------- Inbox, lighter (Andrew, Dec 28) ---------- */
-.ix{display:grid;grid-template-columns:1fr;gap:16px;max-width:1180px}
+.ix{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1180px}
 .ix.wide.reading{grid-template-columns:minmax(300px,400px) 1fr} .ix.wide.reading .ix-listcol{max-height:calc(100vh - 120px);overflow:auto}
 .ix.reading:not(.wide) .ix-listcol{display:none}
 .ix-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}

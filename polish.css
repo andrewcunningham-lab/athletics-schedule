@@ -530,3 +530,47 @@ body.sh-vt .sh-drawer-col{transition:none!important}
 .trip-add{margin-top:10px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);font:600 14px var(--ui);padding:8px 14px;min-height:38px;cursor:pointer}
 .trip-add.quiet{background:transparent;color:var(--sub);padding-left:0}
 @media (prefers-reduced-motion:reduce){ .medal,.trip-end.us .medal{animation:none} .trip-road .bm{animation:none;transform:translateX(calc(50% - 23px))} }
+
+/* ---------- Eden audit #1 fixes (Dec 31) ---------- */
+/* M1: the venue pin in Add game and Coming up is icon-sized, so venue chips are one-line pills again */
+svg.pin{width:14px!important;height:14px!important;flex:none}
+#shFac{display:flex!important;flex-wrap:wrap;gap:8px}
+#shFac button{display:inline-flex!important;align-items:center;gap:6px;width:auto!important;min-height:44px}
+/* M2: worker rows (and the other game-page rows) keep the card's 16px sides; the hairline starts at the text */
+.dcard .wgrid{margin-top:0}
+.dcard .wcell{padding:11px 16px!important;box-shadow:none!important}
+.dcard .wcell,.dcard .drow,.dcard .dlink{box-shadow:none!important;background-image:linear-gradient(var(--hair),var(--hair))!important;background-size:calc(100% - 16px) .5px!important;background-position:16px 0!important;background-repeat:no-repeat!important}
+/* M3: "Open" never breaks into letters; the job name wraps by words instead */
+.slot b{min-width:0!important;flex:0 1 7.5em}
+.slot .who{overflow-wrap:break-word!important;word-break:normal!important;min-width:min-content!important}
+.slot .go{white-space:nowrap}
+/* M6: money tiles never clip; the Gain/Loss word sits over the amount */
+.spstat{min-width:0}
+.spstat .v{overflow-wrap:anywhere;line-height:1.15}
+.spstat .fin-net .fin-w{display:block;font-size:.62em;font-weight:600;letter-spacing:0;margin-bottom:2px}
+table .fin-net .fin-w{display:inline;font-size:inherit}
+@media (max-width:420px){ .spstat .v{font-size:17px!important} }
+.spstat .fin-net{white-space:normal}
+.spstat .fin-a{white-space:nowrap}
+@media (max-width:420px){ .spstats.fin-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important} }
+/* S7: the phone labels inside team and month rows match the new tile labels (sentence case, no colon shouting) */
+.list td[data-label]:not(:empty)::before{content:attr(data-label)!important;display:block;font:500 12.5px var(--ui)!important;text-transform:none!important;letter-spacing:0!important;color:var(--sub)!important;margin-bottom:1px}
+/* other schools' logos sit on a light medal (Dec 31): most school marks are drawn for white paper, and dark navy or
+   black marks disappear on our dark medal. Our own Blackhawk keeps the dark medal. */
+.trip-end.them .medal:has(img){background:radial-gradient(circle at 35% 30%,#ffffff,#e4e4e8 75%)}
+.trip-end.them .medal img{filter:none}
+.lg-pic{background:#f2f2f5!important;border-radius:50%}
+/* S2: visitors get the game page too (read only). It covers the page on phones and floats on the right on a laptop. */
+body.sh-public.sh-drawer .sh-drawer-col{display:block}
+body.sh-public.sh-drawer .sh-drawer-col:empty{display:none!important}
+body.sh-public .sh-drawer-col{z-index:60}
+@media (min-width:1200px){
+  body.sh-public.sh-drawer{padding-right:0!important}
+  body.sh-public .sh-drawer-col{top:70px!important;bottom:12px!important;right:12px!important;border-radius:20px;background:color-mix(in srgb,var(--ink) 6%,var(--ground))!important;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 .5px var(--hair)!important}
+  body.sh-public.sb-demo .sh-drawer-col{top:128px!important}
+}
+/* S6: phone tap targets at least 44px; the look stays the same, the hit area grows */
+@media (pointer:coarse){
+  #prev,#next,#prevY,#nextY,#todayBtn,.seg button,.fmSeg button,.ix-tabs button,.sheet .seg button,.so,.sheet .btn,.sheet button.pill{position:relative}
+  #prev::after,#next::after,#prevY::after,#nextY::after,#todayBtn::after,.seg button::after,.fmSeg button::after,.ix-tabs button::after,.so::after,.sheet .btn::after,.sheet button.pill::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+}

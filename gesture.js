@@ -52,7 +52,7 @@
     var v = performance.now() - s.lt > 50 ? 0 : s.v; // a finger that stopped before lifting isn't flicking
     var close = !cancelled && v > -200 && (x > s.w * 0.4 || v > 500);
     var ms = RM.matches ? 160 : close ? Math.max(180, Math.min(420, (s.w - x) / Math.max(v, 1) * 1000)) : 260;
-    el.style.transition = RM.matches ? "opacity 160ms ease" : "transform " + ms + "ms " + CURVE;
+    el.style.transition = RM.matches ? "opacity var(--t-fast,160ms) ease" : "transform " + ms + "ms " + CURVE; if (RM.matches && !close) el.style.transform = "";
     if (s.t.scrim) s.t.scrim.style.transition = "opacity " + ms + "ms ease";
     if (close) {
       // leave the screen, not the box
@@ -84,7 +84,7 @@
     window.__swiped = true; setTimeout(function () { window.__swiped = false; }, 60);
     var el = s.el, x = s.x || 0, v = performance.now() - s.lt > 50 ? 0 : s.v, dir = 0;
     if (e.type !== "pointercancel") { if ((x < -s.w * 0.25 || v < -500) && v < 200) dir = 1; else if ((x > s.w * 0.25 || v > 500) && v > -200) dir = -1; }
-    if (!dir) { el.style.transition = "transform 240ms cubic-bezier(0.23,1,0.32,1),opacity 200ms ease"; el.style.transform = "translate3d(0,0,0)"; el.style.opacity = "";
+    if (!dir) { el.style.transition = RM.matches ? "none" : "transform 240ms cubic-bezier(0.23,1,0.32,1),opacity 200ms ease"; /* Reduce Motion: snap back, no glide (Eden audit S8) */ el.style.transform = "translate3d(0,0,0)"; el.style.opacity = "";
       setTimeout(function () { el.style.transition = el.style.transform = ""; }, 260); return; }
     var btn = document.getElementById(dir > 0 ? "next" : "prev");
     if (RM.matches) { el.style.transition = el.style.transform = el.style.opacity = ""; if (btn) btn.click(); return; }

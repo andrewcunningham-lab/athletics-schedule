@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style><script>/* demo bar room before first paint (Eden audit S5) */if(/[?&]demo=1(&|$)/.test(location.search))document.write("<style>body{padding-top:56px!important}</style>")</script>
 <meta charset="utf-8">
 <script>(function(){var m={"sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},t=m[location.hostname];if(t)location.replace("https://"+t+location.pathname+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -89,6 +90,9 @@ td input{min-height:44px;width:100px;text-align:right;padding:6px 8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#000;font:800 18px system-ui;padding:14px 20px;border-radius:14px;z-index:80}
 .log td{font-size:13px}
 .small{font-size:13px;color:var(--mut)}
+/* small phones: the title gives way and the connection chip drops to its own line, so Menu always fits (Eden audit M5) */
+.bar .t{min-width:0}.bar .t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){ .bar{flex-wrap:wrap;row-gap:6px;gap:8px} .bar img{height:28px} .bar .chip{order:10;flex:1 1 100%;text-align:center} .mbtn{padding:0 12px} }
 </style>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">

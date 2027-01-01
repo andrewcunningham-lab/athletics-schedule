@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
 <meta charset="utf-8">
 <script>(function(){var m={"sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},t=m[location.hostname];if(t)location.replace("https://"+t+location.pathname+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -69,6 +70,10 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-
 .row .d{flex:0 0 92px;color:var(--mut);font-size:14px}
 .row .t{font-size:16px}
 .row .t b{font-weight:700}
+.om{flex:0 0 28px;display:grid;place-items:center;width:28px;height:28px;align-self:center;border-radius:50%;background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.18);overflow:hidden}
+.om img{width:22px;height:22px;object-fit:contain}
+.om:has(img){background:#f2f2f5;box-shadow:none}
+.om.ini{font:700 10px/1 system-ui;letter-spacing:.02em;color:#c8c8cc}
 .cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:800 17px/1 system-ui;color:#fff;background:var(--sc);border:0;border-radius:999px;padding:18px 28px;text-decoration:none;min-height:56px}
 /* simple version: reduced motion, no 3D, or a slow phone */
 body.simple #story{display:none}
@@ -136,7 +141,16 @@ const oppName=g=>String(g.opp||"").replace(/\s*\((?:at\s+)?[^)]*gym[^)]*\)\s*/i,
 
 firebase.initializeApp(firebaseConfig);
 const today=iso(new Date());
-firebase.firestore().collection("games").where("date",">=",today).orderBy("date").limit(40).get().then(sn=>{
+// other schools' logos (Andrew, Dec 31): only ones the AD office approved are in meta/schoolLogos
+let LOGOS={};
+const logoKey=n=>String(n||"").toLowerCase().replace(/[^a-z0-9]+/g,"");
+function oppKeys(o){ o=String(o||""); const base=o.replace(/\s*\(.*$/,"").replace(/\s+(tournament|tourney|thanksgiving tournament|regional championship|co-?op)\b.*$/i,"").trim();
+  const out=[logoKey(o),logoKey(base)]; base.split(/\s*\/\s*/).forEach(p=>out.push(logoKey(p))); return out.filter((k,i,a)=>k&&a.indexOf(k)===i); }
+function initials(n){ const w=String(n||"").replace(/\b(high|school|hs|jr|sr|junior|senior|the|of|community|unit|cusd|district|academy)\b/gi," ").split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length>1?w[0][0]+w[w.length-1][0]:(w[0]||"?").slice(0,2)).toUpperCase(); }
+function oppMark(g){ const k=oppKeys(g.opp).find(k=>LOGOS[k]&&/^data:image\/(png|webp|jpeg);base64,/.test(LOGOS[k]));
+  return k?'<span class="om"><img alt="" src="'+LOGOS[k]+'"></span>':'<span class="om ini" aria-hidden="true">'+esc(initials(oppName(g)))+'</span>'; }
+const logosP=firebase.firestore().collection("meta").doc("schoolLogos").get().then(d=>{ LOGOS=(d.exists&&d.data())||{}; }).catch(()=>{});
+firebase.firestore().collection("games").where("date",">=",today).orderBy("date").limit(40).get().then(sn=>logosP.then(()=>sn)).then(sn=>{
   const gs=sn.docs.map(d=>Object.assign({id:d.id},d.data())).filter(g=>!g.cancelled&&!/^events$/i.test(g.team||"")&&!/practice/i.test(g.team||""))
     .filter(notOver).sort((a,b)=>a.date.localeCompare(b.date)||mins(a.time)-mins(b.time));
   build(gs);
@@ -145,7 +159,7 @@ firebase.firestore().collection("games").where("date",">=",today).orderBy("date"
 let S=null;
 function build(gs){
   const g=gs[0], day0=g?gs.filter(x=>x.date===g.date):[];   // every game on the soonest game day, not just the first one
-  $("list").innerHTML=gs.slice(day0.length,day0.length+5).map(x=>{ const w=when(x); return '<div class="row"><span class="d">'+esc(w.short)+'</span><span class="t"><b>'+esc(x.team)+'</b> '+(x.ha==="A"?"at ":"vs ")+esc(oppName(x))+' · '+esc(w.time)+'</span></div>'; }).join("")||'<p style="color:var(--mut)">Nothing else on the schedule yet.</p>';
+  $("list").innerHTML=gs.slice(day0.length,day0.length+5).map(x=>{ const w=when(x); return '<div class="row"><span class="d">'+esc(w.short)+'</span>'+oppMark(x)+'<span class="t"><b>'+esc(x.team)+'</b> '+(x.ha==="A"?"at ":"vs ")+esc(oppName(x))+' · '+esc(w.time)+'</span></div>'; }).join("")||'<p style="color:var(--mut)">Nothing else on the schedule yet.</p>';
   if(!g){ document.body.classList.add("simple"); $("simple").innerHTML='<div class="eb">Next up</div><h1>No games on the schedule right now.</h1>'; return; }
   const factsOf=x=>{ const w=when(x), p=place(x), away=x.ha==="A";
     return [{k:"Team",v:x.team},{k:away?"At":"Versus",v:oppName(x)},{k:p.k,v:p.v},{k:w.day,v:w.date+" · "+w.time}].concat(away?[{k:"Bus leaves",v:x.depart||"Not set yet"}]:[]); };

@@ -405,16 +405,16 @@
     if(!home&&!ev) cards.push('<div class="dcard"><div class="dt"><b>Bus departure</b>'+(g.depart?pillSt("ok",g.depart):pillSt("need","Not set"))+'</div></div>');
     if(h.hasWork(g)){ var m=(st.su&&st.su[g.id])||drawerExtra.su[g.id]||{}, ps=h.posFor(g).concat(m.nurse?["nurse"]:[]), open=0;
       var cells=ps.map(function(k){ var w=m[k], nm=w&&String(w.name||"").trim(); if(!nm)open++; return '<div class="wcell'+(nm?"":" open")+'"><small>'+escH(h.POSL[k]||k)+'</small><b>'+(nm?escH(nm):"Open")+'</b></div>'; }).join("");
-      cards.push('<div class="dcard"><div class="dt"><b>Game workers</b>'+(open?pillSt("need",open+" open"):pillSt("ok","All filled"))+'</div><div class="wgrid">'+cells+'</div></div>'); }
+      cards.push('<div class="dcard"><div class="dt"><b>Game workers</b>'+(open?pillSt("need",open+" open"):pillSt("ok","All filled"))+'</div><div class="wgrid">'+cells+'</div>'+(!signedIn()&&open?'<button class="dlink" data-tool="wkBtn">Sign up to work this game</button>':'')+'</div>'); }
     if(OUTDOOR[g.facility]&&wx&&wx.hourly&&!h.isAllDay(g.time)){ var wi=hourAt(g.date,h.mins(g.time)); if(wi>=0)cards.push('<div class="dcard"><div class="dt"><b>Heat at start time</b><span class="dpill wait">WBGT ≈ '+Math.round(wbgtAtIndex(wi))+'°F</span></div><div class="sh-muted">Estimate from the forecast. Take the on-site reading.</div></div>'); }
     if(isAD()&&inbox){ var em=inbox.filter(function(x){ return x.gameId===g.id; }); if(em.length)cards.push('<div class="dcard"><div class="dt"><b>Emails about this game</b>'+pillSt("wait",em.length+"")+'</div>'+em.slice(0,6).map(function(x){ return '<button class="dlink" data-iopen="'+escH(x.id)+'">'+escH((x.fromName||x.fromEmail)+': '+(x.subject||''))+'</button>'; }).join('')+'</div>'); }
     el.innerHTML=head+cards.join(""); // Close and Edit live in the toolbar at the top, like an iPhone detail page
     $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
     $("shClose").onclick=vtClose;
   }
-  // Calendar and list clicks on a game open this page instead of the old form (staff only)
+  // Calendar and list clicks on a game open this page instead of the old form. Visitors get it too, read only
+  // (Eden audit S2, Dec 31): the same hero, venue drawing and trip card; staff-only cards stay staff-only.
   document.addEventListener("click",function(e){
-    if(!signedIn())return;
     var c=e.target.closest(".ev[data-id], tr[data-id]"); if(!c||e.target.closest("#shDrawer"))return;
     var g=(S().games||[]).find(function(x){ return x.id===c.dataset.id; }); if(!g)return;
     e.stopPropagation(); e.preventDefault(); vtOpen(c,g);

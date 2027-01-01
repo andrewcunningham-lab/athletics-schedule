@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}/* the loading message's top margin stays inside #app, so #app doesn't jump when the page arrives (Eden audit S5) */
+#app{display:flow-root}
+</style><script>/* demo bar room before first paint (Eden audit S5) */if(/[?&]demo=1(&|$)/.test(location.search))document.write("<style>body{padding-top:56px!important}</style>")</script>
 <meta charset="utf-8">
 <script>(function(){var m={"sandoval-schedule.web.app":"sandoval-schedule.firebaseapp.com","sandoval-schedule-dev.web.app":"sandoval-schedule-dev.firebaseapp.com"},t=m[location.hostname];if(t)location.replace("https://"+t+location.pathname+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -69,6 +72,9 @@ input,select{font:700 16px system-ui;color:var(--ink);background:#000;border:1.5
 .pops{position:fixed;right:16px;top:70px;display:flex;flex-direction:column;gap:10px;z-index:60;width:min(420px,92vw)}
 .pop{background:var(--sc);color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5);display:grid;gap:6px}.pop b{font:900 19px system-ui}.pop span{font:600 14px system-ui}.pop .mbtn{justify-self:start;background:#fff;color:#000;border-color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#000;font:800 17px system-ui;padding:12px 18px;border-radius:14px;z-index:80}
+/* phones: a wide table (Building-wide limits has 9 columns) scrolls inside its card, the page never goes wider than the
+   screen (Eden audit M4, Dec 31) */
+@media (max-width:700px){ .card{min-width:0;max-width:100%} .card table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain} .card table th,.card table td{white-space:nowrap} }
 </style>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
