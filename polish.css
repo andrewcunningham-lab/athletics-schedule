@@ -396,3 +396,42 @@ button.slot.mine .go{background:color-mix(in srgb,var(--ink) 10%,transparent);co
 /* pages hand off to each other like one app: the separate pages opt in too (Eden plan 3.2) */
 @view-transition{navigation:auto}
 @media (prefers-reduced-motion:reduce){ @view-transition{navigation:none} }
+
+/* ---------- Eden plan 1.5 / 1.8: every older tool sheet on the same system (Dec 31) ---------- */
+/* grouped rows and cards instead of outlined boxes */
+.sheet :is(.nrow,.psrow,.cfs,.wg,.spstat,.grpbox,.ipv,.mlist,.dgrp,.fmNote,.eqCard,.eqRcpt,.attTeam,.txcard,.txthread){border:0!important;border-radius:14px!important;background:var(--d2)!important;box-shadow:var(--shadow-d2)!important}
+.sheet :is(.nrow,.psrow){margin-bottom:6px!important;padding:12px 14px!important}
+.sheet .wg{padding:12px!important}
+.sheet .wg > .t{font-weight:600;margin-bottom:8px}
+.sheet .wg .slots{box-shadow:none!important;background:var(--d3)!important}
+/* one main action per sheet: the scarlet pill */
+.fmBig{background:var(--scarlet)!important;color:#fff!important;border:0!important;border-radius:999px!important;font-weight:600!important;min-height:50px}
+/* filters are segmented controls that scroll sideways instead of wrapping */
+.fmSeg,.sheet .seg,.ix-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:0!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;border:0!important;border-radius:10px!important;padding:2px!important;max-width:100%}
+.fmSeg::-webkit-scrollbar,.sheet .seg::-webkit-scrollbar{display:none}
+.fmSeg button,.sheet .seg button{flex:0 0 auto!important;min-width:0!important;white-space:nowrap;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--ink)!important;font:600 14px var(--ui)!important;padding:7px 14px!important}
+.fmSeg button[aria-pressed=true],.sheet .seg button[aria-pressed=true]{background:var(--d4)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.35)!important}
+.fmChip,.eqChip,.txchip,.pschip{border:0!important;border-radius:999px!important;background:color-mix(in srgb,var(--ink) 9%,transparent)!important}
+/* the texting test-mode notice: a quiet note, not a dashed warning box */
+.txtest{border:0!important;border-radius:12px!important;background:rgba(255,216,77,.12)!important;color:#ffd84d!important;font-weight:600!important;padding:8px 12px!important}
+/* native details: an inset row with a chevron that turns, and the content opens smoothly */
+.sheet details{background:var(--d2);border-radius:14px;box-shadow:var(--shadow-d2);margin:8px 0;overflow:hidden;interpolate-size:allow-keywords}
+.sheet details > summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;cursor:pointer;font-weight:600}
+.sheet details > summary::-webkit-details-marker{display:none}
+.sheet details > summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(-45deg);transition:transform var(--t-normal) var(--ease-emph);flex:none}
+.sheet details[open] > summary::after{transform:rotate(45deg)}
+.sheet details > :not(summary){padding:0 14px 12px}
+.sheet details::details-content{block-size:0;overflow:hidden;transition:block-size var(--t-move) var(--ease-emph),content-visibility var(--t-move) allow-discrete}
+.sheet details[open]::details-content{block-size:auto}
+@media (prefers-reduced-motion:reduce){ .sheet details::details-content{transition:none} .sheet details > summary::after{transition:none} }
+/* the top bar every sheet gets: Close on the left, like the game page */
+.sh-sbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;margin:-8px -4px 6px;padding:6px 0;background:linear-gradient(var(--ground) 70%,transparent)}
+.sh-sbar button{border:0;background:transparent;color:var(--scarlet);font:500 17px var(--ui);padding:6px 4px;min-height:40px;cursor:pointer}
+.sh-moved{display:none!important}
+/* money: tabular figures; gains and losses say so in words and with a shape (finance.js), never by red vs green */
+.sph,.sptab,.fin-tab{font-variant-numeric:tabular-nums}
+.sptab,.fin-tab{background:var(--d2);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-d2);border-collapse:separate;border-spacing:0}
+.sptab th,.sptab td,.fin-tab th,.fin-tab td{border:0!important;box-shadow:inset 0 -.5px 0 var(--hair);padding:9px 12px!important}
+/* the sheet is a flex column: anything that scrolls or clips must not be squeezed to nothing */
+.sheet > *,.sheet .seg,.sheet details,.fmSeg{flex-shrink:0}
+#bdSheet > .sh-sbar{margin:0;padding:8px 16px 0}

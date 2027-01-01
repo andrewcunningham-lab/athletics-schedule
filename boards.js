@@ -117,87 +117,91 @@ const CSS=`
 .bdTop select option{color:#000}
 .bdTop .sp{flex:1}
 .bdCanvas{flex:1;display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding:4px 12px 16px;min-height:60vh}
-.bdList{flex:0 0 272px;max-width:85vw;background:#f1f2f4;color:#172b4d;border-radius:12px;padding:6px 6px 8px;display:flex;flex-direction:column;max-height:calc(100vh - 150px)}
+.bdList{flex:0 0 272px;max-width:85vw;background:#1c1c1e;color:#f5f5f7;border-radius:12px;padding:6px 6px 8px;display:flex;flex-direction:column;max-height:calc(100vh - 150px)}
 .bdLH{display:flex;align-items:center;gap:4px;padding:4px 4px 6px;cursor:grab}
 .bdLH input{flex:1;min-width:0;font-weight:700;font-size:14px;border:2px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;color:inherit;font-family:inherit}
-.bdLH input:focus{border-color:#388bff;background:#fff;outline:0}
-.bdLH .cnt{font-size:12px;color:#626f86}
-.bdIcon{border:0;background:none;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:15px;color:#44546f}
-.bdIcon:hover{background:rgba(9,30,66,.14)}
+.bdLH input:focus{border-color:#c8102e;background:#2a2a2d;outline:0}
+.bdLH .cnt{font-size:12px;color:#a1a1a6}
+.bdIcon{border:0;background:none;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:15px;color:#a1a1a6}
+.bdIcon:hover{background:rgba(255,255,255,.14)}
 .bdCards{overflow-y:auto;min-height:6px;padding:0 2px}
-.bdCard{background:#fff;border-radius:8px;box-shadow:0 1px 1px rgba(9,30,66,.25);margin-bottom:8px;cursor:pointer;overflow:hidden;font-size:14px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.bdCard:hover{box-shadow:0 0 0 2px #388bff}
+.bdCard{background:#2a2a2d;border-radius:8px;box-shadow:0 1px 1px rgba(255,255,255,.25);margin-bottom:8px;cursor:pointer;overflow:hidden;font-size:14px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bdCard:hover{box-shadow:0 0 0 2px #c8102e}
 .bdCard .cv{height:28px}
 .bdCard .in{padding:7px 10px 6px}
 .bdCard .t{margin:3px 0 4px;line-height:1.3;word-wrap:break-word}
-.bdCard.tpl .t::before{content:"TEMPLATE · ";font-size:11px;font-weight:700;color:#44546f}
+.bdCard.tpl .t::before{content:"TEMPLATE · ";font-size:11px;font-weight:700;color:#a1a1a6}
 .bdLabs{display:flex;flex-wrap:wrap;gap:4px}
 .bdLab{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:4px;padding:1px 7px;letter-spacing:.02em;line-height:16px}
-.bdF{font-size:12.5px;color:#44546f} .bdF b{color:#172b4d;font-weight:600}
-.bdBadges{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;color:#44546f;margin-top:4px}
+.bdF{font-size:12.5px;color:#a1a1a6} .bdF b{color:#f5f5f7;font-weight:600}
+.bdBadges{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;color:#a1a1a6;margin-top:4px}
 .bdB{display:inline-flex;align-items:center;gap:3px;border-radius:4px;padding:1px 4px}
 .bdB.late{background:#c8102e;color:#fff;font-weight:700}.bdB.soon{background:#a16207;color:#fff;font-weight:700}.bdB.ok{background:#1d4ed8;color:#fff;font-weight:700}
-.bdAv{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#44546f;color:#fff;font-size:11px;font-weight:700}
+.bdAv{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#a1a1a6;color:#fff;font-size:11px;font-weight:700}
 .bdAvs{display:flex;gap:2px;margin-left:auto}
-.bdPh{background:rgba(9,30,66,.12);border-radius:8px;margin-bottom:8px}
-.bdComp textarea{width:100%;box-sizing:border-box;border:0;border-radius:8px;box-shadow:0 1px 1px rgba(9,30,66,.25);padding:8px 10px;font:inherit;font-size:14px;resize:none;min-height:56px}
+.bdPh{background:rgba(255,255,255,.12);border-radius:8px;margin-bottom:8px}
+.bdComp textarea{width:100%;box-sizing:border-box;border:0;border-radius:8px;box-shadow:0 1px 1px rgba(255,255,255,.25);padding:8px 10px;font:inherit;font-size:14px;resize:none;min-height:56px}
 .bdComp .r{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
-.bdAddBtn{width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;color:#44546f;font:inherit;font-size:14px}
-.bdAddBtn:hover{background:rgba(9,30,66,.1);color:#172b4d}
+.bdAddBtn{width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;color:#a1a1a6;font:inherit;font-size:14px}
+.bdAddBtn:hover{background:rgba(255,255,255,.1);color:#f5f5f7}
 .bdAddList{flex:0 0 272px;background:rgba(255,255,255,.24);border-radius:12px;padding:6px}
 .bdAddList>.bdAddBtn{color:#fff}.bdAddList>.bdAddBtn:hover{background:rgba(255,255,255,.18);color:#fff}
-.bdBlue{background:#0c66e4;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-block}
-.bdGrayB{background:rgba(9,30,66,.06);color:#172b4d;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;text-align:left}
-.bdGrayB:hover{background:rgba(9,30,66,.14)}
+.bdBlue{background:#c8102e;color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-block}
+.bdGrayB{background:rgba(255,255,255,.10);color:#f5f5f7;border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.bdGrayB:hover{background:rgba(255,255,255,.14)}
 .bdGrayB:disabled{opacity:.45;cursor:default}
 .bdDragGhost{position:fixed;z-index:200;pointer-events:none;transform:rotate(3deg);box-shadow:0 8px 24px rgba(0,0,0,.35)!important;opacity:.95;margin:0!important}
-.bdPop{position:fixed;z-index:120;background:#fff;color:#172b4d;border-radius:8px;box-shadow:0 8px 24px rgba(9,30,66,.3);width:304px;max-width:92vw;max-height:80vh;overflow:auto;padding:12px;box-sizing:border-box}
-.bdPop h6{margin:0 0 10px;text-align:center;font-size:14px;color:#44546f;font-weight:600}
+.bdPop{position:fixed;z-index:120;background:#2a2a2d;color:#f5f5f7;border-radius:8px;box-shadow:0 8px 24px rgba(255,255,255,.3);width:304px;max-width:92vw;max-height:80vh;overflow:auto;padding:12px;box-sizing:border-box}
+.bdPop h6{margin:0 0 10px;text-align:center;font-size:14px;color:#a1a1a6;font-weight:600}
 .bdPop .x{position:absolute;right:6px;top:6px}
-.bdPop label{display:block;font-size:12px;font-weight:700;color:#44546f;margin:8px 0 4px}
+.bdPop label{display:block;font-size:12px;font-weight:700;color:#a1a1a6;margin:8px 0 4px}
 .bdPop input[type=text],.bdPop input[type=url],.bdPop input[type=date],.bdPop select,.bdPop textarea{width:100%;box-sizing:border-box;border:1px solid #8590a2;border-radius:4px;padding:6px 8px;font:inherit;font-size:14px}
 .bdPop .opt{display:block;width:100%;margin-bottom:4px}
 .bdModal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;overflow-y:auto;padding:40px 12px}
-.bdBox{background:#f1f2f4;color:#172b4d;border-radius:12px;max-width:768px;margin:0 auto;position:relative;overflow:hidden}
+.bdBox{background:#1c1c1e;color:#f5f5f7;border-radius:12px;max-width:768px;margin:0 auto;position:relative;overflow:hidden}
 .bdBox .cvr{height:96px}
 .bdBox .hd{display:flex;gap:10px;padding:16px 48px 4px 16px}
 .bdBox .hd textarea{flex:1;font-size:20px;font-weight:700;border:2px solid transparent;background:transparent;resize:none;border-radius:6px;padding:4px 6px;font-family:inherit;color:inherit;overflow:hidden}
-.bdBox .hd textarea:focus{background:#fff;border-color:#388bff;outline:0}
-.bdBox .close{position:absolute;right:10px;top:10px;z-index:2;background:rgba(9,30,66,.1)}
-.bdBox .sub{padding:0 16px 8px 22px;font-size:14px;color:#44546f}
+.bdBox .hd textarea:focus{background:#2a2a2d;border-color:#c8102e;outline:0}
+.bdBox .close{position:absolute;right:10px;top:10px;z-index:2;background:rgba(255,255,255,.1)}
+.bdBox .sub{padding:0 16px 8px 22px;font-size:14px;color:#a1a1a6}
 .bdCols{display:flex;gap:16px;padding:0 16px 16px;flex-wrap:wrap}
 .bdMain{flex:1 1 440px;min-width:0}
 .bdSide{flex:0 0 168px;display:flex;flex-direction:column;gap:6px}
-.bdSide .h{font-size:12px;font-weight:700;color:#44546f;margin:6px 0 2px}
+.bdSide .h{font-size:12px;font-weight:700;color:#a1a1a6;margin:6px 0 2px}
 @media (max-width:640px){.bdSide{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;order:-1}.bdSide .h{flex:1 1 100%}.bdSide .bdGrayB{flex:1 1 40%}.bdModal{padding:0}.bdBox{border-radius:0;min-height:100%}}
 .bdSec{margin:14px 0}
 .bdSec h4{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bdSec h4 .sp{flex:1}
 .bdChips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.bdChipBtn{border:0;border-radius:4px;background:rgba(9,30,66,.06);padding:6px 10px;cursor:pointer;font:inherit;font-size:14px}
-.bdDesc{background:rgba(9,30,66,.06);border-radius:8px;padding:8px 12px;min-height:40px;white-space:pre-wrap;cursor:pointer;font-size:14px}
-.bdBox textarea.ed,.bdBox input.ed{width:100%;box-sizing:border-box;border:1px solid #8590a2;border-radius:6px;padding:8px;font:inherit;font-size:14px;background:#fff}
-.bdProg{display:flex;align-items:center;gap:8px;font-size:12px;color:#44546f;margin-bottom:6px}
-.bdProg .bdBar{flex:1;height:8px;background:rgba(9,30,66,.1);border-radius:4px;overflow:hidden;border:0;margin:0;padding:0;display:block}.bdProg .bdFill{display:block;height:100%;background:#1d4ed8;border:0;margin:0}
+.bdChipBtn{border:0;border-radius:4px;background:rgba(255,255,255,.06);padding:6px 10px;cursor:pointer;font:inherit;font-size:14px}
+.bdDesc{background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px;min-height:40px;white-space:pre-wrap;cursor:pointer;font-size:14px}
+.bdBox textarea.ed,.bdBox input.ed{width:100%;box-sizing:border-box;border:1px solid #8590a2;border-radius:6px;padding:8px;font:inherit;font-size:14px;background:#2a2a2d}
+.bdProg{display:flex;align-items:center;gap:8px;font-size:12px;color:#a1a1a6;margin-bottom:6px}
+.bdProg .bdBar{flex:1;height:8px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;border:0;margin:0;padding:0;display:block}.bdProg .bdFill{display:block;height:100%;background:#1d4ed8;border:0;margin:0}
 .bdProg.full .bdFill{background:#0f766e}
 .bdItem{display:flex;gap:10px;align-items:flex-start;padding:4px;border-radius:6px}
-.bdItem:hover{background:rgba(9,30,66,.06)}
+.bdItem:hover{background:rgba(255,255,255,.06)}
 .bdItem input[type=checkbox]{width:18px;height:18px;margin-top:1px;flex:none}
-.bdItem span{flex:1;font-size:14px;cursor:text}.bdItem.done span{text-decoration:line-through;color:#626f86}
+.bdItem span{flex:1;font-size:14px;cursor:text}.bdItem.done span{text-decoration:line-through;color:#a1a1a6}
 .bdItem button{visibility:hidden}.bdItem:hover button{visibility:visible}
 @media (hover:none){.bdItem button{visibility:visible}}
 .bdAct{display:flex;gap:10px;margin:10px 0}
 .bdAct .bdAv{flex:none;width:32px;height:32px;font-size:12px}
 .bdAct .bd{flex:1;font-size:14px;min-width:0}
-.bdAct .bd .m{font-size:12px;color:#626f86}
-.bdAct .cm{background:#fff;border-radius:8px;padding:8px 12px;box-shadow:0 1px 1px rgba(9,30,66,.25);margin-top:4px;white-space:pre-wrap;word-wrap:break-word}
-.bdAct .lnk{font-size:12px;color:#44546f;text-decoration:underline;cursor:pointer;margin-right:8px;border:0;background:none;padding:0}
-.bdFilterOn{background:#fff!important;color:#172b4d!important;font-weight:700}
-.bdPanel{position:fixed;right:0;top:0;bottom:0;width:340px;max-width:100vw;box-sizing:border-box;background:#fff;color:#172b4d;z-index:110;box-shadow:-4px 0 24px rgba(0,0,0,.25);overflow-y:auto;padding:14px}
+.bdAct .bd .m{font-size:12px;color:#a1a1a6}
+.bdAct .cm{background:#2a2a2d;border-radius:8px;padding:8px 12px;box-shadow:0 1px 1px rgba(255,255,255,.25);margin-top:4px;white-space:pre-wrap;word-wrap:break-word}
+.bdAct .lnk{font-size:12px;color:#a1a1a6;text-decoration:underline;cursor:pointer;margin-right:8px;border:0;background:none;padding:0}
+.bdFilterOn{background:#2a2a2d!important;color:#f5f5f7!important;font-weight:700}
+.bdPanel{position:fixed;right:0;top:0;bottom:0;width:340px;max-width:100vw;box-sizing:border-box;background:#2a2a2d;color:#f5f5f7;z-index:110;box-shadow:-4px 0 24px rgba(0,0,0,.25);overflow-y:auto;padding:14px}
 .bdPanel h5{margin:0 0 12px;font-size:16px;text-align:center}
-.bdPanel .row2{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #dcdfe4;font-size:14px}
+.bdPanel .row2{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px}
 .bdPanel .opt{display:block;width:100%;margin-bottom:4px}
-.bdPanel .hh{font-weight:700;font-size:13px;color:#44546f;margin:14px 0 6px}
+.bdPanel .hh{font-weight:700;font-size:13px;color:#a1a1a6;margin:14px 0 6px}
+
+/* dark like the rest of the scheduler (Eden plan 1.4, Dec 31): Atlassian light palette swapped for the app's dark surfaces and scarlet accent */
+.bdCard{box-shadow:inset 0 .5px 0 rgba(255,255,255,.10),0 1px 2px rgba(0,0,0,.6)!important}
+.bdPop{box-shadow:0 18px 40px rgba(0,0,0,.6)!important}
 `;
 const C=n=>ctx.fdb.collection(n);
 const openBoards=()=>boards.filter(x=>!x.closed);
@@ -250,11 +254,11 @@ async function addCard(listId,title,tpl){
 // ---------- board view ----------
 function draw(){
   const S=$("bdSheet"), body=$("bdBody"); if(!S||S.hidden||!body)return;
-  if(!openBoards().length&&ro){ S.style.background=BGS.gray; body.innerHTML=`<div style="padding:20px;color:#fff"><h3 style="margin:0 0 8px">Boards (view only)</h3><p>No boards yet.</p><button class="bdGrayB" style="background:#fff" id="bd-x">Close</button></div>`; $("bd-x").onclick=close; return; }
+  if(!openBoards().length&&ro){ S.style.background=BGS.gray; body.innerHTML=`<div style="padding:20px;color:#fff"><h3 style="margin:0 0 8px">Boards (view only)</h3><p>No boards yet.</p><button class="bdGrayB" id="bd-x">Close</button></div>`; $("bd-x").onclick=close; return; }
   if(!openBoards().length){
     S.style.background=BGS.gray;
     body.innerHTML=`<div style="padding:20px;color:#fff"><h3 style="margin:0 0 8px">Boards</h3><p>No boards yet.</p>
-      <div class="bdChips"><label class="bdBlue" for="bd-seedfile">Load starter boards from a file</label><input type="file" id="bd-seedfile" accept=".json,application/json" hidden><button class="bdGrayB" style="background:#fff" id="bd-new">Create a board</button>${boards.length?`<button class="bdGrayB" style="background:#fff" id="bd-reopen">Reopen a closed board</button>`:""}<button class="bdGrayB" style="background:#fff" id="bd-x">Close</button></div>
+      <div class="bdChips"><label class="bdBlue" for="bd-seedfile">Load starter boards from a file</label><input type="file" id="bd-seedfile" accept=".json,application/json" hidden><button class="bdGrayB" id="bd-new">Create a board</button>${boards.length?`<button class="bdGrayB" id="bd-reopen">Reopen a closed board</button>`:""}<button class="bdGrayB" id="bd-x">Close</button></div>
       <p style="opacity:.85;font-size:13px">The starter file stays on your device. It's never put in the scheduler's code, which is public on GitHub.</p></div>`;
     $("bd-seedfile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f)return; try{ seed(JSON.parse(await f.text())); }catch(_){ ctx.toast("That file isn't a boards starter file."); } };
     $("bd-new").onclick=newBoard; $("bd-x").onclick=close; if($("bd-reopen"))$("bd-reopen").onclick=archivePanel; return;
@@ -599,7 +603,7 @@ function paintEditor(force){
   m.innerHTML=`<div class="bdBox" role="dialog" aria-label="Card: ${esc(c.title)}">
     <button class="bdIcon close" data-x aria-label="Close card">✕</button>
     ${c.cover?`<div class="cvr" style="background:${COLORS[c.cover]||COLORS.gray}"></div>`:""}
-    ${c.archived?`<div style="background:#a16207;color:#fff;padding:8px 16px;font-weight:600">This card is archived. <button class="bdGrayB" style="background:#fff;margin-left:8px" data-unarch>Send to board</button> <button class="bdGrayB" style="background:#fff" data-delete>Delete permanently</button></div>`:""}
+    ${c.archived?`<div style="background:#a16207;color:#fff;padding:8px 16px;font-weight:600">This card is archived. <button class="bdGrayB" style="background:#fff;margin-left:8px" data-unarch>Send to board</button> <button class="bdGrayB" data-delete>Delete permanently</button></div>`:""}
     <div class="hd"><span style="font-size:20px;margin-top:6px" aria-hidden="true">▭</span><textarea rows="1" data-title aria-label="Card title">${esc(c.title)}</textarea></div>
     <div class="sub">in list <button class="bdChipBtn" style="padding:2px 6px;text-decoration:underline" data-a="move">${esc(list.name||"")}</button> on ${esc(b.name)}${c.template?` · <b>Template card</b>`:""}</div>
     <div class="bdCols"><div class="bdMain">

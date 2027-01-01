@@ -658,3 +658,19 @@
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start); else start();
 })();
+
+/* Every sheet gets Close at the top left, like the game page (Eden plan 1.5, Dec 31). It presses the sheet's own
+   Close button, so each tool closes exactly as before; that bottom button is then hidden so there's one Close. */
+(function(){
+  var queued=false;
+  function fix(){ queued=false;
+    document.querySelectorAll(".sheet:not([hidden])").forEach(function(sh){
+      var own=[].filter.call(sh.querySelectorAll("button"),function(b){ return !b.closest(".sh-sbar")&&b.textContent.trim()==="Close"&&!b.closest("[hidden]"); }).pop();
+      var bar=sh.querySelector(":scope > .sh-sbar");
+      if(!own){ if(bar)bar.remove(); return; }
+      if(!bar){ bar=document.createElement("div"); bar.className="sh-sbar"; bar.innerHTML='<button type="button">Close</button>'; sh.insertBefore(bar,sh.firstChild); }
+      bar.firstChild.onclick=function(){ own.click(); };
+      own.classList.add("sh-moved");
+    }); }
+  new MutationObserver(function(){ if(!queued){ queued=true; requestAnimationFrame(fix); } }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+})();
