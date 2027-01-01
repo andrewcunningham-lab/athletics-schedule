@@ -412,7 +412,7 @@
     // Redraws happen after every render. Skip them when nothing changed, and keep the scroll spot when something did,
     // so scrolling the game page with a mouse wheel isn't yanked back to the top (Andrew, Jan 1).
     var html=head+cards.join(""); if(el.__html===html)return; var keep=el.scrollTop; el.__html=html;
-    el.innerHTML=html; if(keep)el.scrollTop=keep; // Close and Edit live in the toolbar at the top, like an iPhone detail page
+    el.innerHTML=html; if(keep&&el.scrollTop!==keep)el.scrollTop=keep; // Close and Edit live in the toolbar at the top, like an iPhone detail page
     $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
     $("shClose").onclick=vtClose;
   }

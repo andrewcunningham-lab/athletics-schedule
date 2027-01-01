@@ -595,3 +595,6 @@ body.sh-public .sh-drawer-col{z-index:60}
 .skip:focus{top:12px}
 /* dev only: the DEV banner goes behind an open game page or sheet, so it never covers their Close (Andrew, Jan 1) */
 body.sh-drawer #devNote,body:has(.sheet:not([hidden])) #devNote,body:has(#scrim:not([hidden])) #devNote{z-index:1!important}
+/* laptops: when the game page has nothing more to scroll, the mouse wheel goes on to scroll the schedule behind it
+   instead of stopping dead (Andrew, Jan 1). Phones keep the page from dragging the schedule underneath. */
+@media (hover:hover) and (pointer:fine){ .sh-drawer-col{overscroll-behavior:auto!important} }
