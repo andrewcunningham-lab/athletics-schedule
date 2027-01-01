@@ -1,3 +1,14 @@
+:root{
+  /* motion tokens (Eden plan 1.1, Dec 31): five durations, one set of curves. Exits use the shorter step. */
+  --t-fast:160ms; --t-normal:200ms; --t-move:260ms; --t-slow:320ms; --t-sheet:420ms;
+  --ease-standard:cubic-bezier(0.2,0,0,1); --ease-emph:cubic-bezier(0.23,1,0.32,1); --ease-exit:cubic-bezier(0.4,0,1,1);
+  /* depth for a dark app: lighter surfaces + a thin top highlight; shadows only add weight */
+  --d1:#111113; --d2:#1c1c1e; --d3:#2a2a2d; --d4:#3a3a3d; --edge-hi:rgba(255,255,255,.10);
+  --shadow-d2:inset 0 .5px 0 var(--edge-hi),0 1px 2px rgba(0,0,0,.6),0 6px 16px rgba(0,0,0,.45);
+  --shadow-d3:inset 0 .5px 0 var(--edge-hi),0 4px 10px rgba(0,0,0,.55),0 18px 40px rgba(0,0,0,.6);
+  --shadow-d4:inset 0 .5px 0 var(--edge-hi),0 12px 28px rgba(0,0,0,.6),0 40px 80px rgba(0,0,0,.7);
+  --stagger:40ms;
+}
 /* Sharper pass (Andrew, Dec 31, 2026: "the entire Apple reimagine" — look, motion, words, smarter).
    Loaded last, so it restyles the existing screens without touching how they work. Built from Emil Kowalski's
    apple-design and emil-design-eng skills: system type with size-specific tracking, translucent chrome over content,
@@ -63,7 +74,7 @@ body.sh-staff .bar{position:static}
 .seg button{border-radius:9px!important;font-weight:650;color:var(--ink)!important;padding:7px 14px}
 .seg button[aria-pressed="true"]{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
 select,input[type=text],input[type=date],input[type=time],input[type=search],textarea{border-radius:12px!important;border-color:var(--hair)!important;min-height:40px}
-.btn,.hbtn,.mbtn,.tg,.tl-item,.sh-cta,.ev,.seg button,.nv,#helpFab,.day,.tl-group button{transition:transform 160ms var(--ease-out),background-color 160ms ease,box-shadow 160ms ease}
+.btn,.hbtn,.mbtn,.tg,.tl-item,.sh-cta,.ev,.seg button,.nv,#helpFab,.day,.tl-group button{transition:transform var(--t-fast) var(--ease-out),background-color var(--t-fast) ease,box-shadow var(--t-fast) ease}
 .btn:active,.hbtn:active,.mbtn:active,.tg:active,.tl-item:active,.sh-cta:active,.ev:active,.seg button:active,.nv:active,#helpFab:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){
   .tl-item:hover,.tg:hover{box-shadow:var(--lift-hi)}
@@ -132,7 +143,7 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
   .sh-nav .rail-tools{margin-top:14px!important;border-top:0!important;padding-top:0!important}
   .sh-nav .rg{margin-bottom:10px}
   .sh-nav .rg-h{display:flex!important;align-items:center;gap:4px;width:100%;padding:4px 9px!important;font-size:11.5px!important;font-weight:650!important;letter-spacing:.01em;color:var(--sub)!important;background:transparent!important;border-radius:6px}
-  .sh-nav .rg-chev{width:11px;height:11px;stroke-width:2.6;margin-left:auto;opacity:0;transform:rotate(90deg);transition:transform 200ms var(--ease-out),opacity 150ms ease}
+  .sh-nav .rg-chev{width:11px;height:11px;stroke-width:2.6;margin-left:auto;opacity:0;transform:rotate(90deg);transition:transform var(--t-normal) var(--ease-out),opacity var(--t-fast) ease}
   @media (hover:hover) and (pointer:fine){.sh-nav .rg:hover .rg-chev,.sh-nav .rg-h:focus-visible .rg-chev,.sh-nav .rg.shut .rg-chev{opacity:1}}
   .sh-nav .rg.shut .rg-chev{transform:none}
   .sh-nav .rg.shut .rg-b{display:none}
@@ -167,26 +178,26 @@ th{font-family:var(--ui)!important;letter-spacing:.01em!important;text-transform
 @keyframes sh-settle{from{opacity:0}}
 /* sheets slide in from the side they live on; the scrim fades */
 /* forms come in from the right and now also leave to the right (they used to vanish). Exit is a bit faster than entry. The dim behind keeps the same timing, so the two read as one move. */
-.sheet{transition:transform 420ms var(--ease-drawer),display 420ms allow-discrete;border-radius:var(--r-card) 0 0 var(--r-card)}
-.sheet[hidden]{transform:translateX(100%);transition:transform 260ms var(--ease-out),display 260ms allow-discrete}
+.sheet{transition:transform var(--t-sheet) var(--ease-drawer),display var(--t-sheet) allow-discrete;border-radius:var(--r-card) 0 0 var(--r-card)}
+.sheet[hidden]{transform:translateX(100%);transition:transform var(--t-move) var(--ease-out),display var(--t-move) allow-discrete}
 @starting-style{ .sheet{transform:translateX(100%)} }
-#scrim{transition:opacity 200ms ease,display 200ms allow-discrete;background:rgba(0,0,0,.32)!important}
-#scrim[hidden]{opacity:0;transition:opacity 160ms ease,display 160ms allow-discrete}
+#scrim{transition:opacity var(--t-normal) ease,display var(--t-normal) allow-discrete;background:rgba(0,0,0,.32)!important}
+#scrim[hidden]{opacity:0;transition:opacity var(--t-fast) ease,display var(--t-fast) allow-discrete}
 @starting-style{ #scrim{opacity:0} }
 /* the game page: on a laptop it's a reading pane, so a new game just appears there (opened tens of times a day; the old staggered rise also replayed on every data update).
    On a phone it slides in from the right as one piece, the same way a swipe to the right sends it back. */
 @media (max-width:1199px){
-  .sh-drawer-col{transition:transform 380ms var(--ease-drawer),display 380ms allow-discrete}
+  .sh-drawer-col{transition:transform var(--t-sheet) var(--ease-drawer),display var(--t-sheet) allow-discrete}
   @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:translateX(100%)} }
-  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(100%);transition:transform 300ms var(--ease-out),display 300ms allow-discrete}
+  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(100%);transition:transform var(--t-slow) var(--ease-out),display var(--t-slow) allow-discrete}
 }
 @media (prefers-reduced-motion:reduce){
-  .sh-drawer-col{transition:opacity 160ms ease}
+  .sh-drawer-col{transition:opacity var(--t-fast) ease}
   @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:none;opacity:0} }
   .sheet[hidden]{transform:none}
-  .sheet{transition:opacity 200ms ease,display 200ms allow-discrete}
+  .sheet{transition:opacity var(--t-normal) ease,display var(--t-normal) allow-discrete}
   @starting-style{ .sheet{transform:none;opacity:0} }
-  .sheet[hidden]{opacity:0;transition:opacity 160ms ease,display 160ms allow-discrete}
+  .sheet[hidden]{opacity:0;transition:opacity var(--t-fast) ease,display var(--t-fast) allow-discrete}
   .btn:active,.hbtn:active,.mbtn:active,.tg:active,.tl-item:active,.sh-cta:active,.ev:active,.seg button:active,.nv:active,#helpFab:active{transform:none}
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
@@ -319,10 +330,10 @@ body.sh-public .bar #authBtn{text-decoration:none!important;font:600 15px var(--
 body.sh-staff.sh-drawer .sh-drawer-col:empty{display:none!important}
 @media (min-width:1200px) and (max-width:1499px){
   body.sh-staff.sh-drawer{padding-right:16px!important}
-  .sh-drawer-col{top:12px!important;bottom:12px!important;right:12px!important;border-radius:20px;background:color-mix(in srgb,var(--ink) 6%,var(--ground))!important;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 .5px var(--hair)!important;transition:transform 300ms var(--ease-drawer),opacity 200ms ease,display 300ms allow-discrete}
+  .sh-drawer-col{top:12px!important;bottom:12px!important;right:12px!important;border-radius:20px;background:color-mix(in srgb,var(--ink) 6%,var(--ground))!important;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 .5px var(--hair)!important;transition:transform var(--t-slow) var(--ease-drawer),opacity var(--t-normal) ease,display var(--t-slow) allow-discrete}
   body.sb-demo .sh-drawer-col{top:68px!important}
   @starting-style{ body.sh-staff.sh-drawer .sh-drawer-col{transform:translateX(24px);opacity:0} }
-  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(24px);opacity:0;transition:transform 200ms var(--ease-out),opacity 160ms ease,display 200ms allow-discrete}
+  body:not(.sh-drawer) .sh-drawer-col{transform:translateX(24px);opacity:0;transition:transform var(--t-normal) var(--ease-out),opacity var(--t-fast) ease,display var(--t-normal) allow-discrete}
 }
 
 /* ---------- mobile-native (Dec 31): feels installed, not like a web page ---------- */
@@ -351,8 +362,33 @@ button,[role="button"]{-webkit-user-select:none;user-select:none}
 
 /* ---------- Eden #7: Home / Away switch, the selection slides across (words stay on both sides) ---------- */
 #shHA{position:relative;isolation:isolate;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;border:0!important;border-radius:12px!important;padding:3px!important;gap:0!important}
-#shHA .seg-thumb{position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.25),0 0 0 .5px var(--hair);transition:transform 260ms var(--ease-in-out)}
+#shHA .seg-thumb{position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.25),0 0 0 .5px var(--hair);transition:transform var(--t-move) var(--ease-in-out)}
 #shHA[data-v="A"] .seg-thumb{transform:translateX(100%)}
 #shHA button,#shHA button[aria-pressed="true"]{background:transparent!important;box-shadow:none!important;border:0!important;font-weight:600}
 #shHA button[aria-pressed="false"]{color:var(--sub)}
 @media (prefers-reduced-motion:reduce){ #shHA .seg-thumb{transition:none} }
+
+/* ---------- Eden plan 1.9-1.11 (Dec 31) ---------- */
+.sh-nav .nv[hidden],.sh-nav .rr[hidden]{display:none!important}
+svg.pin{display:inline-block;vertical-align:-1px;margin-right:1px}
+:root{--display:var(--ui)}
+.daylist h3,.deyebrow,.sh-h{font-family:var(--ui)!important}
+/* the old AD tools pop-out duplicates the sidebar on a laptop */
+@media (min-width:901px){ body.sh-staff #moreBtn,body.sh-staff #adMenu{display:none!important} }
+
+/* ---------- Eden plan 1.6: worker spots as grouped rows: role, who, action ---------- */
+.slots{display:flex!important;flex-direction:column!important;gap:0!important;background:var(--card);border-radius:var(--r-inner);overflow:hidden;box-shadow:var(--lift)}
+.slot,button.slot.open,button.slot.mine{display:flex!important;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;font:500 15px var(--ui)!important;text-align:left;color:var(--ink)}
+.slot + .slot{box-shadow:inset 0 .5px 0 var(--hair)}
+.slot b{font-weight:600;min-width:7.5em}
+.slot .who{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+button.slot.open .who{color:var(--sub)}
+.slot .go{flex-shrink:0;font:600 14px var(--ui);padding:6px 14px;border-radius:999px;background:var(--scarlet);color:#fff}
+button.slot.mine .go{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.slot .slotcf{margin-left:6px;color:var(--sub)}
+/* the game page's worker list: the same rows instead of outlined boxes */
+.wgrid{display:flex!important;flex-direction:column;gap:0!important;margin-top:4px}
+.wcell{display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:11px 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:inset 0 .5px 0 var(--hair)}
+.wcell small{font:500 15px var(--ui)!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
+.wcell b{font:600 15px var(--ui)!important;color:var(--ink)}
+.wcell.open b{color:var(--sub)!important;font-weight:500!important}

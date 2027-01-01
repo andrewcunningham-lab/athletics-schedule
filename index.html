@@ -373,7 +373,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231q"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20261231r"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
@@ -481,7 +481,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
       <button class="btn" id="next" aria-label="Next month" title="Next month">›</button>
       <button class="btn" id="nextY" aria-label="Forward one year" title="Forward one year">»</button>
       <button class="btn" id="todayBtn">Today</button>
-      <div class="key" id="calKey"><span><span class="ha H">H</span>Home</span><span><span class="ha A">A</span>Away</span><span>⌖ Venue booked (name shown)</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
+      <div class="key" id="calKey"><span><span class="ha H">H</span>Home</span><span><span class="ha A">A</span>Away</span><span><svg class="pin" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg> Venue booked (name shown)</span><span><i style="border:1px dashed var(--muted)"></i>Date may change</span></div>
     </div>
   <div id="calView">
     <div class="gridwrap"><div class="grid" id="grid"></div></div>
@@ -900,7 +900,7 @@ const FAC={"HS gym":{c:"gym",l:"HS gym"},"GS gym":{c:"gsg",l:"GS gym"},"School f
 function colorFor(g){ if(isEvents(g.team))return "var(--muted)"; return g.ha==="A"?"var(--awayc)":"var(--homec)"; } // Home blue H / Away orange A (Andrew, Dec 19)
 const haTag=g=>isEvents(g.team)?"":`<span class="ha ${g.ha==="A"?"A":"H"}" aria-label="${g.ha==="A"?"Away":"Home"}">${g.ha==="A"?"A":"H"}</span>`;
 // Home games lead with their venue, right after the H (Andrew, Dec 19)
-const venTag=g=>g.ha==="A"||isEvents(g.team)?"":`<span class="ven">⌖ ${esc(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")}</span>`;
+const venTag=g=>g.ha==="A"||isEvents(g.team)?"":`<span class="ven"><svg class="pin" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg> ${esc(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set")}</span>`;
 function fmtDate(s){ const d=new Date(s+"T12:00:00"); return DN[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2); }
 function vs(g){ return isEvents(g.team)?g.opp:(g.ha==="A"?"@ ":"vs ")+g.opp; } // an Events entry shows just its name
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),2600); }
@@ -1304,8 +1304,8 @@ async function dropSlot(g,slot,map){
 }
 function slotHtml(g,slot,map){
   const x=map[g.id]&&map[g.id][slot], L=POSL[slot];
-  if(x){ const mine=me&&(x.uid===me.uid||canEdit), ck=canSeeRefs&&x.declined?` <span class="slotcf">✗ Can't make it</span>`:canSeeRefs&&x.confirmed?` <span class="slotcf">✓ Confirmed</span>`:""; return mine?`<button class="slot mine" data-drop="${slot}" data-gid="${esc(g.id)}" title="Click to remove"><b>${L}:</b> ${esc(x.name)}${ck} ✕</button>`:`<span class="slot"><b>${L}:</b> ${esc(x.name)}${ck}</span>`; }
-  return SIGNABLE.includes(slot)?`<button class="slot open" data-take="${slot}" data-gid="${esc(g.id)}"><b>${L}:</b> Open, sign up</button>`:"";
+  if(x){ const mine=me&&(x.uid===me.uid||canEdit), ck=canSeeRefs&&x.declined?` <span class="slotcf">✗ Can't make it</span>`:canSeeRefs&&x.confirmed?` <span class="slotcf">✓ Confirmed</span>`:""; return mine?`<button class="slot mine" data-drop="${slot}" data-gid="${esc(g.id)}" title="Remove yourself"><b>${L}</b><span class="who">${esc(x.name)}${ck}</span><span class="go">Remove</span></button>`:`<span class="slot"><b>${L}</b><span class="who">${esc(x.name)}${ck}</span></span>`; }
+  return SIGNABLE.includes(slot)?`<button class="slot open" data-take="${slot}" data-gid="${esc(g.id)}"><b>${L}</b><span class="who">Open</span><span class="go">Sign up</span></button>`:"";
 }
 async function addRosterNames(names){
   const have=new Set(roster.map(r=>String(r.name).toLowerCase()));
@@ -2677,7 +2677,7 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="countdown.js?v=20261231b"></script>
-<script src="shell.js?v=20261231j"></script>
+<script src="shell.js?v=20261231k"></script>
 <script src="gesture.js?v=20261231c"></script>
 <script src="celebrate.js?v=20261231b"></script>
 <script src="guide.js?v=20261231c"></script>
