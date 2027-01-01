@@ -50,7 +50,7 @@
     wrBtn:["people","#ff9f0a"],waBtn:["personcheck","#30b04e"],weBtn:["mail","#0a84ff"],bdBtn:["boards","#8e8e93"],admBoardsBtn:["boards","#8e8e93"],
     spBtn:["dollar","#30b04e"],admSpendBtn:["dollar","#30b04e"],chBtn:["history","#8e8e93"],exportBtn:["export","#0a84ff"],backupBtn:["archive","#8e8e93"],
     cvBtn:["ball","#ff6b00"],hbBtn:["book","#c8102e"],fmBtn:["cross","#ff3b30"],fmCoachBtn:["cross","#ff3b30"],attUpBtn:["clipboard","#5e5ce6"],attBtn:["clipboard","#5e5ce6"],
-    eqBtn:["box","#a2845e"],eqCoachBtn:["box","#a2845e"],coachBtn:["whistle2","#1c1c1e"],fileBtn:["upload","#0a84ff"],importBtn:["upload","#0a84ff"],mirrorBtn:["mirror","#5e5ce6"],renameBtn:["pencil","#ff9f0a"],dupBtn:["copies","#8e8e93"]};
+    eqBtn:["box","#a2845e"],eqCoachBtn:["box","#a2845e"],coachBtn:["whistle2","#1c1c1e"],fileBtn:["upload","#0a84ff"],importBtn:["upload","#0a84ff"],mirrorBtn:["mirror","#5e5ce6"],logoBtn:["seal","#ff9f0a"],renameBtn:["pencil","#ff9f0a"],dupBtn:["copies","#8e8e93"]};
   function svg(k,cls){ return '<svg class="'+(cls||"ic")+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[k]||IC.dot)+'</svg>'; }
   var RAIL_KEY="sbRailFolded2"; // new key: everything starts folded once
   function folded(){ try{ return JSON.parse(localStorage.getItem(RAIL_KEY)||"{}"); }catch(_){ return {}; } }
@@ -60,7 +60,7 @@
     ["Game Ops",["cxBtn","hpBtn","refBtn","txBtn","cfBtn","psBtn","wrBtn","waBtn","weBtn","bdBtn","admBoardsBtn"]],
     ["Money & Records",["spBtn","admSpendBtn","chBtn","exportBtn","backupBtn"]],
     ["Coach & Safety",["cvBtn","hbBtn","fmBtn","fmCoachBtn","attUpBtn","attBtn","eqBtn","eqCoachBtn","coachBtn"]],
-    ["Season setup",["fileBtn","mirrorBtn","renameBtn","dupBtn","importBtn"]]
+    ["Season setup",["fileBtn","mirrorBtn","renameBtn","logoBtn","dupBtn","importBtn"]]
   ];
   function label(b){ var t=b.childNodes[0]&&b.childNodes[0].nodeType===3?b.childNodes[0].textContent:b.textContent; return String(t).replace(/\s+/g," ").trim(); }
   function sub(b){ var s=b.querySelector("small"); return s?s.textContent:""; }
@@ -334,13 +334,17 @@
   // and workers see it too. Until then their school shows as a badge with its initials. Nothing is fetched from the web.
   var LOGOS=null, logosBusy=false;
   function logoKey(n){ return String(n||"").toLowerCase().replace(/[^a-z0-9]+/g,""); }
+  // "Odin (at Patoka gym)", "Central City Tournament", "St. Elmo/Brownstown": try the plain school name(s) too
+  function oppKeys(o){ o=String(o||""); var base=o.replace(/\s*\(.*$/,"").replace(/\s+(tournament|tourney|thanksgiving tournament|regional championship|co-?op)\b.*$/i,"").trim();
+    var out=[logoKey(o),logoKey(base)]; base.split(/\s*\/\s*/).forEach(function(p){ out.push(logoKey(p)); }); return out.filter(function(k,i,a){ return k&&a.indexOf(k)===i; }); }
+  window.addEventListener("sandoval-logos",function(){ LOGOS=null; if(drawerId)loadLogos(); });
   function ourLogo(){ var i=document.querySelector(".brand img")||document.querySelector(".rail-logo img"); return i?i.src:""; }
   function loadLogos(){ var st=S(); if(LOGOS||logosBusy||!st.fdb)return; logosBusy=true;
     st.fdb.collection("meta").doc("schoolLogos").get().then(function(d){ LOGOS=(d.exists&&d.data())||{}; logosBusy=false; if(drawerId)drawDrawer(); }).catch(function(){ LOGOS={}; logosBusy=false; }); }
   function initials(n){ var w=String(n||"").replace(/\b(high|school|hs|jr|sr|junior|senior|the|of|community|unit|cusd|district|academy)\b/gi," ").split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length>1?w[0][0]+w[w.length-1][0]:(w[0]||"?").slice(0,2)).toUpperCase(); }
   function tripArt(g){
     loadLogos();
-    var theirs=LOGOS&&LOGOS[logoKey(g.opp)], ours=ourLogo(), st=S();
+    var theirs=LOGOS&&oppKeys(g.opp).map(function(k){ return LOGOS[k]; }).filter(Boolean)[0], ours=ourLogo(), st=S();
     var them=theirs?'<img alt="" src="'+theirs+'">':'<span class="mono" aria-hidden="true">'+escH(initials(g.opp))+'</span>';
     var when=g.depart?'Bus leaves '+escH(g.depart):'Bus time not set';
     var add=st.canEdit&&!theirs?'<button type="button" class="trip-add" data-logo-up="'+escH(g.opp)+'">Add '+escH(g.opp)+'\'s logo</button>':

@@ -373,7 +373,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=20261231w"><!-- sharper pass (Andrew, Dec 31), loaded last -->
+<link rel="stylesheet" href="polish.css?v=20261231x"><!-- sharper pass (Andrew, Dec 31), loaded last -->
 </head>
 <body>
 <script>/* fix-layout-shift (Dec 31): pick the layout before anything draws, so the page doesn't rearrange itself when sign-in finishes.
@@ -456,6 +456,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
           <button class="mi" id="fileBtn" hidden>Import file<small>Games, practices, officials, or workers from a CSV</small></button>
           <button class="mi" id="mirrorBtn" hidden>Mirror season<small>Copy a season to next year</small></button>
           <button class="mi" id="renameBtn" hidden>Rename team</button>
+          <button class="mi" id="logoBtn" hidden>School logos<small>Approve other schools' logos for away games</small></button>
           <button class="mi" id="dupBtn" hidden>Find duplicates</button>
           <button class="mi" id="importBtn" hidden>Load starter basketball schedule</button>
         </div></div>
@@ -535,6 +536,7 @@ dialog.grpdlg select,dialog.grpdlg input{width:100%;box-sizing:border-box;font-s
   </form>
   <div id="ro" hidden></div>
 </aside>
+<aside class="sheet" id="logoSheet" hidden role="dialog" aria-label="School logos"></aside>
 <aside class="sheet" id="expSheet" hidden role="dialog" aria-labelledby="expTitle">
   <h3 id="expTitle">Export</h3>
   <div class="form">
@@ -1005,7 +1007,7 @@ function renderList(){
 }
 
 // ---- sheets ----
-const SHEETS=["chSheet","eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","waSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet"];
+const SHEETS=["chSheet","eSheet","obSheet","pSheet","cSheet","wkSheet","sheet","expSheet","impSheet","mirSheet","renSheet","dupSheet","refSheet","cfSheet","spSheet","weSheet","waSheet","txSheet","attSheet","bdSheet","psSheet","wrSheet","eqSheet","fmSheet","logoSheet"];
 function showSheet(id){ $("scrim").hidden=false; SHEETS.forEach(s=>$(s).hidden=s!==id); }
 function closeSheet(){ $("scrim").hidden=true; SHEETS.forEach(s=>$(s).hidden=true); editingId=null; editingP=null; }
 function openSheet(g,date){
@@ -1358,7 +1360,7 @@ function setEditor(user){
   canSeeRefs=!!(user&&user.email&&REF_VIEWERS.includes(user.email.toLowerCase()));
   $("who").textContent=user?(canEdit?"Editing as "+user.email:"Signed in as "+user.email):"Not signed in";
   $("authBtn").hidden=false; $("authBtn").textContent=user?"Sign out":"Staff sign-in";
-  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
+  $("addBtn").hidden=!canEdit; $("fileBtn").hidden=!canEdit; $("mirrorBtn").hidden=!canEdit; $("backupBtn").hidden=!canEdit; $("renameBtn").hidden=!canEdit; $("logoBtn").hidden=!canEdit; $("dupBtn").hidden=!canEdit; $("refBtn").hidden=!canEdit; $("cfBtn").hidden=!canEdit; $("psBtn").hidden=!canEdit; $("x-offWrap").hidden=!canSeeRefs; renderUndo(); startHist(); waRefreshCount(); watchRefs(); watchSchools(); if(!canEdit)$("importBtn").hidden=true;
   $("txBtn").hidden=!canEdit; $("bdBtn").hidden=!canEdit; $("hbBtn").hidden=!user; /* Athletic Handbook (Dec 28): every signed-in account */ if(window.Boards&&canEdit&&fdb)Boards.init({fdb,toast,showSheet,closeSheet}); if(window.Texting){ if(canEdit&&fdb)Texting.init({fdb,toast,showSheet,closeSheet,slotsFor,needsRefs,sortGames,fmtDate,todayIso}); else Texting.stop(); }
   $("coachBtn").hidden=!canEdit; $("chBtn").hidden=!canEdit; $("spBtn").hidden=!canSeeRefs; $("weBtn").hidden=!canEdit; $("waBtn").hidden=!canEdit; $("wrBtn").hidden=!canEdit; $("moreBtn").hidden=!(canEdit||canSeeRefs);
   $("cxBtn").hidden=!canEdit; $("hpBtn").hidden=!canEdit; $("cvBtn").hidden=!canEdit; coachTeams=[]; gameTeams=[]; canEvents=false; isSchoolAdmin=false; $("attBtn").hidden=true; $("admBoardsBtn").hidden=$("admSpendBtn").hidden=true; $("attUpBtn").hidden=!canEdit; $("eqBtn").hidden=!canEdit; $("eqCoachBtn").hidden=true; isNurse=false; $("fmBtn").hidden=!canEdit; $("fmCoachBtn").hidden=true; $("fmCoachBtn").textContent="Incident report";
@@ -2647,7 +2649,7 @@ $("undoBtn").onclick=async()=>{
   b.disabled=false; renderUndo();
 };
 // Bridge for the new layout (shell.js, Andrew Dec 19): read-only view of who's signed in plus the helpers it reuses.
-window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb,canEvents}),
+window.Sched={ showSheet:id=>showSheet(id), closeSheet:()=>closeSheet(), st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,gameTeams,games,asg,su,fdb,canEvents}),
   // for the assistant (help.js): the same checks and write paths the practice form and the AD importer use (Andrew, Dec 31)
   agent:{ teams:()=>canEdit?[...new Set(teamList.concat(games.map(g=>g.team),practices.map(p=>p.team),pracTeams))].filter(t=>t&&!isEvents(t)).sort():coachTeams.slice().sort(),
     canPractice:()=>canPractice(), findConflicts:e=>findConflicts(e), pracOverlaps:(e,x)=>pracOverlaps(e,x,null,""), pracCol:()=>pracCol(), logOnly:(c,i,a,b,d)=>logOnly(c,i,a,b,d), addTeams:l=>addTeams(l), fmt12:t=>fmt12(t), fmtDate:d=>fmtDate(d), todayIso:()=>todayIso, auth:()=>fauth },
@@ -2677,8 +2679,9 @@ window.Sched={ st:()=>({me,canEdit,canSeeRefs,isSchoolAdmin,isNurse,coachTeams,g
 </dialog>
 <script src="inbox-match.js?v=20261228c"></script>
 <script src="countdown.js?v=20261231c"></script>
-<script src="shell.js?v=20261231o"></script>
+<script src="shell.js?v=20261231p"></script>
 <script src="gesture.js?v=20261231d"></script>
+<script src="logos.js?v=20261231a"></script>
 <script src="celebrate.js?v=20261231c"></script>
 <script src="guide.js?v=20261231d"></script>
 <script src="help-core.js?v=20261231b"></script>

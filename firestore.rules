@@ -41,6 +41,10 @@ service cloud.firestore {
     match /refs/{id} { allow read: if seesRefsView(); allow write: if isAD(); }
     match /refAssign/{id} { allow read: if seesRefsView(); allow write: if isAD(); }
     match /schools/{id} { allow read, write: if isAD(); }
+    // Other schools' logos waiting for the AD office's OK (Andrew, Dec 31). Only ADs see or change them; approved ones are copied into meta/schoolLogos.
+    match /logoCandidates/{id} { allow read, delete: if isAD();
+      allow create, update: if isAD() && request.resource.data.get('image', '') is string && request.resource.data.get('image', '').size() <= 60000
+        && request.resource.data.get('status', 'waiting') in ['waiting', 'approved', 'rejected']; }
     match /mailcfg/{id} { allow read, write: if isAD(); }
     match /confSent/{id} { allow read, write: if isAD(); }
     // Team rosters: only that team's coaches can edit; ADs can read (to match the daily absence upload).

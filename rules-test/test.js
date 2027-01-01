@@ -40,6 +40,15 @@ async function t(name, p) { try { await p; pass++; console.log("ok  ", name); } 
   // --- practices unchanged
   { const db = as(COACH); await t("coach still adds a practice with no log", assertSucceeds(setDoc(doc(db, "practices", "p1"), { team: "JH Girls Basketball", date: "2026-12-22", start: "15:30", end: "17:00" }))); await t("coach still deletes own practice", assertSucceeds(deleteDoc(doc(db, "practices", "p1")))); }
   { const db = as(OTHER); await t("stranger can't add a game", assertFails(setDoc(doc(db, "games", "g9"), { team: "JH Girls Basketball", ha: "H" }))); }
+  // --- school logos waiting for approval (Andrew, Dec 31)
+  { const img = "data:image/png;base64,iVBORw0KGgo=";
+    await t("AD adds a found logo as waiting", assertSucceeds(setDoc(doc(as(AD), "logoCandidates", "odin"), { school: "Odin", image: img, status: "waiting" })));
+    await t("AD approves it", assertSucceeds(updateDoc(doc(as(AD), "logoCandidates", "odin"), { status: "approved" })));
+    await t("a made-up status is refused", assertFails(updateDoc(doc(as(AD), "logoCandidates", "odin"), { status: "live" })));
+    await t("a huge picture is refused", assertFails(setDoc(doc(as(AD), "logoCandidates", "big"), { school: "Big", image: "x".repeat(60001), status: "waiting" })));
+    await t("a coach can't see the waiting logos", assertFails(getDoc(doc(as(COACH), "logoCandidates", "odin"))));
+    await t("a coach can't add one", assertFails(setDoc(doc(as(COACH), "logoCandidates", "x"), { school: "X", image: img })));
+    await t("a visitor can't see them", assertFails(getDoc(doc(anonFs(), "logoCandidates", "odin")))); }
   // --- team and opponent names: 80 characters at most (Andrew, Dec 31)
   { const db = as(AD); const n80 = "Saint Elizabeth Ann Seton Catholic School and Mount Vernon Christian Academy Co-op".padEnd(80, ".").slice(0, 80), n81 = n80 + "x";
     if (n80.length !== 80 || n81.length !== 81) throw new Error("test names are the wrong length");
