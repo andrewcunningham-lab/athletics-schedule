@@ -71,7 +71,7 @@
 
   /* ---------- 3. keyed lists: new rows rise in, the rest glide (FLIP) ---------- */
   var LISTS = [
-    { box: "#grid", item: ".ev[data-id],.ev[data-gid]", key: function (e) { return e.dataset.id || e.dataset.gid; }, pop: true },
+    { box: "#grid", item: ".ev[data-id],.ev[data-gid]", key: function (e) { return e.dataset.id || e.dataset.gid; }, pop: true, noGlide: true },
     { box: ".ix-list,#shPanel-inbox,.ix-listcol", item: ".ix-row[data-iid]", key: function (e) { return e.dataset.iid; } },
     { box: "#txBody,.tx-inbox,.txthreads", item: "[data-tid],[data-aid],.txthread", key: function (e) { return e.dataset.tid || e.dataset.aid || txt(e).slice(0, 40); }, ping: true },
     { box: ".bcol,.bcols,#boardsBody", item: "[data-card],[data-cid]", key: function (e) { return e.dataset.card || e.dataset.cid; } },
@@ -91,7 +91,7 @@
         var n = 0;
         items.forEach(function (e, i) { var k = ids[i]; if (!k) return; var p = pos[L.box + k];
           if (before.indexOf(k) < 0) { if (n++ < 12) { anim(e, L.pop ? [{ transform: "scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }] : [{ transform: "translateY(8px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: EMPH, delay: Math.min(n, 12) * 20 }); if (L.ping) ping(e); } }
-          else if (p) { var r = e.getBoundingClientRect(), dx = p.left - (r.left + scrollX), dy = p.top - (r.top + scrollY); if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && Math.abs(dy) < 600) anim(e, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EMPH }); } });
+          else if (p && !L.noGlide) { var r = e.getBoundingClientRect(), dx = p.left - (r.left + scrollX), dy = p.top - (r.top + scrollY); if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && Math.abs(dy) < 600) anim(e, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EMPH }); } });
       });
     });
     snapPositions();
@@ -106,17 +106,25 @@
   document.addEventListener("click", function (e) {
     snapPositions();
     var t = e.target;
-    if (t.closest("#grid .day") && !t.closest(".ev")) { expect(document.getElementById("dayList"), "fade"); var d = t.closest(".day"); setTimeout(function () { var s = document.querySelector("#grid .day.sel,#grid .day[aria-selected=true]") || d; anim(s, [{ transform: "scale(.9)" }, { transform: "none" }], { duration: 180, easing: EMPH }); }, 0); }
+    if (t.closest("#grid .day") && !t.closest(".ev")) { expect(document.getElementById("dayList"), "fade"); var d = t.closest(".day"); setTimeout(function () { var s = document.querySelector("#grid .day.sel,#grid .day[aria-selected=true]") || d; anim(s, [{ transform: "scale(.8)" }, { transform: "scale(1.06)", offset: .6 }, { transform: "none" }], { duration: 300, easing: "ease-out" }); }, 0); }
     var nav = t.closest("#prev,#next,#prevY,#nextY,#todayBtn");
-    if (nav) { var m0 = monthIndex(); setTimeout(function () { var m1 = monthIndex(); if (m0 != null && m1 != null && m1 !== m0) { quietUntil = Date.now() + 400; slideGrid(m1 > m0 ? 1 : -1); } }, 0); }
+    if (nav) { var m0 = monthIndex(), ghost = still() ? null : ghostOf(); setTimeout(function () { var m1 = monthIndex(); if (m0 != null && m1 != null && m1 !== m0) { quietUntil = Date.now() + 400; slideGrid(m1 > m0 ? 1 : -1, ghost); } else if (ghost) ghost.remove(); }, 0); }
     if (t.closest("#v-cal,#v-list,#m-games,#m-prac,.sh-pubsw [data-m]")) { quietUntil = Date.now() + 400; var v = document.getElementById("calView"), l = document.getElementById("listView"); setTimeout(function () { [v, l].forEach(function (x) { if (x && !x.hidden) anim(x, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 200 }); }); }, 0); }
     if (t.closest(".ix-tabs button,[data-itab],[data-p],.nv,[data-tool],#shClose")) quietUntil = Date.now() + 500;
     busy(e);
   }, true);
-  function slideGrid(dir) { var g = document.querySelector(".gridwrap") || document.getElementById("grid"); anim(g, [{ transform: "translateX(" + (dir * 28) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: EMPH }); }
+  // V5: a copy of the month you're leaving slides out one way while the new month slides in from the other, both clipped to the calendar
+  function ghostOf() { var g = document.getElementById("grid"), w = g && g.parentNode; if (!g || !visible(g)) return null; if (getComputedStyle(w).position === "static") w.style.position = "relative"; var c = g.cloneNode(true); c.removeAttribute("id"); [].forEach.call(c.querySelectorAll("[id]"), function (x) { x.removeAttribute("id"); });
+    c.classList.add("mo-ghost"); c.setAttribute("aria-hidden", "true"); c.style.cssText = "position:absolute;left:" + g.offsetLeft + "px;top:" + g.offsetTop + "px;width:" + g.offsetWidth + "px;margin:0;pointer-events:none;z-index:2"; return c; }
+  function slideGrid(dir, ghost) {
+    var g = document.getElementById("grid"), box = g && g.parentNode; if (!g) return; var w = Math.min(g.offsetWidth, 700) * 0.22;
+    if (box) box.style.overflow = "hidden";
+    var done = function () { if (box) box.style.overflow = ""; };
+    if (ghost && box) { box.appendChild(ghost); var a = anim(ghost, [{ transform: "none", opacity: 1 }, { transform: "translateX(" + (-dir * w) + "px)", opacity: 0 }], { duration: 200, easing: EXIT, fill: "forwards" }); if (a) a.onfinish = a.oncancel = function () { ghost.remove(); }; else ghost.remove(); }
+    var b = anim(g, [{ transform: "translateX(" + (dir * w) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300, easing: EMPH, delay: ghost ? 70 : 0, fill: "backwards" }); if (b) b.onfinish = b.oncancel = done; else done(); }
   function runPending(m) {
     if (!pend || Date.now() - pend.t > 1200) { pend = null; return; }
-    if (m.target === pend.el || pend.el.contains(m.target)) { var el = pend.el; pend = null; anim(el, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 180 }); }
+    if (m.target === pend.el || pend.el.contains(m.target)) { var el = pend.el; pend = null; anim(el, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: EMPH }); }
   }
 
   /* ---------- 5. sheets: first groups rise once per open; revealed fields and folds open with height ---------- */
