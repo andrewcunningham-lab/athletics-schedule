@@ -81,10 +81,14 @@
     { box: ".sh-today,#shToday", item: ".tg[data-gid]", key: function (e) { return e.dataset.gid; } },
     { box: "#logoSheet .lg-list", item: ".lg-row", key: function (e) { return txt(e.querySelector("b")); } },
     { box: "#helpBody", item: ".bot", key: function (e) { return "b" + [].indexOf.call(e.parentNode.children, e); } },
-    { box: ".sh-nav .rg-b,.sh-nav", item: "button[id]", key: function (e) { return visible(e) ? e.id : ""; }, fadeOnly: true }
+    { box: ".sh-nav .rg-b,.sh-nav", item: "button[id]", key: function (e) { return visible(e) ? e.id : ""; }, fadeOnly: true, noGlide: true }
   ];
   var listIds = new WeakMap(), pos = {}, quietUntil = 0;
-  function snapPositions() { pos = {}; LISTS.forEach(function (L) { $$(L.box).forEach(function (b) { if (!visible(b)) return; $$(L.item, b).forEach(function (e) { var k = L.key(e), r = e.getBoundingClientRect(); if (k && r.width) pos[L.box + k] = { left: r.left + scrollX, top: r.top + scrollY }; }); }); }); }
+  // rows inside a fixed panel (sidebar, sheets, Ask, the game page) keep screen positions; page rows keep page positions.
+  // Mixing these made the sidebar's Inbox row jump around while the page scrolled (Andrew's video, Jan 1).
+  var FIXED = ".sh-nav,.sheet,.sh-drawer-col,#helpPanel,#tourTip";
+  function offs(e) { return e.closest(FIXED) ? { x: 0, y: 0 } : { x: scrollX, y: scrollY }; }
+  function snapPositions() { pos = {}; LISTS.forEach(function (L) { $$(L.box).forEach(function (b) { if (!visible(b)) return; $$(L.item, b).forEach(function (e) { var k = L.key(e), r = e.getBoundingClientRect(); if (k && r.width) { var o = offs(e); pos[L.box + k] = { left: r.left + o.x, top: r.top + o.y }; } }); }); }); }
   function checkLists() {
     var now = Date.now();
     LISTS.forEach(function (L) {
@@ -96,7 +100,7 @@
         var n = 0;
         items.forEach(function (e, i) { var k = ids[i]; if (!k) return; var p = pos[L.box + k];
           if (before.indexOf(k) < 0) { if (L.fadeOnly) { anim(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; } if (n++ < 12) { anim(e, L.pop ? [{ transform: "scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }] : [{ transform: "translateY(8px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: EMPH, delay: Math.min(n, 12) * 20 }); if (L.ping) ping(e); } }
-          else if (p && !L.noGlide) { var r = e.getBoundingClientRect(), dx = p.left - (r.left + scrollX), dy = p.top - (r.top + scrollY); if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && Math.abs(dy) < 600) anim(e, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EMPH }); } });
+          else if (p && !L.noGlide) { var r = e.getBoundingClientRect(), o = offs(e), dx = p.left - (r.left + o.x), dy = p.top - (r.top + o.y); if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && Math.abs(dy) < 600) anim(e, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EMPH }); } });
       });
     });
     snapPositions();
@@ -247,7 +251,7 @@
     var run = function () { ticking = false; var h = big(); if (!h) { bar.style.opacity = "0"; if (lastT) { lastT.style.transform = lastT.style.opacity = ""; lastT = null; } return; }
       if (lastT && lastT !== h) { lastT.style.transform = lastT.style.opacity = ""; } lastT = h;
       var top = h.getBoundingClientRect().top + scrollY, p = Math.max(0, Math.min(1, (scrollY - top + 60) / 48));
-      bar.textContent = (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : txt(h)).trim();
+      var tt = (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : txt(h)).trim(); if (bar.textContent !== tt) bar.textContent = tt;
       bar.style.opacity = String(p);
       if (!still()) { h.style.transformOrigin = "left bottom"; h.style.transform = p ? "scale(" + (1 - .3 * p) + ")" : ""; h.style.opacity = p ? String(1 - p) : ""; } };
     addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(run); } }, { passive: true });
