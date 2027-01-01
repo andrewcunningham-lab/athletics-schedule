@@ -89,7 +89,7 @@
     var btn = document.getElementById(dir > 0 ? "next" : "prev");
     if (RM.matches) { el.style.transition = el.style.transform = el.style.opacity = ""; if (btn) btn.click(); return; }
     // the month leaves the way the finger pushed it, and the new one comes in from the other side
-    el.style.transition = "transform 180ms cubic-bezier(0.23,1,0.32,1),opacity 180ms ease"; el.style.transform = "translate3d(" + (-dir * s.w * 0.6) + "px,0,0)"; el.style.opacity = "0";
+    el.style.transition = "transform 180ms cubic-bezier(0.23,1,0.32,1),opacity 180ms ease"; el.style.transform = "translate3d(" + (-dir * s.w * 0.6) + "px,0,0) scale(.98)"; el.style.opacity = "0"; // the old month recedes as it leaves (Eden plan 3.5)
     setTimeout(function () { if (btn) btn.click(); var g2 = document.getElementById("grid"); if (!g2) return;
       g2.style.transition = "none"; g2.style.transform = "translate3d(" + (dir * s.w * 0.3) + "px,0,0)"; g2.style.opacity = "0"; void g2.offsetWidth;
       g2.style.transition = "transform 300ms cubic-bezier(0.23,1,0.32,1),opacity 220ms ease"; g2.style.transform = "translate3d(0,0,0)"; g2.style.opacity = "";

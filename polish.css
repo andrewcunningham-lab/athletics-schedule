@@ -477,3 +477,24 @@ body.sh-public .bar .authbox{flex-shrink:0}
 /* the visitor's sign-up row and Games/Practices switch are added by shell.js; until then their space is held, so the month doesn't drop down */
 body.sh-public .wrap:not(:has(#shCta)) > .mhead{margin-top:146px}
 @media (min-width:901px){ body.sh-public .wrap:not(:has(#shCta)) > .mhead{margin-top:126px} }
+
+/* ---------- Eden plan phase 3: depth and moments (Dec 31) ---------- */
+/* 3.1 the row grows into the game page; while that runs, the usual slide steps aside */
+body.sh-vt .sh-drawer-col{transition:none!important}
+::view-transition-group(sh-game){animation-duration:var(--t-sheet);animation-timing-function:var(--ease-drawer)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:var(--t-slow)}
+::view-transition-old(sh-game),::view-transition-new(sh-game){height:100%;object-fit:cover;object-position:left top}
+/* 3.3 the game page opens on a hero card: the matchup, when and where */
+.sh-drawer-col .dhead{position:relative;background:radial-gradient(120% 140% at 0% 0%,rgba(200,16,46,.28),transparent 55%),var(--d3)!important;border-radius:22px!important;padding:18px 18px 16px!important;margin:6px 0 14px!important;box-shadow:var(--shadow-d3)!important;overflow:hidden}
+.sh-drawer-col .dhead h2{margin:0 0 6px!important}
+.sh-drawer-col .dhead .dmeta{color:color-mix(in srgb,var(--ink) 80%,transparent)}
+/* 3.4 the venue drawing, set back in perspective */
+.venue-art{margin-top:14px;display:flex;align-items:center;gap:12px;perspective:420px}
+.venue-art svg{width:120px;height:66px;flex:none;transform:rotateX(38deg);transform-origin:50% 100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.venue-art span{font:600 14px var(--ui);color:var(--sub)}
+@media (prefers-reduced-motion:reduce){ .venue-art svg{transform:none} }
+/* 3.6 the visitor's Next up card carries a slow scarlet-and-black glow that drifts (CSS only, no WebGL) */
+.sh-next{position:relative;overflow:hidden;isolation:isolate}
+.sh-next::before{content:"";position:absolute;inset:-40%;z-index:-1;pointer-events:none;background:radial-gradient(38% 48% at 28% 38%,rgba(200,16,46,.34),transparent 70%),radial-gradient(34% 44% at 76% 66%,rgba(255,255,255,.07),transparent 70%);animation:sh-mesh 14s ease-in-out infinite alternate}
+@keyframes sh-mesh{to{transform:translate(9%,-7%) rotate(10deg)}}
+@media (prefers-reduced-motion:reduce){ .sh-next::before{animation:none} }

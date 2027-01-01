@@ -294,7 +294,7 @@
   document.addEventListener("click",function(e){
     var b=e.target.closest(".tg[data-gid]"); if(!b)return;
     var g=(S().games||[]).find(function(x){ return x.id===b.dataset.gid; })||(todayGames||[]).find(function(x){ return x.id===b.dataset.gid; });
-    if(g)openDrawer(g);
+    if(g)vtOpen(b,g);
   });
   document.addEventListener("visibilitychange",function(){ if(!document.hidden&&document.body.dataset.sh==="today"){ wxAt=0; loadTodayGames(drawToday); drawToday(); } });
 
@@ -318,6 +318,33 @@
     if(st.fdb&&st.canEdit&&g.ha==="H"===false||st.fdb&&st.canEdit) st.fdb.collection("confSent").doc(g.id).get().then(function(d){ drawerExtra.cf[g.id]=d.exists?d.data():null; if(drawerId===g.id)drawDrawer(); }).catch(function(){ drawerExtra.cf[g.id]="?"; });
   }
   var drawerExtra={su:{},asg:{},cf:{}};
+  // Eden plan 3.4: a small drawing of where the game is, for home games with a venue: court lines for a gym,
+  // a diamond for a field. It's set back in perspective; the venue is still written in words above it.
+  function venueArt(g,home,ven){
+    if(!home||!ven)return "";
+    var gym=/gym/i.test(g.facility||ven), c="rgba(255,255,255,.55)", s='<svg viewBox="0 0 200 110" aria-hidden="true" fill="none" stroke="'+c+'" stroke-width="1.6">';
+    if(gym) s+='<rect x="6" y="6" width="188" height="98" rx="3"/><line x1="100" y1="6" x2="100" y2="104"/><circle cx="100" cy="55" r="14"/><path d="M6 33h30v44H6M194 33h-30v44h30"/><path d="M36 43a12 12 0 0 1 0 24M164 43a12 12 0 0 0 0 24"/><path d="M6 14a52 52 0 0 1 0 82M194 14a52 52 0 0 0 0 82" stroke-opacity=".7"/>';
+    else s+='<path d="M100 100L30 40A100 100 0 0 1 170 40Z" fill="rgba(255,255,255,.04)"/><path d="M100 100L72 72L100 44L128 72Z"/><circle cx="100" cy="72" r="4"/><rect x="97" y="97" width="6" height="6" transform="rotate(45 100 100)"/>';
+    return '<div class="venue-art" title="'+escH(ven)+'">'+s+'</svg><span>'+escH(ven)+'</span></div>';
+  }
+  // Eden plan 3.1: on a phone (and the floating page on a laptop) the game's row grows into the game page, and Close
+  // shrinks it back into its row. Browsers without View Transitions, and Reduce Motion, keep the plain slide.
+  function vtOk(){ return !!document.startViewTransition&&!paneWide()&&!matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  function vtOpen(src,g){
+    if(!vtOk()||!src||drawerId)return openDrawer(g);
+    src.style.viewTransitionName="sh-game"; document.body.classList.add("sh-vt");
+    var t=document.startViewTransition(function(){ src.style.viewTransitionName=""; openDrawer(g); var h=document.querySelector("#shDrawer .dhead"); if(h)h.style.viewTransitionName="sh-game"; });
+    t.finished.finally(function(){ var h=document.querySelector("#shDrawer .dhead"); if(h)h.style.viewTransitionName=""; document.body.classList.remove("sh-vt"); });
+  }
+  function vtClose(){
+    var id=drawerId, h=document.querySelector("#shDrawer .dhead");
+    if(!vtOk()||!h)return closeDrawer();
+    h.style.viewTransitionName="sh-game"; document.body.classList.add("sh-vt");
+    var t=document.startViewTransition(function(){ h.style.viewTransitionName=""; closeDrawer(); var el=$("shDrawer"); if(el)el.innerHTML="";
+      var row=[].find.call(document.querySelectorAll('.tg[data-gid], .ev[data-id]'),function(r){ return (r.dataset.gid||r.dataset.id)===id&&r.getBoundingClientRect().height>0; });
+      if(row){ row.style.viewTransitionName="sh-game"; setTimeout(function(){ row.style.viewTransitionName=""; },600); } });
+    t.finished.finally(function(){ document.body.classList.remove("sh-vt"); });
+  }
   function closeDrawer(){ drawerId=null; drawerGame=null; document.body.classList.remove("sh-drawer"); var el=$("shDrawer"); if(!el)return;
     // phone: keep the page's content while it slides away to the right, then empty it
     if(paneWide()||matchMedia("(prefers-reduced-motion: reduce)").matches) el.innerHTML=""; else setTimeout(function(){ if(!drawerId) el.innerHTML=""; },400); }
@@ -327,7 +354,7 @@
     var fresh=(st.games||[]).find(function(x){ return x.id===g.id; }); if(fresh){ g=fresh; drawerGame=fresh; }
     var ven=home&&!ev?(g.facility?(FAC[g.facility]?FAC[g.facility].l:g.facility):"Venue not set"):"";
     var head='<div class="dtool"><button class="dtb" id="shClose" type="button">Close</button>'+(canEditGame(g)?'<button class="dtb strong" id="shEdit" type="button">Edit</button>':'<button class="dtb" id="shEdit" type="button">Details</button>')+'</div><div class="dhead"><h2>'+(g.cancelled?"CANCELLED • ":"")+escH(g.team)+' '+escH(h.vs(g))+'</h2>'+
-      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div></div>';
+      '<div class="dmeta">'+(ev?"":'<span class="ha '+(home?"H":"A")+'">'+(home?"H":"A")+'</span>'+(home?"Home":"Away"))+(ven?' <span class="pill ven">'+escH(ven)+'</span>':'')+' • '+escH(h.fmtDate(g.date))+', '+escH(g.time||"TBA")+(g.tent?' • May change':'')+'</div>'+venueArt(g,home,ven)+'</div>';
     var cards=[];
     if(st.canEdit&&!ev){ var c=drawerExtra.cf[g.id];
       var cs=c===undefined?pillSt("wait","Checking…"):c==="?"?pillSt("wait","Couldn't check"):!c?pillSt("need","Not sent"):c.status==="confirmed"?pillSt("ok","Confirmed"):c.status==="sent"?pillSt("wait","Sent, waiting"):pillSt("wait",String(c.status||"Sent"));
@@ -343,14 +370,14 @@
     if(isAD()&&inbox){ var em=inbox.filter(function(x){ return x.gameId===g.id; }); if(em.length)cards.push('<div class="dcard"><div class="dt"><b>Emails about this game</b>'+pillSt("wait",em.length+"")+'</div>'+em.slice(0,6).map(function(x){ return '<button class="dlink" data-iopen="'+escH(x.id)+'">'+escH((x.fromName||x.fromEmail)+': '+(x.subject||''))+'</button>'; }).join('')+'</div>'); }
     el.innerHTML=head+cards.join(""); // Close and Edit live in the toolbar at the top, like an iPhone detail page
     $("shEdit").onclick=function(){ if(window.Sched)Sched.openSheet(g); };
-    $("shClose").onclick=closeDrawer;
+    $("shClose").onclick=vtClose;
   }
   // Calendar and list clicks on a game open this page instead of the old form (staff only)
   document.addEventListener("click",function(e){
     if(!signedIn())return;
     var c=e.target.closest(".ev[data-id], tr[data-id]"); if(!c||e.target.closest("#shDrawer"))return;
     var g=(S().games||[]).find(function(x){ return x.id===c.dataset.id; }); if(!g)return;
-    e.stopPropagation(); e.preventDefault(); openDrawer(g);
+    e.stopPropagation(); e.preventDefault(); vtOpen(c,g);
   },true);
 
   // ---------- Edit game form, Wonder look (Andrew, Dec 21) ----------

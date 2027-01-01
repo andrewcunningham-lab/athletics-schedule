@@ -30,6 +30,11 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-
 #stage{position:sticky;top:0;height:100svh;overflow:hidden;perspective:1100px}
 #bg{position:absolute;inset:0;width:100%;height:100%}
 .glow{position:absolute;inset:-20%;background:radial-gradient(60% 45% at 50% 55%,rgba(200,16,46,.28),transparent 70%);pointer-events:none}
+/* Eden plan 3.6: the glow drifts slowly behind the ticket, scarlet over black (CSS only). Still with Reduce Motion. */
+.glow{animation:glowDrift 16s ease-in-out infinite alternate}
+.glow::after{content:"";position:absolute;inset:0;background:radial-gradient(35% 30% at 70% 30%,rgba(255,255,255,.05),transparent 70%),radial-gradient(40% 35% at 25% 75%,rgba(120,8,24,.35),transparent 70%)}
+@keyframes glowDrift{to{transform:translate(6%,-5%) rotate(6deg) scale(1.05)}}
+@media (prefers-reduced-motion:reduce){ .glow{animation:none} }
 /* the ticket */
 #ticket{position:absolute;left:50%;top:54%;width:min(78vw,520px);height:0;transform-style:preserve-3d}
 .layer{position:absolute;left:0;width:100%;height:var(--lh,100px);margin-top:calc(var(--lh,100px) / -2);border-radius:14px;transform-style:preserve-3d;
