@@ -647,3 +647,13 @@ body.sb-demo #moBar{top:60px}
 /* SG3: tour progress line under "n of 8" */
 #tourTip .tr span{display:flex;flex-direction:column;gap:4px}
 #tourTip .mo-prog{display:block;height:2px;width:100%;max-width:120px;border-radius:1px;background:#c8102e;transform-origin:left}
+/* game page hero, tighter (Andrew, Jan 2): the court sits beside the details instead of on its own row, the venue
+   name isn't said twice, the date never starts a line with a bullet, and the toolbar above takes less room */
+.sh-drawer-col .dtool{padding:2px 0!important;margin-bottom:4px!important}
+.sh-drawer-col .dhead{display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:16px 16px 14px!important}
+.sh-drawer-col .dhead > *{grid-column:1/-1}
+.sh-drawer-col .dhead > .dmeta{grid-column:1;grid-row:2;row-gap:6px}
+.sh-drawer-col .dhead > .venue-art{grid-column:2;grid-row:2;margin:0!important}
+.sh-drawer-col .dhead > .venue-art > span{display:none}
+.sh-drawer-col .dhead .dwhen{flex-basis:100%}
+.sh-drawer-col .dhead .venue-art .va-stage{width:104px;height:58px}
